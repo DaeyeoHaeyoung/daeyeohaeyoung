@@ -3,7 +3,7 @@ pipeline {
 
   options {
     timestamps()
-    ansiColor('xterm')   // AnsiColor 플러그인 설치되어 있어야 합니다
+    ansiColor('xterm')
   }
 
   parameters {
