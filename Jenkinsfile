@@ -5,9 +5,9 @@ pipeline {
   environment {
     SUBDIR      = 'backend/daeyeohaeyoung'
     IMAGE_NAME  = 'sso9594/daeyeohaeyoung-api'
-    REGISTRY    = ''                 // Docker Hub면 공란
+    REGISTRY    = ''
     DEPLOY_USER = 'ubuntu'
-    DEPLOY_HOST = 'YOUR.SERVER.IP'   // ← 실제 접속 가능한 IP/도메인
+    DEPLOY_HOST = 'ip-172-26-14-26'
   }
 
   stages {
