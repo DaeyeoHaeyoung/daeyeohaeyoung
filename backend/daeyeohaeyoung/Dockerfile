@@ -29,6 +29,6 @@ ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0"
 EXPOSE 8082
 
 # (선택) 컨테이너 자체 healthcheck를 Dockerfile에 넣고 싶다면 주석 해제
-# HEALTHCHECK --interval=30s --timeout=3s --retries=5 CMD curl -fsS http://localhost:8080/actuator/health || exit 1
+HEALTHCHECK --interval=30s --timeout=3s --retries=5 CMD curl -fsS http://localhost:8082/actuator/health || exit 1
 
 ENTRYPOINT ["sh","-c","java $JAVA_OPTS -jar /app/app.jar"]
