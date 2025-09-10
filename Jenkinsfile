@@ -71,42 +71,50 @@ pipeline {
       when { expression { env.IS_RELEASE == 'true' } }
       steps {
         sshagent (credentials: ['deploy-ssh']) {
-          withCredentials([usernamePassword(credentialsId: 'dockerhub-cred',
-            usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PWD')]) {
+          withCredentials([usernamePassword(
+            credentialsId: 'dockerhub-cred',
+            usernameVariable: 'DOCKER_USER',
+            passwordVariable: 'DOCKER_PWD'
+          )]) {
             script {
               def TAG = "${env.TARGET_BRANCH_SAFE}-${env.BUILD_NUMBER}"
-              def FULL_IMAGE = (env.REGISTRY?.trim())
+              def img = (env.REGISTRY?.trim())
                 ? "${env.REGISTRY}/${env.IMAGE_NAME}:${TAG}"
                 : "${env.IMAGE_NAME}:${TAG}"
 
-              sh label: 'remote deploy', script: '''
-                set -eux
+              // ⬇️ FULL_IMAGE를 쉘 환경으로 주입
+              withEnv(["FULL_IMAGE=${img}"]) {
+                sh label: 'remote deploy', script: '''
+                  set -eux
+                  echo "FULL_IMAGE=$FULL_IMAGE"
 
-                # 로컬 환경변수로 이미지 전달 후, 원격에서 heredoc 실행
-                IMAGE='"'"${FULL_IMAGE}"'"' \
-                ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'EOS'
-                set -eux
-                cd /home/ubuntu/app
-                [ -f docker-compose.yml ] || { echo "docker-compose.yml not found"; exit 2; }
+                  # 로컬에서 환경변수 세팅 후 ssh 실행 → 원격 쉘에 FULL_IMAGE 전달됨
+                  FULL_IMAGE="$FULL_IMAGE" \
+                  ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'EOS'
+                  set -eux
+                  cd /home/ubuntu/app
+                  [ -f docker-compose.yml ] || { echo "docker-compose.yml not found"; exit 2; }
 
-                echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin || true
+                  echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin || true
 
-                IMAGE="$IMAGE" docker compose pull daeyeo-app
-                IMAGE="$IMAGE" docker compose up -d --no-deps daeyeo-app
+                  # compose에서 image: "${IMAGE:-...}" 대신 우리가 넘긴 FULL_IMAGE를 그대로 사용
+                  IMAGE="$FULL_IMAGE" docker compose pull daeyeo-app
+                  IMAGE="$FULL_IMAGE" docker compose up -d --no-deps daeyeo-app
 
-                for i in $(seq 1 12); do
-                  status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' daeyeo-app || echo none)
-                  if [ "$status" = "healthy" ]; then
-                    echo 'App is healthy.'
-                    exit 0
-                  fi
-                  echo "Waiting health... ($i)"
-                  sleep 5
-                done
-                echo 'Health check failed' >&2
-                exit 1
+                  for i in $(seq 1 12); do
+                    status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' daeyeo-app || echo none)
+                    if [ "$status" = "healthy" ]; then
+                      echo 'App is healthy.'
+                      exit 0
+                    fi
+                    echo "Waiting health... ($i)"
+                    sleep 5
+                  done
+                  echo 'Health check failed' >&2
+                  exit 1
     EOS
-              '''
+                '''
+              }
             }
           }
         }
