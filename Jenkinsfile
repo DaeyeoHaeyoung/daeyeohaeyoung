@@ -10,11 +10,13 @@ pipeline {
     string(name: 'BRANCH_OVERRIDE', defaultValue: '', description: '빌드할 브랜치명 (비우면 자동 감지)')
   }
 
-  environment {
-    SUBDIR     = 'backend/daeyeohaeyoung'
-    IMAGE_NAME = 'sso9594/daeyeohaeyoung-api'
-    REGISTRY   = ''   // Docker Hub면 공란 OK
-  }
+    environment {
+      SUBDIR      = 'backend/daeyeohaeyoung'
+      IMAGE_NAME  = 'sso9594/daeyeohaeyoung-api'
+      REGISTRY    = ''
+      DEPLOY_USER = 'ubuntu'           // 배포 서버 SSH 유저
+      DEPLOY_HOST = 'ip-172-26-14-26'          // ← 여기에 실제 서버 IP 또는 도메인!
+}
 
   stages {
     stage('Checkout') {
@@ -69,50 +71,47 @@ pipeline {
       when { expression { env.IS_RELEASE == 'true' } }
       steps {
         sshagent (credentials: ['deploy-ssh']) {
-          withCredentials([usernamePassword(
-            credentialsId: 'dockerhub-cred',
-            usernameVariable: 'DOCKER_USER',
-            passwordVariable: 'DOCKER_PWD'
-          )]) {
+          withCredentials([usernamePassword(credentialsId: 'dockerhub-cred',
+            usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PWD')]) {
             script {
               def TAG = "${env.TARGET_BRANCH_SAFE}-${env.BUILD_NUMBER}"
               def FULL_IMAGE = (env.REGISTRY?.trim())
-                                ? "${env.REGISTRY}/${env.IMAGE_NAME}:${TAG}"
-                                : "${env.IMAGE_NAME}:${TAG}"
+                ? "${env.REGISTRY}/${env.IMAGE_NAME}:${TAG}"
+                : "${env.IMAGE_NAME}:${TAG}"
 
-              // HEREDOC 사용: Groovy 보간은 FULL_IMAGE만 하고, 나머지 쉘 변수는 \$로 이스케이프
-              sh label: 'remote deploy', script: """
+              sh label: 'remote deploy', script: '''
                 set -eux
 
-                # 원격에서 사용할 이미지 값을 환경변수로 넘김
-                IMAGE='${FULL_IMAGE}' \\
-                ssh -o StrictHostKeyChecking=no ubuntu@YOUR_SERVER_IP 'bash -s' <<'EOS'
+                # 로컬 환경변수로 이미지 전달 후, 원격에서 heredoc 실행
+                IMAGE='"'"${FULL_IMAGE}"'"' \
+                ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'EOS'
                 set -eux
                 cd /home/ubuntu/app
                 [ -f docker-compose.yml ] || { echo "docker-compose.yml not found"; exit 2; }
 
-                echo "\$DOCKER_PWD" | docker login -u "\$DOCKER_USER" --password-stdin || true
+                echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin || true
 
-                IMAGE="\$IMAGE" docker compose pull daeyeo-app
-                IMAGE="\$IMAGE" docker compose up -d --no-deps daeyeo-app
+                IMAGE="$IMAGE" docker compose pull daeyeo-app
+                IMAGE="$IMAGE" docker compose up -d --no-deps daeyeo-app
 
-                for i in \$(seq 1 12); do
-                  status=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' daeyeo-app || echo none)
-                  if [ "\$status" = "healthy" ]; then
+                for i in $(seq 1 12); do
+                  status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' daeyeo-app || echo none)
+                  if [ "$status" = "healthy" ]; then
                     echo 'App is healthy.'
                     exit 0
                   fi
-                  echo "Waiting health... (\$i)"
+                  echo "Waiting health... ($i)"
                   sleep 5
                 done
                 echo 'Health check failed' >&2
                 exit 1
-EOS
-              """
+    EOS
+              '''
             }
           }
         }
       }
     }
+
   }
 }
