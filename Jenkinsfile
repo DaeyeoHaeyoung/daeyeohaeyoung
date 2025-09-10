@@ -27,12 +27,9 @@ pipeline {
     stage('Docker Build & Push') {
       steps {
         dir("${SUBDIR}") {
-          withCredentials([usernamePassword(
-            credentialsId: 'dockerhub-cred',
-            usernameVariable: 'DOCKER_USER',
-            passwordVariable: 'DOCKER_PWD'
-          )]) {
-            sh label:'docker build & push', script: '''
+          withCredentials([usernamePassword(credentialsId: 'dockerhub-cred',
+            usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PWD')]) {
+            sh '''
               set -eux
               echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin
 
@@ -42,10 +39,10 @@ pipeline {
               docker build -t ${IMAGE_NAME}:${TAG} .
               docker push  ${IMAGE_NAME}:${TAG}
 
-              # release/*만 오므로 latest도 항상 갱신
+              # release/*만 들어오므로 latest도 항상 갱신
               docker tag  ${IMAGE_NAME}:${TAG} ${IMAGE_NAME}:latest
               docker push ${IMAGE_NAME}:latest
-            '''.stripIndent()
+            '''
           }
         }
       }
@@ -54,23 +51,16 @@ pipeline {
     stage('Deploy') {
       steps {
         sshagent (credentials: ['deploy-ssh']) {
-          withCredentials([usernamePassword(
-            credentialsId: 'dockerhub-cred',
-            usernameVariable: 'DOCKER_USER',
-            passwordVariable: 'DOCKER_PWD'
-          )]) {
+          withCredentials([usernamePassword(credentialsId: 'dockerhub-cred',
+            usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PWD')]) {
             script {
               def TAG = "${env.TARGET_BRANCH_SAFE}-${env.BUILD_NUMBER}"
               def img = (env.REGISTRY?.trim())
                 ? "${env.REGISTRY}/${env.IMAGE_NAME}:${TAG}"
                 : "${env.IMAGE_NAME}:${TAG}"
-
               withEnv(["FULL_IMAGE=${img}"]) {
-                sh label: 'remote deploy', script: '''
+                sh '''
                   set -eux
-                  echo "FULL_IMAGE=$FULL_IMAGE"
-
-                  # ⬇️ 여기서 원격 bash 실행 전에 환경변수들을 '원격 쪽'에 주입
                   ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" \
                     "DOCKER_USER='$DOCKER_USER' DOCKER_PWD='$DOCKER_PWD' FULL_IMAGE='$FULL_IMAGE' bash -s" <<'EOS'
                   set -eux
@@ -78,7 +68,6 @@ pipeline {
                   [ -f docker-compose.yml ] || { echo "docker-compose.yml not found"; exit 2; }
 
                   echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin || true
-
                   IMAGE="$FULL_IMAGE" docker compose pull daeyeo-app
                   IMAGE="$FULL_IMAGE" docker compose up -d --no-deps daeyeo-app
 
@@ -88,8 +77,8 @@ pipeline {
                     echo "Waiting health... ($i)"; sleep 5
                   done
                   echo 'Health check failed' >&2; exit 1
-              EOS
-                '''.stripIndent()
+    EOS
+                '''
               }
             }
           }
