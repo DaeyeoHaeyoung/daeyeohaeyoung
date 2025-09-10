@@ -66,12 +66,13 @@ pipeline {
                 : "${env.IMAGE_NAME}:${TAG}"
 
               withEnv(["FULL_IMAGE=${img}"]) {
-                sh label:'remote deploy', script: '''
+                sh label: 'remote deploy', script: '''
                   set -eux
                   echo "FULL_IMAGE=$FULL_IMAGE"
 
-                  FULL_IMAGE="$FULL_IMAGE" \
-                  ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" 'bash -s' <<'EOS'
+                  # ⬇️ 여기서 원격 bash 실행 전에 환경변수들을 '원격 쪽'에 주입
+                  ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" \
+                    "DOCKER_USER='$DOCKER_USER' DOCKER_PWD='$DOCKER_PWD' FULL_IMAGE='$FULL_IMAGE' bash -s" <<'EOS'
                   set -eux
                   cd /home/ubuntu/app
                   [ -f docker-compose.yml ] || { echo "docker-compose.yml not found"; exit 2; }
@@ -87,7 +88,7 @@ pipeline {
                     echo "Waiting health... ($i)"; sleep 5
                   done
                   echo 'Health check failed' >&2; exit 1
-EOS
+              EOS
                 '''.stripIndent()
               }
             }
