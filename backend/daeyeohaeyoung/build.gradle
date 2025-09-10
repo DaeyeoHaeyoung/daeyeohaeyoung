@@ -37,7 +37,9 @@ dependencies {
 	runtimeOnly 'com.mysql:mysql-connector-j'
 	// Actuator
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
-	// Logstash Logback Encoder 추가 (Logback 오류 해결)
+	// Prometheus
+	implementation 'io.micrometer:micrometer-registry-prometheus'
+	// Logstash Logback Encoder
 	implementation 'net.logstash.logback:logstash-logback-encoder:7.4'
 	// test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
