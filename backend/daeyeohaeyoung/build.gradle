@@ -35,6 +35,8 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 	// mysql
 	runtimeOnly 'com.mysql:mysql-connector-j'
+	// Actuator
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	// test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
