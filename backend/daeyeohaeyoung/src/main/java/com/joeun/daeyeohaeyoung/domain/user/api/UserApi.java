@@ -5,7 +5,8 @@ import com.joeun.daeyeohaeyoung.domain.user.dto.request.UserProfileEditRequest;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.UserResponse;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.ValidEmailResponse;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
-import com.joeun.daeyeohaeyoung.global.web.ApiResponseWrapper;
+import com.joeun.daeyeohaeyoung.global.web.wrappers.user.UserResponseWrapper;
+import com.joeun.daeyeohaeyoung.global.web.wrappers.user.ValidEmailResponseWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -24,7 +25,7 @@ public interface UserApi {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "성공",
-            content = @Content(schema = @Schema(implementation = ApiResponseWrapper.UserResponseWrapper.class))
+            content = @Content(schema = @Schema(implementation = UserResponseWrapper.class))
     )
     public ApiResponse<UserResponse> getCurrentUser();
 
@@ -38,7 +39,7 @@ public interface UserApi {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "성공",
-            content = @Content(schema = @Schema(implementation = ApiResponseWrapper.ValidEmailResponseWrapper.class))
+            content = @Content(schema = @Schema(implementation = ValidEmailResponseWrapper.class))
     )
     public ApiResponse<ValidEmailResponse> checkEmailExists(@RequestParam @Valid String email);
 
