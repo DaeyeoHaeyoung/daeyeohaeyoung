@@ -4,14 +4,14 @@ model:
   max_length: 256          # 메모리 절약
   dropout_rate: 0.1
   num_classes: 3
-  hidden_size: 768
+  hidden_size: 256
   metadata_dim: 2
 
 training:
   batch_size: 8            # VRAM 절약
   gradient_accumulation: 2 # 효과적 배치 크기 16
-  learning_rate: 2e-5
-  num_epochs: 15
+  learning_rate: 0.00002
+  num_epochs: 100
   warmup_ratio: 0.1
   weight_decay: 0.01
   mixed_precision: true    # 메모리 사용량 50% 절약
@@ -43,6 +43,9 @@ data:
 
 paths:
   model_save_dir: "data/models"
+  checkpoint_dir: "data/models/checkpoints"
+  experiment_dir: "data/models/experiments" 
+  best_model_path: "data/models/best_model.pt"
   logs_dir: "logs"
   cache_dir: "cache"
 
@@ -54,5 +57,5 @@ wandb:
   
 # 조기 종료
 early_stopping:
-  patience: 3
-  min_delta: 0.001
+  patience: 10  # 더 많은 patience로 충분한 학습 보장
+  min_delta: 0.0005

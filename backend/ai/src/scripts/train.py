@@ -3,7 +3,8 @@ import sys
 import yaml
 import torch
 import torch.nn as nn
-from torch.cuda.amp import GradScaler, autocast
+from torch.cuda.amp import GradScaler
+from torch.amp import autocast
 import wandb
 from tqdm import tqdm
 import numpy as np
@@ -27,7 +28,15 @@ class Trainer:
         
         # 디렉토리 생성
         os.makedirs(config['paths']['model_save_dir'], exist_ok=True)
+        os.makedirs(config['paths']['checkpoint_dir'], exist_ok=True)
+        os.makedirs(config['paths']['experiment_dir'], exist_ok=True)
         os.makedirs(config['paths']['logs_dir'], exist_ok=True)
+        
+        # 실험 ID 생성 (타임스탬프 기반)
+        import datetime
+        self.experiment_id = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.experiment_dir = os.path.join(config['paths']['experiment_dir'], f"exp_{self.experiment_id}")
+        os.makedirs(self.experiment_dir, exist_ok=True)
         
         # 데이터 로더 생성
         print("Loading datasets...")
@@ -40,8 +49,8 @@ class Trainer:
         # 옵티마이저 설정
         self.optimizer = torch.optim.AdamW(
             self.model.parameters(),
-            lr=config['training']['learning_rate'],
-            weight_decay=config['training']['weight_decay']
+            lr=float(config['training']['learning_rate']),
+            weight_decay=float(config['training']['weight_decay'])
         )
         
         # 스케줄러 설정
@@ -92,7 +101,7 @@ class Trainer:
             
             # Mixed Precision 순전파
             if self.scaler:
-                with autocast():
+                with autocast('cuda'):
                     logits = self.model(input_ids, attention_mask, metadata)
                     loss = self.criterion(logits, batch_labels)
                 
@@ -147,7 +156,7 @@ class Trainer:
                 batch_labels = batch['labels'].to(self.device)
                 
                 if self.scaler:
-                    with autocast():
+                    with autocast('cuda'):
                         logits = self.model(input_ids, attention_mask, metadata)
                         loss = self.criterion(logits, batch_labels)
                 else:
@@ -204,13 +213,30 @@ class Trainer:
             
             # 모델 저장 (Best F1 기준)
             current_f1 = val_metrics['val_f1_macro']
+            
+            # 체크포인트 저장 (매 에폭)
+            checkpoint_path = os.path.join(
+                self.config['paths']['checkpoint_dir'],
+                f"checkpoint_epoch_{epoch+1:03d}_f1_{current_f1:.4f}.pt"
+            )
+            torch.save({
+                'epoch': epoch + 1,
+                'model_state_dict': self.model.state_dict(),
+                'optimizer_state_dict': self.optimizer.state_dict(),
+                'scheduler_state_dict': self.scheduler.state_dict(),
+                'current_f1': current_f1,
+                'config': self.config,
+                'scaler': self.dataloaders['scaler']
+            }, checkpoint_path)
+            
+            # 최고 성능 모델 업데이트
             if current_f1 > self.best_f1:
                 self.best_f1 = current_f1
                 self.patience_counter = 0
                 
-                # 최고 성능 모델 저장
-                save_path = os.path.join(
-                    self.config['paths']['model_save_dir'], 
+                # 실험별 최고 모델 저장
+                experiment_best_path = os.path.join(
+                    self.experiment_dir,
                     f"best_model_f1_{current_f1:.4f}.pt"
                 )
                 torch.save({
@@ -220,10 +246,26 @@ class Trainer:
                     'scheduler_state_dict': self.scheduler.state_dict(),
                     'best_f1': self.best_f1,
                     'config': self.config,
-                    'scaler': self.dataloaders['scaler']
-                }, save_path)
+                    'scaler': self.dataloaders['scaler'],
+                    'experiment_id': self.experiment_id
+                }, experiment_best_path)
+                
+                # 전체 최고 모델 저장 (data/models/best_model.pt)
+                best_model_path = self.config['paths']['best_model_path']
+                torch.save({
+                    'epoch': epoch + 1,
+                    'model_state_dict': self.model.state_dict(),
+                    'optimizer_state_dict': self.optimizer.state_dict(),
+                    'scheduler_state_dict': self.scheduler.state_dict(),
+                    'best_f1': self.best_f1,
+                    'config': self.config,
+                    'scaler': self.dataloaders['scaler'],
+                    'experiment_id': self.experiment_id
+                }, best_model_path)
                 
                 print(f"New best model saved: F1 = {current_f1:.4f}")
+                print(f"  - Experiment: {experiment_best_path}")
+                print(f"  - Best overall: {best_model_path}")
                 
                 # 분류 리포트 출력
                 labels_list = ['normal', 'ad', 'scam']
