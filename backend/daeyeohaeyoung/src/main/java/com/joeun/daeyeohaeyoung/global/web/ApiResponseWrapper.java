@@ -1,7 +1,5 @@
 package com.joeun.daeyeohaeyoung.global.web;
 
-import com.joeun.daeyeohaeyoung.domain.user.dto.response.UserResponse;
-import com.joeun.daeyeohaeyoung.domain.user.dto.response.ValidEmailResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 
@@ -24,19 +22,4 @@ public class ApiResponseWrapper<T> {
         this.data = data;
     }
 
-    // 샘플 Wrapper 클래스 - Swagger 문서 전용
-    @Schema(name = "UserResponseWrapper")
-    public static class UserResponseWrapper extends ApiResponseWrapper<UserResponse> {
-        public UserResponseWrapper() {
-            super("SUCCESS", "성공적으로 처리되었습니다.",
-                    new UserResponse(1L, "홍길동", "hong@test.com", "img.png", "USER"));
-        }
-    }
-
-    @Schema(name = "ValidEmailResponseWrapper")
-    public static class ValidEmailResponseWrapper extends ApiResponseWrapper<ValidEmailResponse> {
-        public ValidEmailResponseWrapper() {
-            super("SUCCESS", "성공적으로 처리되었습니다.", new ValidEmailResponse(true));
-        }
-    }
 }
