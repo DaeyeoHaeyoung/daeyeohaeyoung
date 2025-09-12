@@ -23,16 +23,25 @@
 
 ---
 
-## 🧱 기술 스택
+## 주요 기술 스택
 
-- **App**: React Native (0.7x+), TypeScript (ES2022)
-- **상태 관리**: Zustand (앱 상태) + TanStack Query (서버 상태)
-- **네비게이션**: React Navigation (stack + tabs)
-- **네트워킹**: Axios + 인터셉터(JWT, 재시도, 멱등키)
-- **실시간**: WebSocket (예: Socket.IO client) – 채팅/상태 이벤트
-- **QR/카메라**: `expo-camera`
-- **전자서명**: `react-native-signature-canvas` (또는 signature-capture)
-- **알림**: FCM(안드)/APNs(iOS) – 메시지/상태 변경 푸시
+- **React Native**: 19.0.0
+- **Expo**: ^53.0.0
+- **Expo Router**: ~5.0.2
+- **Expo Components**: expo-barcode-scanner, expo-camera, expo-blur, expo-location 등
+- **React Navigation**: @react-navigation/native, @react-navigation/bottom-tabs
+- **아이콘**: @expo/vector-icons, lucide-react-native
+- **기타**: react-native-web, react-native-svg, react-native-safe-area-context 등
+
+## 폴더 구조
+
+```
+├── app/                # 페이지 및 라우팅
+├── components/         # 재사용 가능한 컴포넌트
+├── assets/             # 이미지 및 폰트 등 정적 파일
+├── package.json
+└── ...
+```
 
 ---
 
