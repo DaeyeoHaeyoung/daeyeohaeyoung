@@ -23,13 +23,13 @@ public class UserOAuth extends BaseEntity {
     private User user;
 
     @Column(name = "provider", nullable = false)
-    private String provider;
+    private OAuthProvider provider;
 
     @Column(name = "sub", nullable = false, unique = true)
     private String sub;
 
     @Builder
-    public UserOAuth(Long id, User user, String provider, String sub) {
+    public UserOAuth(Long id, User user, OAuthProvider provider, String sub) {
         this.id = id;
         this.user = user;
         this.provider = provider;
