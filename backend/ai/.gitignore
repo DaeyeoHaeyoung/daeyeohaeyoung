@@ -42,11 +42,15 @@ ENV/
 Thumbs.db
 
 # Data & Models
-data/models/*.bin
-data/models/*.pt
-data/models/*.pkl
+data/models/checkpoints/*.bin
+data/models/checkpoints/*.pt
+data/models/checkpoints/*.pkl
+data/models/experiments/
+data/models/experiments/
+data/models/experiments/
 data/raw/*.csv
 data/raw/*.json
+data/raw/*.jsonl
 
 # Jupyter
 .ipynb_checkpoints/
@@ -59,3 +63,6 @@ logs/
 # Cache
 .cache/
 .pytest_cache/
+
+# Wandb
+wandb/
