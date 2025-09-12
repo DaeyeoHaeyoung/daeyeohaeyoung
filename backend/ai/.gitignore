@@ -47,6 +47,7 @@ data/models/*.pt
 data/models/*.pkl
 data/raw/*.csv
 data/raw/*.json
+data/raw/*.jsonl
 
 # Jupyter
 .ipynb_checkpoints/
