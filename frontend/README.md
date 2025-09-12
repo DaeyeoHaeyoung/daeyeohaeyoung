@@ -30,7 +30,7 @@
 - **네비게이션**: React Navigation (stack + tabs)
 - **네트워킹**: Axios + 인터셉터(JWT, 재시도, 멱등키)
 - **실시간**: WebSocket (예: Socket.IO client) – 채팅/상태 이벤트
-- **QR/카메라**: `react-native-vision-camera` (+ QR plugin) react-native-qrcode-svg (QR 생성)
+- **QR/카메라**: `expo-camera`
 - **전자서명**: `react-native-signature-canvas` (또는 signature-capture)
 - **알림**: FCM(안드)/APNs(iOS) – 메시지/상태 변경 푸시
 
