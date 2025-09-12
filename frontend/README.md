@@ -38,19 +38,30 @@
 
 ## ⚙️ 빠른 시작
 
-### 1) 사전 요구사항
-
-- Node LTS, yarn(또는 pnpm), JDK 17, Xcode(맥), Android Studio(SDK/NDK)
-- iOS: `cd ios && pod install`
-
-### 2) 설치 & 실행
+### 1. 의존성 설치
 
 ```bash
-yarn install
-# 개발 서버
-yarn start
-# 안드로이드
-yarn android
-# iOS (Mac)
-yarn ios
+npm install
+```
+
+### 2. 개발 서버 실행
+
+```bash
+npm run dev
+```
+
+Expo 개발 서버가 실행됩니다. QR코드를 스캔하거나 브라우저에서 확인할 수 있습니다.
+
+### 3. 웹 빌드
+
+```bash
+npm run build:web
+```
+
+웹 플랫폼용으로 앱을 빌드합니다.
+
+### 4. 린트 체크
+
+```bash
+npm run lint
 ```
