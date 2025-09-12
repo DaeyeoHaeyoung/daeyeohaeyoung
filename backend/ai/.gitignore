@@ -51,6 +51,7 @@ data/models/experiments/
 data/raw/*.csv
 data/raw/*.json
 data/raw/*.jsonl
+evaluation_results/
 
 # Jupyter
 .ipynb_checkpoints/
