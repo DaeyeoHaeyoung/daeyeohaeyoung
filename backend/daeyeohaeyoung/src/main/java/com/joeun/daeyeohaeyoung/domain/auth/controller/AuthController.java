@@ -1,6 +1,6 @@
-package com.joeun.daeyeohaeyoung.domain.user.controller;
+package com.joeun.daeyeohaeyoung.domain.auth.controller;
 
-import com.joeun.daeyeohaeyoung.domain.user.api.AuthApi;
+import com.joeun.daeyeohaeyoung.domain.auth.api.AuthApi;
 import com.joeun.daeyeohaeyoung.domain.user.web.AuthCode;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import lombok.RequiredArgsConstructor;
