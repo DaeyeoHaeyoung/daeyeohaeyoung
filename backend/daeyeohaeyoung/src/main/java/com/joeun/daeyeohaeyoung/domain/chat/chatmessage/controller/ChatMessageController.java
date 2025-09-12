@@ -2,11 +2,13 @@ package com.joeun.daeyeohaeyoung.domain.chat.chatmessage.controller;
 
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.api.ChatMessageApi;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.dto.ChatMessageDto;
+import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.dto.FilePresignedUrlResponse;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.web.ChatMessageCode;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,5 +42,16 @@ public class ChatMessageController implements ChatMessageApi {
                         .build()
         );
         return ApiResponse.ok(ChatMessageCode.READ_MESSAGES, messages);
+    }
+
+    @PostMapping("/{chatRoomId}/files/presign")
+    public ApiResponse<FilePresignedUrlResponse> generatePresignedUrl(Long chatRoomId, String fileName) {
+        String presignedUrl = "https://example.com/presigned-url-for/" + fileName;
+        return ApiResponse.ok(ChatMessageCode.GENERATED_PRESIGNED_URL,
+                FilePresignedUrlResponse.builder()
+                        .presignedUrl(presignedUrl)
+                        .fileUrl("/files/" + fileName)
+                        .build()
+        );
     }
 }
