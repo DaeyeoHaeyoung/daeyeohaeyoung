@@ -19,7 +19,8 @@ import org.springframework.web.bind.annotation.*;
 public class UserController implements UserApi {
 
     @PostMapping("/signup")
-    public ApiResponse<Void> signUp(@RequestBody @Valid UserProfileCreateRequest request) {
+    public ApiResponse<Void> signUp(@RequestBody @Valid UserProfileCreateRequest request
+    , @RequestHeader("temp_token") String tempToken) {
         return ApiResponse.ok(UserCode.CREATE_USER);
     }
 
