@@ -27,7 +27,7 @@ public class ItemController implements ItemApi {
     public ApiResponse<ItemResponse> createItem(
             @Valid @RequestBody ItemCreateRequest req
     ) {
-        Long userId =1L;
+        Long userId =1L;// TODO: 인증 연동 후 대체
         ItemResponse data = itemService.create(userId, req);
         return ApiResponse.ok(ItemCode.CREATE_ITEM, data);
     }
@@ -44,7 +44,7 @@ public class ItemController implements ItemApi {
             @PathVariable Long id,
             @Valid @RequestBody ItemUpdateRequest req
     ) {
-        Long userId =1L;
+        Long userId =1L;// TODO: 인증 연동 후 대체
         return ApiResponse.ok(ItemCode.UPDATE_ITEM, itemService.update(id, userId, req));
     }
 
@@ -53,7 +53,7 @@ public class ItemController implements ItemApi {
     public ApiResponse<Void> deleteItem(
             @PathVariable Long id
     ) {
-        Long userId =1L;
+        Long userId =1L;// TODO: 인증 연동 후 대체
         itemService.delete(id, userId);
         return ApiResponse.ok(ItemCode.DELETE_ITEM);
     }
