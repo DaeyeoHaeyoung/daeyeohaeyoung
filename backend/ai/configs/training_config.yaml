@@ -1,0 +1,58 @@
+# RTX 3050 Ti 최적화 설정 (4GB VRAM)
+model:
+  base_model: "monologg/koelectra-small-v3-discriminator"
+  max_length: 256          # 메모리 절약
+  dropout_rate: 0.1
+  num_classes: 3
+  hidden_size: 768
+  metadata_dim: 2
+
+training:
+  batch_size: 8            # VRAM 절약
+  gradient_accumulation: 2 # 효과적 배치 크기 16
+  learning_rate: 2e-5
+  num_epochs: 15
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  mixed_precision: true    # 메모리 사용량 50% 절약
+  save_strategy: "epoch"
+  evaluation_strategy: "epoch"
+  logging_steps: 10
+  save_total_limit: 3
+  load_best_model_at_end: true
+  metric_for_best_model: "eval_f1_macro"
+  greater_is_better: true
+  
+optimizer:
+  type: "AdamW"
+  scheduler: "linear_with_warmup"
+  
+memory_optimization:
+  gradient_checkpointing: true  # 메모리 vs 속도 트레이드오프
+  dataloader_num_workers: 2     # CPU 병렬 처리
+  pin_memory: true              # GPU 전송 속도 향상
+
+data:
+  train_path: "data/train.jsonl"
+  val_path: "data/val.jsonl"
+  test_path: "data/test.jsonl"
+  label_mapping:
+    normal: 0
+    ad: 1
+    scam: 2
+
+paths:
+  model_save_dir: "data/models"
+  logs_dir: "logs"
+  cache_dir: "cache"
+
+# Wandb 설정
+wandb:
+  project: "anomaly-detection"
+  name: "koelectra-hybrid-v1"
+  tags: ["koelectra", "hybrid", "text-classification"]
+  
+# 조기 종료
+early_stopping:
+  patience: 3
+  min_delta: 0.001
