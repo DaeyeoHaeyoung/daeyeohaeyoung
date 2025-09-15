@@ -17,21 +17,27 @@ from pathlib import Path
 import pickle
 
 try:
-    from ..models.hybrid_model import HybridAnomalyDetector
-    from ..schemas import AnomalyRequest, AnomalyResponse, AnomalyLabel, ReasonDetail
-    from .rule_engine import RuleEngine
-    from .risk_evaluator import RiskEvaluator, RiskAssessment
-    from .policy_engine import PolicyEngine, PolicyDecision
+    from ...models.hybrid_model import HybridAnomalyDetector
+    from ...api.schemas import AnomalyRequest, AnomalyResponse, AnomalyLabel, ReasonDetail
+    from ...core.config import get_settings
+    from ..rules.rule_engine import RuleEngine
+    from ..risk.risk_evaluator import RiskEvaluator
+    from ..risk.risk_types import RiskAssessment
+    from ..policy.policy_engine import PolicyEngine
+    from ..policy.policy_types import PolicyDecision
 except ImportError:
-    # For standalone testing
+    # 스탠드얼론 테스트용
     import sys
     import os
-    sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
+    sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
     from src.models.hybrid_model import HybridAnomalyDetector
-    from src.schemas import AnomalyRequest, AnomalyResponse, AnomalyLabel, ReasonDetail
-    from src.services.rule_engine import RuleEngine
-    from src.services.risk_evaluator import RiskEvaluator, RiskAssessment
-    from src.services.policy_engine import PolicyEngine, PolicyDecision
+    from src.api.schemas import AnomalyRequest, AnomalyResponse, AnomalyLabel, ReasonDetail
+    from src.core.config import get_settings
+    from src.services.rules.rule_engine import RuleEngine
+    from src.services.risk.risk_evaluator import RiskEvaluator
+    from src.services.risk.risk_types import RiskAssessment
+    from src.services.policy.policy_engine import PolicyEngine
+    from src.services.policy.policy_types import PolicyDecision
 
 logger = logging.getLogger(__name__)
 
@@ -41,14 +47,23 @@ class AnomalyDetector:
     def __init__(self, config: Optional[Dict] = None):
         """이상탐지 서비스 초기화"""
         
+        # 중앙화 설정 사용
+        self.settings = get_settings()
         self.config = config or {}
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        
+        # 디바이스 설정
+        device_setting = self.settings.device
+        if device_setting == "auto":
+            self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        else:
+            self.device = torch.device(device_setting)
+            
         self.start_time = time.time()
         
-        # 기본 설정 - 프로젝트 루트 기준 경로 자동 탐지
-        self.model_path = self._find_model_path(self.config.get("model_path", "data/models/best_model.pt"))
-        self.tokenizer_name = self.config.get("tokenizer_name", "monologg/koelectra-small-v3-discriminator")
-        self.max_length = self.config.get("max_length", 512)
+        # 설정에서 모델 구성 로드
+        self.model_path = self.settings.get_absolute_model_path()
+        self.tokenizer_name = self.settings.tokenizer_name
+        self.max_length = self.settings.max_length
         
         # 레이블 매핑
         self.label_map = {0: "normal", 1: "ad", 2: "scam"}
@@ -65,10 +80,10 @@ class AnomalyDetector:
             logger.error(error_msg)
             raise FileNotFoundError(error_msg)
         
-        # 서비스 모듈 초기화
+        # Service modules initialization with centralized config
         self.rule_engine = RuleEngine()
-        self.risk_evaluator = RiskEvaluator(self.config.get("risk_config"))
-        self.policy_engine = PolicyEngine(self.config.get("policy_config"))
+        self.risk_evaluator = RiskEvaluator(self.settings.get_risk_config())
+        self.policy_engine = PolicyEngine(self.settings.get_policy_config())
         
         # 초기화 시 모델 자동 로딩 - 실패하면 서비스 시작 불가
         success = self.load_model()
@@ -388,111 +403,3 @@ def get_anomaly_detector(config: Optional[Dict] = None) -> AnomalyDetector:
         _anomaly_detector_instance = AnomalyDetector(config)
     
     return _anomaly_detector_instance
-
-# 테스트 코드
-if __name__ == "__main__":
-    import sys
-    import os
-    sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
-    
-    # 로깅 설정
-    logging.basicConfig(level=logging.INFO)
-    
-    # 테스트 케이스
-    test_cases = [
-        {
-            "name": "고위험 스캠 테스트",
-            "title": "아이폰 15 초특가 선입금 필수",
-            "description": "선입금 후 택배 발송합니다. 오픈챗으로 연락주세요. 외부링크: bit.ly/example",
-            "owner_post_count_30d": 30,
-            "owner_account_age_days": 5
-        },
-        {
-            "name": "중위험 광고 테스트",
-            "title": "[광고] 렌탈 서비스 할인 이벤트",
-            "description": "9월 한정 최대 50% 할인 이벤트!!! 지금 바로 신청하세요!!!",
-            "owner_post_count_30d": 15,
-            "owner_account_age_days": 45
-        },
-        {
-            "name": "저위험 정상 테스트",
-            "title": "중고 자전거 대여",
-            "description": "시내 근처에서 하루 5000원에 자전거 대여 가능합니다. 안전장비 포함.",
-            "owner_post_count_30d": 3,
-            "owner_account_age_days": 200
-        }
-    ]
-    
-    print("=" * 100)
-    print("이상탐지 통합 서비스 테스트")
-    print("=" * 100)
-    
-    # 서비스 초기화
-    detector = AnomalyDetector()
-    
-    # 모델 로드
-    model_path = detector.model_path
-    if os.path.exists(model_path):
-        success = detector.load_model()
-        print(f"모델 로드 상태: {'성공' if success else '실패'}")
-    else:
-        print(f"모델 파일 없음: {model_path}")
-        print("룰 엔진과 위험 평가만 테스트합니다.")
-    
-    # 헬스체크
-    health = detector.get_health_status()
-    print(f"서비스 상태: {health['status']}")
-    print(f"구성요소: {health['components']}")
-    
-    # 각 테스트 케이스 실행
-    for i, case in enumerate(test_cases, 1):
-        print(f"\n[테스트 케이스 {i}] {case['name']}")
-        print(f"제목: {case['title']}")
-        print(f"계정정보: {case['owner_account_age_days']}일, {case['owner_post_count_30d']}개 게시글")
-        
-        try:
-            request = AnomalyRequest(
-                title=case["title"],
-                description=case["description"],
-                owner_post_count_30d=case["owner_post_count_30d"],
-                owner_account_age_days=case["owner_account_age_days"]
-            )
-            
-            if detector.model_loaded:
-                # 전체 파이프라인 테스트
-                response = detector.predict(request)
-                
-                print(f"예측 결과: {response.label.value}")
-                print(f"위험점수: {response.risk_score:.4f} ({response.risk_level.value})")
-                print(f"정책 액션: {response.action_suggestion.value}")
-                print(f"신뢰도: {response.confidence:.4f}")
-                print(f"처리시간: {response.processing_time_ms:.1f}ms")
-                print(f"탐지 룰: {response.reasons.rule_hits}")
-                
-            else:
-                # 룰 엔진만 테스트
-                rule_results = detector.rule_engine.detect_all_rules(
-                    case["title"], case["description"],
-                    case["owner_post_count_30d"], case["owner_account_age_days"]
-                )
-                
-                # 더미 모델 확률로 위험 평가 테스트
-                dummy_probs = {"normal": 0.4, "ad": 0.35, "scam": 0.25}
-                risk_assessment = detector.risk_evaluator.calculate_total_risk_score(
-                    dummy_probs, rule_results,
-                    case["owner_account_age_days"], case["owner_post_count_30d"]
-                )
-                
-                policy_decision = detector.policy_engine.suggest_action(
-                    risk_assessment, "scam", rule_results
-                )
-                
-                print(f"위험점수: {risk_assessment.total_risk_score:.4f}")
-                print(f"정책 액션: {policy_decision.action.value}")
-                print(f"탐지 룰: {len(rule_results.get('all_rules', []))}개")
-                
-        except Exception as e:
-            print(f"테스트 실패: {str(e)}")
-    
-    print("\n" + "=" * 100)
-    print("통합 서비스 테스트 완료!")

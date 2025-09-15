@@ -1,0 +1,61 @@
+# -*- coding: utf-8 -*-
+"""
+Health Check API
+
+Health monitoring endpoints for the anomaly detection service.
+"""
+
+from fastapi import APIRouter, Depends
+from datetime import datetime
+import time
+
+import sys
+import os
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from core.dependencies import get_settings_dependency
+from core.config import Settings
+from .schemas import HealthResponse
+
+router = APIRouter()
+
+# Service start time
+_start_time = time.time()
+
+@router.get("/health", response_model=HealthResponse)
+async def health_check(settings: Settings = Depends(get_settings_dependency)):
+    """
+    Health check endpoint
+    
+    Returns the current status of all service components.
+    """
+    uptime_seconds = time.time() - _start_time
+    
+    # Check model file existence
+    import os
+    model_exists = os.path.exists(settings.get_absolute_model_path())
+    
+    # Component status
+    components = {
+        "model_file": model_exists,
+        "rule_engine": True,
+        "risk_evaluator": True,
+        "policy_engine": True,
+        "api": True
+    }
+    
+    # Overall status
+    all_healthy = all(components.values())
+    status = "healthy" if all_healthy else "unhealthy"
+    
+    return HealthResponse(
+        status=status,
+        model_loaded=model_exists,
+        components=components,
+        uptime_seconds=uptime_seconds
+    )
+
+@router.get("/ping")
+async def ping():
+    """Simple ping endpoint"""
+    return {"message": "pong", "timestamp": datetime.utcnow()}

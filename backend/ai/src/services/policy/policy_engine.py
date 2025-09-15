@@ -1,7 +1,7 @@
 
 # -*- coding: utf-8 -*-
 """
-정책 의사결정 엔진
+정책 의사결정 메인 엔진
 
 위험점수를 기반으로 운영 정책에 따른 액션을 결정합니다.
 4단계 액션: ALLOW, REVIEW_LIGHT, REVIEW_HARD, BLOCK
@@ -9,75 +9,37 @@
 
 import logging
 from typing import Dict, List, Optional, Tuple
-from dataclasses import dataclass
-from enum import Enum
 
 try:
-    from .risk_evaluator import RiskAssessment, RiskLevel
-    from .rule_engine import RuleResult, RuleType
+    from .policy_types import PolicyAction, PolicyDecision, PolicyThresholds
+    from .policy_rules import PolicyRuleEnhancer
+    from ..risk.risk_types import RiskAssessment, RiskLevel
+    from ..rules.rule_engine import RuleResult, RuleType
 except ImportError:
-    # For standalone testing
+    # 스탠드얼론 테스트용
+    from policy_types import PolicyAction, PolicyDecision, PolicyThresholds
+    from policy_rules import PolicyRuleEnhancer
     from risk_evaluator import RiskAssessment, RiskLevel
     from rule_engine import RuleResult, RuleType
 
 logger = logging.getLogger(__name__)
 
-class PolicyAction(Enum):
-    """정책 액션 타입"""
-    ALLOW = "ALLOW"
-    REVIEW_LIGHT = "REVIEW_LIGHT"
-    REVIEW_HARD = "REVIEW_HARD"
-    BLOCK = "BLOCK"
-
-@dataclass
-class PolicyDecision:
-    """정책 결정 결과"""
-    action: PolicyAction
-    confidence: float
-    reason: str
-    details: Dict
-    risk_factors: List[str]
-
 class PolicyEngine:
-    """정책 의사결정 엔진"""
+    """정책 의사결정 메인 엔진"""
     
     def __init__(self, config: Optional[Dict] = None):
         """정책 엔진 초기화"""
         
-        # 기본 정책 임계값 설정
-        default_thresholds = {
-            "BLOCK": 0.85,           # risk_score >= 0.85
-            "REVIEW_HARD": 0.70,     # 0.70 <= risk_score < 0.85
-            "REVIEW_LIGHT": 0.50,    # 0.50 <= risk_score < 0.70
-            "ALLOW": 0.0             # risk_score < 0.50
-        }
-        
-        # 스캐 패턴 별 강화 정책
-        default_scam_rules = {
-            "PREPAYMENT": {"action_boost": "REVIEW_HARD", "confidence_boost": 0.2},
-            "EXTERNAL_LINK": {"action_boost": "REVIEW_HARD", "confidence_boost": 0.15},
-            "OPENCHAT_LINK": {"action_boost": "REVIEW_HARD", "confidence_boost": 0.15},
-            "DELIVERY_SCAM": {"action_boost": "REVIEW_LIGHT", "confidence_boost": 0.1},
-            "CONTACT_INFO": {"action_boost": "REVIEW_LIGHT", "confidence_boost": 0.1}
-        }
-        
-        # 계정 위험 강화 정책
-        default_account_rules = {
-            "VERY_NEW_ACCOUNT": {"threshold_reduction": 0.1},
-            "HIGH_POST_FREQUENCY": {"threshold_reduction": 0.05},
-            "SPAM_PATTERN": {"threshold_reduction": 0.15}
-        }
-        
+        # 기본 설정에서 임계값 로드
         if config:
-            self.thresholds = config.get("thresholds", default_thresholds)
-            self.scam_rules = config.get("scam_rules", default_scam_rules)
-            self.account_rules = config.get("account_rules", default_account_rules)
+            self.thresholds = config.get("thresholds", PolicyThresholds.DEFAULT_THRESHOLDS)
         else:
-            self.thresholds = default_thresholds
-            self.scam_rules = default_scam_rules
-            self.account_rules = default_account_rules
-            
-        logger.info(f"Policy Engine initialized with thresholds: {self.thresholds}")
+            self.thresholds = PolicyThresholds.DEFAULT_THRESHOLDS
+        
+        # 룰 강화 처리기 초기화
+        self.rule_enhancer = PolicyRuleEnhancer(config)
+        
+        logger.info(f"정책 엔진 초기화 완료 - 임계값: {self.thresholds}")
     
     def suggest_action(
         self,
@@ -94,7 +56,7 @@ class PolicyEngine:
         base_action = self._determine_base_action(risk_score)
         
         # 2. 룰 기반 정책 강화 적용
-        enhanced_action, score_adjustment = self._apply_rule_enhancements(
+        enhanced_action, score_adjustment = self.rule_enhancer.apply_rule_enhancements(
             base_action, risk_score, rule_results
         )
         
@@ -128,7 +90,8 @@ class PolicyEngine:
             "risk_level": risk_assessment.risk_level.value,
             "score_adjustment": score_adjustment,
             "consistency_boost": consistency_boost,
-            "rule_enhancements": len([r for rules in rule_results.values() for r in rules])
+            "rule_enhancements": len([r for rules in rule_results.values() for r in rules]),
+            "enhancement_details": self.rule_enhancer.get_enhancement_details(rule_results)
         }
         
         decision = PolicyDecision(
@@ -139,7 +102,7 @@ class PolicyEngine:
             risk_factors=risk_factors
         )
         
-        logger.info(f"Policy decision: {final_action.value} (confidence: {confidence:.3f})")
+        logger.info(f"정책 결정 완료: {final_action.value} (신뢰도: {confidence:.3f})")
         return decision
     
     def _determine_base_action(self, risk_score: float) -> PolicyAction:
@@ -154,48 +117,6 @@ class PolicyEngine:
         else:
             return PolicyAction.ALLOW
     
-    def _apply_rule_enhancements(
-        self,
-        base_action: PolicyAction,
-        risk_score: float,
-        rule_results: Dict[str, List[RuleResult]]
-    ) -> Tuple[PolicyAction, float]:
-        """룰 기반 정책 강화 적용"""
-        
-        all_rules = rule_results.get("all_rules", [])
-        enhanced_action = base_action
-        score_adjustment = 0.0
-        
-        # 스캠 룰 강화 정책 적용
-        for rule in all_rules:
-            if rule.rule_type == RuleType.SCAM and rule.rule_name in self.scam_rules:
-                enhancement = self.scam_rules[rule.rule_name]
-                
-                # 액션 강화
-                if "action_boost" in enhancement:
-                    boost_action = PolicyAction(enhancement["action_boost"])
-                    if self._action_priority(boost_action) > self._action_priority(enhanced_action):
-                        enhanced_action = boost_action
-                
-                # 점수 조정
-                if "confidence_boost" in enhancement:
-                    score_adjustment += enhancement["confidence_boost"] * rule.confidence
-        
-        # 계정 위험 룰 강화 정책 적용
-        for rule in all_rules:
-            if rule.rule_type == RuleType.ACCOUNT_RISK and rule.rule_name in self.account_rules:
-                enhancement = self.account_rules[rule.rule_name]
-                
-                # 임계값 감소 (더 엄격한 정책)
-                if "threshold_reduction" in enhancement:
-                    adjusted_score = risk_score + enhancement["threshold_reduction"]
-                    potential_action = self._determine_base_action(adjusted_score)
-                    
-                    if self._action_priority(potential_action) > self._action_priority(enhanced_action):
-                        enhanced_action = potential_action
-                        score_adjustment += enhancement["threshold_reduction"]
-        
-        return enhanced_action, score_adjustment
     
     def _check_model_consistency(
         self,
@@ -368,105 +289,3 @@ class PolicyEngine:
         
         return recommendations.get(action, [])
 
-# 테스트 코드
-if __name__ == "__main__":
-    import sys
-    import os
-    sys.path.append(os.path.join(os.path.dirname(__file__), '..', '..'))
-    
-    from src.services.rule_engine import RuleEngine
-    from src.services.risk_evaluator import RiskEvaluator
-    
-    # 로깅 설정
-    logging.basicConfig(level=logging.DEBUG)
-    
-    # 테스트 케이스
-    test_cases = [
-        {
-            "name": "고위험 스캠 케이스",
-            "model_probs": {"normal": 0.05, "ad": 0.10, "scam": 0.85},
-            "model_label": "scam",
-            "title": "아이폰 15 초특가 선입금",
-            "description": "선입금 필요, 택배 발송, 오픈챗 링크로 연락 주세요",
-            "post_count_30d": 25,
-            "account_age_days": 5
-        },
-        {
-            "name": "중위험 광고 케이스",
-            "model_probs": {"normal": 0.20, "ad": 0.75, "scam": 0.05},
-            "model_label": "ad",
-            "title": "[광고] 할인 이벤트",
-            "description": "9월 한정 최대 50% 할인! 지금 신청하세요!!",
-            "post_count_30d": 15,
-            "account_age_days": 45
-        },
-        {
-            "name": "저위험 정상 케이스",
-            "model_probs": {"normal": 0.95, "ad": 0.03, "scam": 0.02},
-            "model_label": "normal",
-            "title": "자전거 대여",
-            "description": "시내에서 하루 5000원에 자전거 대여 가능합니다",
-            "post_count_30d": 3,
-            "account_age_days": 180
-        },
-        {
-            "name": "경계선 케이스",
-            "model_probs": {"normal": 0.40, "ad": 0.35, "scam": 0.25},
-            "model_label": "normal",
-            "title": "중고폰 판매",
-            "description": "연락처: 010-1234-5678, 급매로 저렴하게 팝니다",
-            "post_count_30d": 8,
-            "account_age_days": 12
-        }
-    ]
-    
-    # 엔진들 초기화
-    rule_engine = RuleEngine()
-    risk_evaluator = RiskEvaluator()
-    policy_engine = PolicyEngine()
-    
-    print("=" * 90)
-    print("정책 의사결정 엔진 테스트 결과")
-    print("=" * 90)
-    
-    for i, case in enumerate(test_cases, 1):
-        print(f"\n[테스트 케이스 {i}] {case['name']}")
-        print(f"제목: {case['title']}")
-        print(f"모델 예측: {case['model_label']} {case['model_probs']}")
-        
-        # 룰 탐지
-        rule_results = rule_engine.detect_all_rules(
-            case["title"],
-            case["description"], 
-            case["post_count_30d"],
-            case["account_age_days"]
-        )
-        
-        # 위험 평가
-        risk_assessment = risk_evaluator.calculate_total_risk_score(
-            case["model_probs"],
-            rule_results,
-            case["account_age_days"],
-            case["post_count_30d"]
-        )
-        
-        # 정책 결정
-        policy_decision = policy_engine.suggest_action(
-            risk_assessment,
-            case["model_label"],
-            rule_results
-        )
-        
-        # 결과 출력
-        print(f"위험점수: {risk_assessment.total_risk_score:.4f} ({risk_assessment.risk_level.value})")
-        print(f"정책 액션: {policy_decision.action.value}")
-        print(f"결정 신뢰도: {policy_decision.confidence:.4f}")
-        print(f"결정 근거: {policy_decision.reason}")
-        print(f"위험 요소: {policy_decision.risk_factors}")
-        
-        # 상세 정보
-        details = policy_engine.get_action_details(policy_decision)
-        print(f"운영 권장: {', '.join(details['recommendations'][:2])}")
-    
-    print("\n" + "=" * 90)
-    print("정책 의사결정 엔진 테스트 완료!")
