@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-Anomaly Detection API
+이상탐지 API
 
-REST API endpoints for anomaly detection service.
+이상탐지 서비스를 위한 REST API 엔드포인트입니다.
 """
 
 from fastapi import APIRouter, HTTPException, Depends
@@ -27,89 +27,52 @@ async def detect_anomaly(
     settings: Settings = Depends(get_settings_dependency)
 ) -> AnomalyResponse:
     """
-    Detect anomalies in user-generated content
+    사용자 생성 콘텐츠의 이상 여부를 탐지합니다
     
-    Analyzes the provided content using ML model, rule-based detection,
-    risk evaluation, and policy decision systems.
+    ML 모델, 룰 기반 탐지, 위험 평가, 정책 결정 시스템을 사용하여
+    제공된 콘텐츠를 분석합니다.
     
     Args:
-        request: Anomaly detection request containing title, description, and user metadata
+        request: 제목, 설명, 사용자 메타데이터를 포함한 이상탐지 요청
         
     Returns:
-        AnomalyResponse: Detection results with risk score and recommended action
+        AnomalyResponse: 위험점수와 권장 액션을 포함한 탐지 결과
         
     Raises:
-        HTTPException: If detection fails or service is unavailable
+        HTTPException: 탐지 실패 또는 서비스 이용 불가 시 발생
     """
     try:
-        # Get anomaly detector instance
+        # 이상탐지기 인스턴스 가져오기
         detector = get_anomaly_detector()
         
-        # Perform detection
+        # 이상탐지 수행
         result = detector.predict(request)
         
         logger.info(
-            f"Anomaly detection completed: {result.label.value} "
-            f"(risk: {result.risk_score:.3f}, action: {result.action_suggestion.value})"
+            f"이상탐지 완료: {result.label.value} "
+            f"(위험점수: {result.risk_score:.3f}, 액션: {result.action_suggestion.value})"
         )
         
         return result
         
     except FileNotFoundError as e:
-        logger.error(f"Model file not found: {str(e)}")
+        logger.error(f"모델 파일을 찾을 수 없음: {str(e)}")
         raise HTTPException(
             status_code=503,
-            detail="Service unavailable: ML model not loaded"
+            detail="서비스 이용 불가: ML 모델이 로드되지 않음"
         )
         
     except RuntimeError as e:
-        logger.error(f"Runtime error during detection: {str(e)}")
+        logger.error(f"탐지 중 런타임 오류: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Internal error during anomaly detection"
+            detail="이상탐지 중 내부 오류 발생"
         )
         
     except Exception as e:
-        logger.error(f"Unexpected error: {str(e)}")
+        logger.error(f"예상치 못한 오류: {str(e)}")
         raise HTTPException(
             status_code=500,
-            detail="Unexpected error occurred"
+            detail="예상치 못한 오류가 발생했습니다"
         )
 
-@router.post("/detect/batch")
-async def detect_batch_anomalies(
-    requests: list[AnomalyRequest],
-    settings: Settings = Depends(get_settings_dependency)
-) -> list[AnomalyResponse]:
-    """
-    Batch anomaly detection for multiple requests
-    
-    Args:
-        requests: List of anomaly detection requests
-        
-    Returns:
-        List of detection results
-    """
-    if len(requests) > 100:
-        raise HTTPException(
-            status_code=400,
-            detail="Batch size too large. Maximum 100 requests allowed."
-        )
-    
-    try:
-        detector = get_anomaly_detector()
-        results = []
-        
-        for req in requests:
-            result = detector.predict(req)
-            results.append(result)
-            
-        logger.info(f"Batch detection completed for {len(requests)} requests")
-        return results
-        
-    except Exception as e:
-        logger.error(f"Batch detection failed: {str(e)}")
-        raise HTTPException(
-            status_code=500,
-            detail="Batch detection failed"
-        )
