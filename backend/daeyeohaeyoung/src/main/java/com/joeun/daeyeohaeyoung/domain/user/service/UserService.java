@@ -1,10 +1,15 @@
 package com.joeun.daeyeohaeyoung.domain.user.service;
 
+import com.joeun.daeyeohaeyoung.domain.auth.entity.UserOAuth;
 import com.joeun.daeyeohaeyoung.domain.auth.repository.UserOAuthRepository;
 import com.joeun.daeyeohaeyoung.domain.user.dto.RegistUserTempDto;
+import com.joeun.daeyeohaeyoung.domain.user.dto.request.UserProfileCreateRequest;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
+import com.joeun.daeyeohaeyoung.domain.user.entity.UserRole;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserTempRedisRepository;
+import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,5 +36,28 @@ public class UserService {
         }
 
         userTempRedisRepository.save(dto.sub(), dto);
+    }
+
+    @Transactional
+    public void registerUser(UserProfileCreateRequest request, String sub) {
+        RegistUserTempDto dto = userTempRedisRepository.findByKey(sub);
+        if (dto == null) {
+            throw new IllegalStateException("Temporary user not found");
+        }
+        User user = User.builder()
+                .name(dto.name())
+                .profileImage(dto.profileImage())
+                .role(UserRole.USER)
+                .phoneNumber(request.phoneNumber())
+                .build();
+
+        UserOAuth userOAuth = UserOAuth.builder()
+                .sub(dto.sub())
+                .provider(dto.provider())
+                .user(user)
+                .build();
+
+        userRepository.save(user);
+        userOAuthRepository.save(userOAuth);
     }
 }

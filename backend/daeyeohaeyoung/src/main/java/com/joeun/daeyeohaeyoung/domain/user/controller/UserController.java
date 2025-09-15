@@ -5,10 +5,15 @@ import com.joeun.daeyeohaeyoung.domain.user.dto.request.UserProfileCreateRequest
 import com.joeun.daeyeohaeyoung.domain.user.dto.request.UserProfileEditRequest;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.UserResponse;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.ValidEmailResponse;
+import com.joeun.daeyeohaeyoung.domain.user.service.UserService;
 import com.joeun.daeyeohaeyoung.domain.user.web.UserCode;
+import com.joeun.daeyeohaeyoung.domain.user.web.UserErrCode;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
+import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
+import io.jsonwebtoken.Claims;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,9 +23,19 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1/users")
 public class UserController implements UserApi {
 
+    private final UserService userService;
+    private final JwtProvider jwtProvider;
+
     @PostMapping("/signup")
     public ApiResponse<Void> signUp(@RequestBody @Valid UserProfileCreateRequest request
     , @RequestHeader("temp_token") String tempToken) {
+        if(tempToken == null || tempToken.isEmpty()) {
+            return ApiResponse.error(UserErrCode.TEMP_TOKEN_MISSING, HttpStatus.BAD_REQUEST);
+        }
+        String token = jwtProvider.resolveToken(tempToken);
+        Claims claims = jwtProvider.getClaims(tempToken);
+        String sub = claims.getSubject();
+        userService.registerUser(request, sub);
         return ApiResponse.ok(UserCode.CREATE_USER);
     }
 
