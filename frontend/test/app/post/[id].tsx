@@ -11,11 +11,19 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MapPin, Clock, Eye, Heart, MessageCircle, Share } from 'lucide-react-native';
+import {
+  MapPin,
+  Clock,
+  Eye,
+  Heart,
+  MessageCircle,
+  Share,
+} from 'lucide-react-native';
 import { useUser } from '@/hooks/UserContext';
 import { useChat } from '@/hooks/ChatContext';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
+import Button from '@/components/Button';
 
 const { width } = Dimensions.get('window');
 
@@ -83,7 +91,8 @@ const SAMPLE_POST: RentalPost = {
   owner: {
     id: 'owner_kimcheolsu',
     name: '김철수',
-    avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+    avatar:
+      'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
     rating: 4.8,
     reviewCount: 24,
   },
@@ -105,52 +114,48 @@ export default function PostDetailScreen() {
       return;
     }
 
-    Alert.alert(
-      '채팅하기',
-      `${post.owner.name}님과 채팅을 시작하시겠습니까?`,
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '채팅하기',
-          onPress: () => {
-            // 채팅방 ID를 현재 사용자와 게시물 작성자의 조합으로 생성
-            const chatRoomId = `${currentUser.id}_${post.owner.id}_${post.id}`;
-            
-            // 새로운 채팅방을 채팅 목록에 추가
-            addChatRoom({
+    Alert.alert('채팅하기', `${post.owner.name}님과 채팅을 시작하시겠습니까?`, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '채팅하기',
+        onPress: () => {
+          // 채팅방 ID를 현재 사용자와 게시물 작성자의 조합으로 생성
+          const chatRoomId = `${currentUser.id}_${post.owner.id}_${post.id}`;
+
+          // 새로운 채팅방을 채팅 목록에 추가
+          addChatRoom({
+            id: chatRoomId,
+            otherUser: {
+              id: post.owner.id,
+              name: post.owner.name,
+              avatar: post.owner.avatar,
+            },
+            lastMessage: '채팅을 시작했습니다.',
+            timestamp: new Date().toLocaleTimeString('ko-KR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }),
+            unreadCount: 0,
+            itemTitle: post.title,
+            itemImage: post.images[0],
+            postId: post.id,
+          });
+
+          router.push({
+            pathname: `/chat-room/[id]`,
+            params: {
               id: chatRoomId,
-              otherUser: {
-                id: post.owner.id,
-                name: post.owner.name,
-                avatar: post.owner.avatar,
-              },
-              lastMessage: '채팅을 시작했습니다.',
-              timestamp: new Date().toLocaleTimeString('ko-KR', {
-                hour: '2-digit',
-                minute: '2-digit',
-              }),
-              unreadCount: 0,
+              postId: post.id,
+              ownerId: post.owner.id,
+              ownerName: post.owner.name,
+              ownerAvatar: post.owner.avatar,
               itemTitle: post.title,
               itemImage: post.images[0],
-              postId: post.id,
-            });
-
-            router.push({
-              pathname: `/chat-room/[id]`,
-              params: { 
-                id: chatRoomId,
-                postId: post.id,
-                ownerId: post.owner.id,
-                ownerName: post.owner.name,
-                ownerAvatar: post.owner.avatar,
-                itemTitle: post.title,
-                itemImage: post.images[0]
-              }
-            });
-          },
+            },
+          });
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const handleShare = () => {
@@ -171,10 +176,10 @@ export default function PostDetailScreen() {
             <Share size={20} color="#111827" />
           </TouchableOpacity>
           <TouchableOpacity onPress={handleLike} style={styles.headerButton}>
-            <Heart 
-              size={20} 
-              color={isLiked ? "#EF4444" : "#111827"} 
-              fill={isLiked ? "#EF4444" : "none"}
+            <Heart
+              size={20}
+              color={isLiked ? '#EF4444' : '#111827'}
+              fill={isLiked ? '#EF4444' : 'none'}
             />
           </TouchableOpacity>
         </View>
@@ -188,7 +193,9 @@ export default function PostDetailScreen() {
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             onMomentumScrollEnd={(event) => {
-              const index = Math.round(event.nativeEvent.contentOffset.x / width);
+              const index = Math.round(
+                event.nativeEvent.contentOffset.x / width
+              );
               setCurrentImageIndex(index);
             }}
           >
@@ -196,7 +203,7 @@ export default function PostDetailScreen() {
               <Image key={index} source={{ uri: image }} style={styles.image} />
             ))}
           </ScrollView>
-          
+
           {/* 이미지 인디케이터 */}
           <View style={styles.imageIndicator}>
             <Text style={styles.imageCount}>
@@ -219,7 +226,7 @@ export default function PostDetailScreen() {
           </View>
 
           <Text style={styles.title}>{post.title}</Text>
-          
+
           <View style={styles.priceInfo}>
             <Text style={styles.price}>{post.price}</Text>
             <Text style={styles.period}> • {post.period}</Text>
@@ -242,12 +249,17 @@ export default function PostDetailScreen() {
         <View style={styles.ownerSection}>
           <Text style={styles.sectionTitle}>대여자 정보</Text>
           <View style={styles.ownerInfo}>
-            <Image source={{ uri: post.owner.avatar }} style={styles.ownerAvatar} />
+            <Image
+              source={{ uri: post.owner.avatar }}
+              style={styles.ownerAvatar}
+            />
             <View style={styles.ownerDetails}>
               <Text style={styles.ownerName}>{post.owner.name}</Text>
               <View style={styles.ownerRating}>
                 <Text style={styles.rating}>⭐ {post.owner.rating}</Text>
-                <Text style={styles.reviewCount}>({post.owner.reviewCount}개 후기)</Text>
+                <Text style={styles.reviewCount}>
+                  ({post.owner.reviewCount}개 후기)
+                </Text>
               </View>
             </View>
           </View>
@@ -260,10 +272,14 @@ export default function PostDetailScreen() {
           <Text style={styles.bottomPrice}>{post.price}</Text>
           <Text style={styles.bottomPeriod}>{post.period}</Text>
         </View>
-        <TouchableOpacity style={styles.chatButton} onPress={handleChat}>
-          <MessageCircle size={20} color="white" />
-          <Text style={styles.chatButtonText}>채팅하기</Text>
-        </TouchableOpacity>
+        <Button
+          title="채팅하기"
+          onPress={handleChat}
+          variant="primary"
+          size="medium"
+          icon={MessageCircle}
+          iconSize={20}
+        />
       </View>
     </SafeAreaView>
   );
@@ -457,19 +473,5 @@ const styles = StyleSheet.create({
   bottomPeriod: {
     fontSize: 12,
     color: '#6B7280',
-  },
-  chatButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: Colors.primary,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 8,
-  },
-  chatButtonText: {
-    color: 'white',
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 6,
   },
 });

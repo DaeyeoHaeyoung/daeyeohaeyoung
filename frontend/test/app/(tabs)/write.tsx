@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, X, Plus } from 'lucide-react-native';
 import { ComponentColors } from '@/constants/Theme';
+import Button from '@/components/Button';
 
 interface RentalForm {
   title: string;
@@ -49,30 +50,26 @@ export default function WriteScreen() {
       return;
     }
 
-    Alert.alert(
-      '게시글 등록',
-      '대여 글을 등록하시겠습니까?',
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '등록',
-          onPress: () => {
-            // 실제로는 API 호출
-            Alert.alert('완료', '대여 글이 등록되었습니다.');
-            // 폼 초기화
-            setForm({
-              title: '',
-              description: '',
-              price: '',
-              period: '',
-              lateFee: '',
-              category: '',
-              images: [],
-            });
-          },
+    Alert.alert('게시글 등록', '대여 글을 등록하시겠습니까?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '등록',
+        onPress: () => {
+          // 실제로는 API 호출
+          Alert.alert('완료', '대여 글이 등록되었습니다.');
+          // 폼 초기화
+          setForm({
+            title: '',
+            description: '',
+            price: '',
+            period: '',
+            lateFee: '',
+            category: '',
+            images: [],
+          });
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const addImage = () => {
@@ -82,19 +79,22 @@ export default function WriteScreen() {
       'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
       'https://images.pexels.com/photos/735911/pexels-photo-735911.jpeg?auto=compress&cs=tinysrgb&w=400',
     ];
-    
+
     if (form.images.length < 5) {
-      setForm(prev => ({
+      setForm((prev) => ({
         ...prev,
-        images: [...prev.images, sampleImages[prev.images.length % sampleImages.length]]
+        images: [
+          ...prev.images,
+          sampleImages[prev.images.length % sampleImages.length],
+        ],
       }));
     }
   };
 
   const removeImage = (index: number) => {
-    setForm(prev => ({
+    setForm((prev) => ({
       ...prev,
-      images: prev.images.filter((_, i) => i !== index)
+      images: prev.images.filter((_, i) => i !== index),
     }));
   };
 
@@ -102,9 +102,12 @@ export default function WriteScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <Text style={styles.headerTitle}>대여 글쓰기</Text>
-        <TouchableOpacity style={styles.submitButton} onPress={handleSubmit}>
-          <Text style={styles.submitButtonText}>완료</Text>
-        </TouchableOpacity>
+        <Button
+          title="완료"
+          onPress={handleSubmit}
+          variant="primary"
+          size="small"
+        />
       </View>
 
       <ScrollView style={styles.form}>
@@ -113,7 +116,10 @@ export default function WriteScreen() {
           <Text style={styles.sectionTitle}>사진 ({form.images.length}/5)</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.imageContainer}>
-              <TouchableOpacity style={styles.addImageButton} onPress={addImage}>
+              <TouchableOpacity
+                style={styles.addImageButton}
+                onPress={addImage}
+              >
                 <Camera size={24} color="#9CA3AF" />
                 <Text style={styles.addImageText}>사진 추가</Text>
               </TouchableOpacity>
@@ -139,7 +145,9 @@ export default function WriteScreen() {
             style={styles.titleInput}
             placeholder="대여할 물건의 제목을 입력하세요"
             value={form.title}
-            onChangeText={(text) => setForm(prev => ({ ...prev, title: text }))}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, title: text }))
+            }
             maxLength={50}
           />
         </View>
@@ -150,21 +158,14 @@ export default function WriteScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.categoryContainer}>
               {CATEGORIES.map((category) => (
-                <TouchableOpacity
+                <Button
                   key={category}
-                  style={[
-                    styles.categoryButton,
-                    form.category === category && styles.categoryButtonActive
-                  ]}
-                  onPress={() => setForm(prev => ({ ...prev, category }))}
-                >
-                  <Text style={[
-                    styles.categoryText,
-                    form.category === category && styles.categoryTextActive
-                  ]}>
-                    {category}
-                  </Text>
-                </TouchableOpacity>
+                  title={category}
+                  onPress={() => setForm((prev) => ({ ...prev, category }))}
+                  variant={form.category === category ? 'primary' : 'secondary'}
+                  size="small"
+                  style={styles.categoryButton}
+                />
               ))}
             </View>
           </ScrollView>
@@ -178,7 +179,9 @@ export default function WriteScreen() {
               style={styles.priceInput}
               placeholder="0"
               value={form.price}
-              onChangeText={(text) => setForm(prev => ({ ...prev, price: text }))}
+              onChangeText={(text) =>
+                setForm((prev) => ({ ...prev, price: text }))
+              }
               keyboardType="numeric"
             />
             <Text style={styles.priceUnit}>원/일</Text>
@@ -192,7 +195,9 @@ export default function WriteScreen() {
             style={styles.input}
             placeholder="예: 1일~7일"
             value={form.period}
-            onChangeText={(text) => setForm(prev => ({ ...prev, period: text }))}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, period: text }))
+            }
           />
         </View>
 
@@ -204,7 +209,9 @@ export default function WriteScreen() {
               style={styles.priceInput}
               placeholder="0"
               value={form.lateFee}
-              onChangeText={(text) => setForm(prev => ({ ...prev, lateFee: text }))}
+              onChangeText={(text) =>
+                setForm((prev) => ({ ...prev, lateFee: text }))
+              }
               keyboardType="numeric"
             />
             <Text style={styles.priceUnit}>원/일</Text>
@@ -218,7 +225,9 @@ export default function WriteScreen() {
             style={[styles.input, styles.descriptionInput]}
             placeholder="대여할 물건에 대한 자세한 설명을 입력하세요"
             value={form.description}
-            onChangeText={(text) => setForm(prev => ({ ...prev, description: text }))}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, description: text }))
+            }
             multiline
             textAlignVertical="top"
           />
@@ -246,17 +255,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '600',
     color: '#111827',
-  },
-  submitButton: {
-    backgroundColor: ComponentColors.button.primary,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 6,
-  },
-  submitButtonText: {
-    color: 'white',
-    fontSize: 14,
-    fontWeight: '600',
   },
   form: {
     flex: 1,
@@ -319,25 +317,10 @@ const styles = StyleSheet.create({
   },
   categoryContainer: {
     flexDirection: 'row',
+    gap: 8,
   },
   categoryButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    marginRight: 8,
-  },
-  categoryButtonActive: {
-    backgroundColor: ComponentColors.button.primary,
-    borderColor: ComponentColors.button.primary,
-  },
-  categoryText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  categoryTextActive: {
-    color: 'white',
   },
   priceInputContainer: {
     flexDirection: 'row',

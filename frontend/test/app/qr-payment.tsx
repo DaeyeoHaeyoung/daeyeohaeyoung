@@ -11,10 +11,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { QrCode, FileText, Check, Calendar, DollarSign, Clock } from 'lucide-react-native';
+import {
+  QrCode,
+  FileText,
+  Check,
+  Calendar,
+  DollarSign,
+  Clock,
+} from 'lucide-react-native';
 import SignatureCapture from 'react-native-signature-canvas';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
+import Button from '@/components/Button';
 
 interface RentalQRData {
   itemId: string;
@@ -31,19 +39,21 @@ export default function QRPaymentScreen() {
   const params = useLocalSearchParams();
   const { postId, itemTitle, itemImage, ownerName, chatRoomId } = params;
   const router = useRouter();
-  
+
   // 판매자인지 구매자인지 구분 (실제로는 사용자 정보로 판단)
   const [userRole, setUserRole] = useState<'seller' | 'buyer'>('seller');
-  const [step, setStep] = useState<'qr-generate' | 'qr-display' | 'qr-scan' | 'signature' | 'complete'>('qr-generate');
+  const [step, setStep] = useState<
+    'qr-generate' | 'qr-display' | 'qr-scan' | 'signature' | 'complete'
+  >('qr-generate');
   const [showSignature, setShowSignature] = useState(false);
   const [signatureSvg, setSignatureSvg] = useState<string>('');
   const [qrToken, setQrToken] = useState<string>('');
   const [tokenExpiry, setTokenExpiry] = useState<number>(0);
   const [rentalData, setRentalData] = useState<RentalQRData>({
-    itemId: postId as string || '1',
-    itemTitle: itemTitle as string || '캠핑 텐트 대여 (4인용)',
-    itemImage: itemImage as string || '',
-    ownerName: ownerName as string || '김철수',
+    itemId: (postId as string) || '1',
+    itemTitle: (itemTitle as string) || '캠핑 텐트 대여 (4인용)',
+    itemImage: (itemImage as string) || '',
+    ownerName: (ownerName as string) || '김철수',
     rentalFee: '',
     returnDate: '',
     lateFee: '',
@@ -67,26 +77,29 @@ export default function QRPaymentScreen() {
       lateFee: rentalData.lateFee,
       rentalFee: rentalData.rentalFee,
       exp: Math.floor(Date.now() / 1000) + 180, // 3분 후 만료
-      jti: `qr_${Date.now()}` // 고유 ID
+      jti: `qr_${Date.now()}`, // 고유 ID
     };
-    
+
     const mockToken = btoa(JSON.stringify(mockJWTPayload));
     setQrToken(mockToken);
     setTokenExpiry(180); // 3분 = 180초
-    
+
     // 타이머 시작
     const timer = setInterval(() => {
-      setTokenExpiry(prev => {
+      setTokenExpiry((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          Alert.alert('QR 만료', 'QR 코드가 만료되었습니다. 새로 생성해주세요.');
+          Alert.alert(
+            'QR 만료',
+            'QR 코드가 만료되었습니다. 새로 생성해주세요.'
+          );
           setStep('qr-generate');
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-    
+
     setStep('qr-display');
   };
 
@@ -115,10 +128,15 @@ export default function QRPaymentScreen() {
 
   // QR 생성 조건 입력 단계 (판매자)
   const renderQRGenerateStep = () => (
-    <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.stepContainer}>
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.stepContainer}
+    >
       <Text style={styles.stepTitle}>대여 조건 설정</Text>
-      <Text style={styles.stepSubtitle}>QR 코드 생성을 위한 대여 조건을 입력하세요</Text>
-      
+      <Text style={styles.stepSubtitle}>
+        QR 코드 생성을 위한 대여 조건을 입력하세요
+      </Text>
+
       <View style={styles.infoCard}>
         <Text style={styles.itemTitle}>{rentalData.itemTitle}</Text>
         <Text style={styles.ownerInfo}>대여자: {rentalData.ownerName}</Text>
@@ -134,48 +152,72 @@ export default function QRPaymentScreen() {
             style={styles.input}
             placeholder="예: 2024-01-20"
             value={rentalData.returnDate}
-            onChangeText={(text) => setRentalData(prev => ({ ...prev, returnDate: text }))}
+            onChangeText={(text) =>
+              setRentalData((prev) => ({ ...prev, returnDate: text }))
+            }
           />
         </View>
       </View>
 
-      <TouchableOpacity style={styles.primaryButton} onPress={handleGenerateQR}>
-        <QrCode size={20} color="white" />
-        <Text style={styles.primaryButtonText}>QR 코드 생성</Text>
-      </TouchableOpacity>
+      <Button
+        title="QR 코드 생성"
+        onPress={handleGenerateQR}
+        variant="primary"
+        size="large"
+        icon={QrCode}
+        iconSize={20}
+        fullWidth
+      />
     </ScrollView>
   );
 
   // QR 코드 표시 단계 (판매자)
   const renderQRDisplayStep = () => (
-    <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.stepContainer}>
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.stepContainer}
+    >
       <Text style={styles.stepTitle}>QR 코드 생성 완료</Text>
-      <Text style={styles.stepSubtitle}>대여자가 이 QR 코드를 스캔하면 대여가 시작됩니다</Text>
-      
+      <Text style={styles.stepSubtitle}>
+        대여자가 이 QR 코드를 스캔하면 대여가 시작됩니다
+      </Text>
+
       <View style={styles.qrContainer}>
         <View style={styles.qrCodeBox}>
           <QrCode size={120} color={Colors.primary} />
           <Text style={styles.qrToken}>Token: {qrToken.slice(-8)}</Text>
         </View>
-        
+
         <View style={styles.timerContainer}>
           <Clock size={16} color={Colors.warning} />
-          <Text style={styles.timerText}>유효시간: {Math.floor(tokenExpiry / 60)}분 {tokenExpiry % 60}초</Text>
+          <Text style={styles.timerText}>
+            유효시간: {Math.floor(tokenExpiry / 60)}분 {tokenExpiry % 60}초
+          </Text>
         </View>
-        
+
         <View style={styles.rentalSummary}>
           <Text style={styles.summaryTitle}>설정된 대여 조건</Text>
-          <Text style={styles.summaryItem}>• 반납일: {rentalData.returnDate}</Text>
+          <Text style={styles.summaryItem}>
+            • 반납일: {rentalData.returnDate}
+          </Text>
         </View>
       </View>
-      
+
       <View style={styles.buttonGroup}>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => setStep('qr-generate')}>
-          <Text style={styles.secondaryButtonText}>조건 수정</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.primaryButton} onPress={handleQRScan}>
-          <Text style={styles.primaryButtonText}>QR 스캔 시뮬레이션</Text>
-        </TouchableOpacity>
+        <Button
+          title="조건 수정"
+          onPress={() => setStep('qr-generate')}
+          variant="secondary"
+          size="medium"
+          style={styles.halfButton}
+        />
+        <Button
+          title="QR 스캔 시뮬레이션"
+          onPress={handleQRScan}
+          variant="primary"
+          size="medium"
+          style={styles.halfButton}
+        />
       </View>
     </ScrollView>
   );
@@ -185,92 +227,94 @@ export default function QRPaymentScreen() {
     <View style={styles.signatureStepContainer}>
       <Text style={styles.stepTitle}>전자서명</Text>
       <Text style={styles.stepSubtitle}>대여 계약서에 서명해주세요</Text>
-      
+
       <ScrollView style={styles.contractScrollView}>
         <View style={styles.contractSummary}>
           <Text style={styles.contractTitle}>📋 대여 계약서</Text>
           <View style={styles.contractDetails}>
-            <Text style={styles.contractItem}>• 대여 물품: {rentalData.itemTitle}</Text>
-            <Text style={styles.contractItem}>• 대여자: {rentalData.ownerName}</Text>
-            <Text style={styles.contractItem}>• 반납 예정일: {rentalData.returnDate}</Text>
+            <Text style={styles.contractItem}>
+              • 대여 물품: {rentalData.itemTitle}
+            </Text>
+            <Text style={styles.contractItem}>
+              • 대여자: {rentalData.ownerName}
+            </Text>
+            <Text style={styles.contractItem}>
+              • 반납 예정일: {rentalData.returnDate}
+            </Text>
             <Text style={styles.contractItem}>• 총 대여료: 15,000원/일</Text>
           </View>
-          
+
           <View style={styles.agreementBox}>
             <Text style={styles.agreementTitle}>📌 대여 약관 및 조건</Text>
             <Text style={styles.agreementText}>
-              1. 대여료 및 결제{'\n'}
-              • 대여료는 안전거래 시스템을 통해 홀딩됩니다{'\n'}
-              • 반납 완료 확인 후 대여자에게 자동 정산됩니다{'\n'}
-              • 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
-              
-              2. 반납 및 연체{'\n'}
-              • 약속된 반납일까지 반드시 반납해야 합니다{'\n'}
-              • 반납 지연 시 일일 연체료가 자동 부과됩니다{'\n'}
-              • 3일 이상 연체 시 분실로 간주될 수 있습니다{'\n\n'}
-              
-              3. 손상 및 분실{'\n'}
-              • 정상적인 사용으로 인한 마모는 인정됩니다{'\n'}
-              • 고의적 손상이나 분실 시 시세 기준으로 보상합니다{'\n'}
-              • 수리 가능한 손상은 수리비만 청구됩니다{'\n\n'}
-              
-              4. 기타 사항{'\n'}
-              • 본 계약은 전자서명으로 법적 효력을 갖습니다{'\n'}
-              • 분쟁 발생 시 플랫폼 중재를 통해 해결합니다{'\n'}
-              • 약관 위반 시 향후 서비스 이용이 제한될 수 있습니다
+              1. 대여료 및 결제{'\n'}• 대여료는 안전거래 시스템을 통해
+              홀딩됩니다{'\n'}• 반납 완료 확인 후 대여자에게 자동 정산됩니다
+              {'\n'}• 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
+              2. 반납 및 연체{'\n'}• 약속된 반납일까지 반드시 반납해야 합니다
+              {'\n'}• 반납 지연 시 일일 연체료가 자동 부과됩니다{'\n'}• 3일 이상
+              연체 시 분실로 간주될 수 있습니다{'\n\n'}
+              3. 손상 및 분실{'\n'}• 정상적인 사용으로 인한 마모는 인정됩니다
+              {'\n'}• 고의적 손상이나 분실 시 시세 기준으로 보상합니다{'\n'}•
+              수리 가능한 손상은 수리비만 청구됩니다{'\n\n'}
+              4. 기타 사항{'\n'}• 본 계약은 전자서명으로 법적 효력을 갖습니다
+              {'\n'}• 분쟁 발생 시 플랫폼 중재를 통해 해결합니다{'\n'}• 약관
+              위반 시 향후 서비스 이용이 제한될 수 있습니다
             </Text>
           </View>
         </View>
       </ScrollView>
-      
+
       <View style={styles.signatureSection}>
         <Text style={styles.signatureSectionTitle}>전자서명</Text>
         <Text style={styles.signatureSectionSubtitle}>
           위 약관에 동의하며 아래에 서명해주세요
         </Text>
-        
-        <TouchableOpacity 
-          style={styles.signatureButton} 
+
+        <Button
+          title="서명하기"
           onPress={() => setShowSignature(true)}
-        >
-          <FileText size={20} color={Colors.primary} />
-          <Text style={styles.signatureButtonText}>서명하기</Text>
-        </TouchableOpacity>
-        
+          variant="secondary"
+          size="medium"
+          icon={FileText}
+          iconSize={20}
+          fullWidth
+        />
+
         {signatureSvg ? (
           <View style={styles.signaturePreview}>
             <Text style={styles.signaturePreviewText}>✓ 서명 완료</Text>
           </View>
         ) : null}
       </View>
-      
+
       {signatureSvg && (
-        <TouchableOpacity 
-          style={styles.primaryButton} 
+        <Button
+          title="계약 완료"
           onPress={() => setStep('complete')}
-        >
-          <Text style={styles.primaryButtonText}>계약 완료</Text>
-        </TouchableOpacity>
+          variant="primary"
+          size="large"
+          fullWidth
+        />
       )}
 
       <Modal visible={showSignature} animationType="slide">
         <SafeAreaView style={styles.signatureModal} edges={['top', 'bottom']}>
           <View style={styles.signatureHeader}>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => setShowSignature(false)}
               style={styles.cancelButton}
             >
               <Text style={styles.cancelButtonText}>취소</Text>
             </TouchableOpacity>
             <Text style={styles.signatureTitle}>전자서명</Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => signatureRef.current?.clearSignature()}
               style={styles.clearButton}
             >
               <Text style={styles.clearButtonText}>지우기</Text>
             </TouchableOpacity>
           </View>
-          
+
           <View style={styles.signatureContainer}>
             <Text style={styles.signatureInstruction}>
               아래 영역에 서명해주세요
@@ -299,17 +343,19 @@ export default function QRPaymentScreen() {
             />
           </View>
 
-          <TouchableOpacity 
-            style={styles.confirmSignatureButton}
+          <Button
+            title="서명 완료"
             onPress={() => {
               setShowSignature(false);
               setTimeout(() => {
                 setStep('complete');
               }, 100);
             }}
-          >
-            <Text style={styles.confirmSignatureButtonText}>서명 완료</Text>
-          </TouchableOpacity>
+            variant="primary"
+            size="large"
+            fullWidth
+            style={styles.confirmSignatureButton}
+          />
         </SafeAreaView>
       </Modal>
     </View>
@@ -317,7 +363,10 @@ export default function QRPaymentScreen() {
 
   // 완료 단계
   const renderCompleteStep = () => (
-    <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.stepContainer}>
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.stepContainer}
+    >
       <View style={styles.successContainer}>
         <View style={styles.successIcon}>
           <Check size={40} color="white" />
@@ -332,21 +381,31 @@ export default function QRPaymentScreen() {
         <Text style={styles.summaryTitle}>✅ 계약 정보</Text>
         <View style={styles.summaryDetails}>
           <Text style={styles.summaryItem}>물건: {rentalData.itemTitle}</Text>
-          <Text style={styles.summaryItem}>반납일: {rentalData.returnDate}</Text>
+          <Text style={styles.summaryItem}>
+            반납일: {rentalData.returnDate}
+          </Text>
           <Text style={styles.summaryItem}>총 대여료: 15,000원/일</Text>
         </View>
-        
+
         <View style={styles.paymentInfo}>
           <Text style={styles.paymentTitle}>💳 안전거래 홀딩</Text>
-          <Text style={styles.paymentText}>• 대여료가 안전거래로 홀딩되었습니다</Text>
+          <Text style={styles.paymentText}>
+            • 대여료가 안전거래로 홀딩되었습니다
+          </Text>
           <Text style={styles.paymentText}>• 반납 완료 시 자동 정산됩니다</Text>
-          <Text style={styles.paymentText}>• 연체료는 반납 시 추가 정산됩니다</Text>
+          <Text style={styles.paymentText}>
+            • 연체료는 반납 시 추가 정산됩니다
+          </Text>
         </View>
       </View>
 
-      <TouchableOpacity style={styles.primaryButton} onPress={handleComplete}>
-        <Text style={styles.primaryButtonText}>닫기</Text>
-      </TouchableOpacity>
+      <Button
+        title="닫기"
+        onPress={handleComplete}
+        variant="primary"
+        size="large"
+        fullWidth
+      />
     </ScrollView>
   );
 
@@ -381,18 +440,22 @@ export default function QRPaymentScreen() {
         <Text style={styles.headerTitle}>QR 대여 계약</Text>
         <View style={styles.headerRight} />
       </View>
-      
+
       <View style={styles.progressContainer}>
         {getStepNames().map((stepName, index) => (
           <View key={stepName} style={styles.progressStep}>
-            <View style={[
-              styles.progressDot,
-              index <= getStepIndex() && styles.progressDotActive
-            ]}>
-              <Text style={[
-                styles.progressNumber,
-                index <= getStepIndex() && styles.progressNumberActive
-              ]}>
+            <View
+              style={[
+                styles.progressDot,
+                index <= getStepIndex() && styles.progressDotActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.progressNumber,
+                  index <= getStepIndex() && styles.progressNumberActive,
+                ]}
+              >
                 {index + 1}
               </Text>
             </View>
@@ -586,17 +649,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 12,
   },
-  secondaryButton: {
+  halfButton: {
     flex: 1,
-    backgroundColor: '#F3F4F6',
-    padding: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: '#6B7280',
-    fontSize: 16,
-    fontWeight: '600',
   },
   signatureStepContainer: {
     flex: 1,
@@ -662,23 +716,6 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginBottom: 16,
   },
-  signatureButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.primaryLight,
-    padding: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
-    cursor: 'pointer',
-  },
-  signatureButtonText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: Colors.primaryDark,
-    marginLeft: 8,
-  },
   signaturePreview: {
     backgroundColor: '#F0FDF4',
     padding: 12,
@@ -739,16 +776,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   confirmSignatureButton: {
-    backgroundColor: Colors.primary,
     margin: 16,
-    padding: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  confirmSignatureButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
   },
   successContainer: {
     flex: 1,
@@ -802,19 +830,5 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     lineHeight: 16,
-  },
-  primaryButton: {
-    flexDirection: 'row',
-    backgroundColor: Colors.primary,
-    padding: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: '600',
-    marginLeft: 8,
   },
 });

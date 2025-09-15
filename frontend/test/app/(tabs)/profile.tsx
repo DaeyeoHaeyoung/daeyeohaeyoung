@@ -10,10 +10,19 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { User, CreditCard, Settings, CircleHelp as HelpCircle, Star, ChevronRight, MapPin, Clock } from 'lucide-react-native';
+import {
+  User,
+  CreditCard,
+  Settings,
+  CircleHelp as HelpCircle,
+  Star,
+  ChevronRight,
+  MapPin,
+  Clock,
+} from 'lucide-react-native';
 import { useUser } from '@/hooks/UserContext';
 import Colors from '@/constants/Theme';
-
+import Button from '@/components/Button';
 
 const MENU_ITEMS = [
   {
@@ -100,7 +109,9 @@ export default function ProfileScreen() {
             <View style={styles.ratingContainer}>
               <Star size={16} color="#FFD700" fill="#FFD700" />
               <Text style={styles.rating}>{user.rating}</Text>
-              <Text style={styles.reviewCount}>({user.reviewCount}개 후기)</Text>
+              <Text style={styles.reviewCount}>
+                ({user.reviewCount}개 후기)
+              </Text>
             </View>
           </View>
         </View>
@@ -112,9 +123,7 @@ export default function ProfileScreen() {
             <Text style={styles.accountTitle}>등록된 계좌</Text>
           </View>
           <Text style={styles.accountNumber}>{user.accountNumber}</Text>
-          <Text style={styles.accountNote}>
-            대여료는 이 계좌로 입금됩니다
-          </Text>
+          <Text style={styles.accountNote}>대여료는 이 계좌로 입금됩니다</Text>
         </View>
 
         {/* 메뉴 섹션 */}

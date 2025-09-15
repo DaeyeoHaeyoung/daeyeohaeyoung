@@ -1,14 +1,9 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  SafeAreaView,
-} from 'react-native';
+import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
 import { useRouter } from 'expo-router';
 import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
+import Button from '@/components/Button';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -37,31 +32,41 @@ export default function LoginScreen() {
           </Text>
 
           {/* 로그인 버튼 */}
-          <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-            <Text style={styles.loginButtonText}>시작하기</Text>
-          </TouchableOpacity>
+          <Button
+            title="시작하기"
+            onPress={handleLogin}
+            variant="primary"
+            size="large"
+            fullWidth
+          />
 
           {/* 소셜 로그인 버튼들 */}
           <View style={styles.socialButtons}>
-            <TouchableOpacity
-              style={styles.socialButton}
+            <Button
+              title="📱 카카오톡으로 시작"
               onPress={() => router.push('/signup')}
-            >
-              <Text style={styles.socialButtonText}>📱 카카오톡으로 시작</Text>
-            </TouchableOpacity>
+              variant="social"
+              size="medium"
+              fullWidth
+            />
 
-            <TouchableOpacity
-              style={[styles.socialButton, styles.googleButton]}
+            <Button
+              title="🌐 구글로 시작"
               onPress={() => router.push('/signup')}
-            >
-              <Text style={styles.socialButtonText}>🌐 구글로 시작</Text>
-            </TouchableOpacity>
+              variant="social"
+              size="medium"
+              fullWidth
+              style={styles.googleButton}
+            />
           </View>
 
           {/* 게스트 로그인 */}
-          <TouchableOpacity style={styles.guestButton} onPress={handleLogin}>
-            <Text style={styles.guestButtonText}>둘러보기</Text>
-          </TouchableOpacity>
+          <Button
+            title="둘러보기"
+            onPress={handleLogin}
+            variant="text"
+            size="small"
+          />
         </View>
       </View>
 
@@ -122,61 +127,13 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     marginBottom: 40,
   },
-  loginButton: {
-    backgroundColor: Colors.primary,
-    width: '100%',
-    height: 56,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 16,
-    shadowColor: Colors.primary,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  loginButtonText: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '600',
-  },
   socialButtons: {
     width: '100%',
     marginBottom: 20,
-  },
-  socialButton: {
-    backgroundColor: '#f8f9fa',
-    width: '100%',
-    height: 48,
-    borderRadius: 12,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
+    gap: 12,
   },
   googleButton: {
     backgroundColor: '#ffffff',
-  },
-  socialButtonText: {
-    color: '#333333',
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  guestButton: {
-    backgroundColor: 'transparent',
-    paddingVertical: 12,
-    paddingHorizontal: 24,
-  },
-  guestButtonText: {
-    color: '#999999',
-    fontSize: 14,
-    fontWeight: '500',
-    textDecorationLine: 'underline',
   },
   footer: {
     paddingHorizontal: 32,

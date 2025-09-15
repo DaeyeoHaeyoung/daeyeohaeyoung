@@ -10,6 +10,7 @@ import {
 import { useRouter } from 'expo-router';
 import { ChevronLeft, CheckCircle } from 'lucide-react-native';
 import Colors from '@/constants/Theme';
+import Button from '@/components/Button';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -80,9 +81,13 @@ export default function SignupScreen() {
             <View style={styles.inputContainer}>
               <Text style={styles.inputPlaceholder}>010-1234-5678</Text>
             </View>
-            <TouchableOpacity style={styles.verifyButton}>
-              <Text style={styles.verifyButtonText}>인증번호 발송</Text>
-            </TouchableOpacity>
+            <Button
+              title="인증번호 발송"
+              onPress={() => {}}
+              variant="primary"
+              size="small"
+              fullWidth
+            />
             <View style={styles.inputContainer}>
               <Text style={styles.inputPlaceholder}>인증번호 6자리</Text>
             </View>
@@ -202,11 +207,13 @@ export default function SignupScreen() {
 
       {/* 하단 버튼 */}
       <View style={styles.bottomContainer}>
-        <TouchableOpacity style={styles.nextButton} onPress={handleNext}>
-          <Text style={styles.nextButtonText}>
-            {currentStep === totalSteps ? '회원가입 완료' : '다음'}
-          </Text>
-        </TouchableOpacity>
+        <Button
+          title={currentStep === totalSteps ? '회원가입 완료' : '다음'}
+          onPress={handleNext}
+          variant="primary"
+          size="large"
+          fullWidth
+        />
       </View>
     </SafeAreaView>
   );
@@ -313,19 +320,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#9CA3AF',
   },
-  verifyButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  verifyButtonText: {
-    color: '#ffffff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
   bankSection: {
     marginBottom: 20,
   },
@@ -364,24 +358,5 @@ const styles = StyleSheet.create({
   bottomContainer: {
     padding: 20,
     paddingBottom: 40,
-  },
-  nextButton: {
-    backgroundColor: Colors.primary,
-    borderRadius: 16,
-    paddingVertical: 16,
-    alignItems: 'center',
-    shadowColor: Colors.primary,
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  nextButtonText: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '600',
   },
 });
