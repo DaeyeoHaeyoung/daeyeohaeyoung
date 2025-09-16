@@ -1,6 +1,8 @@
 package com.joeun.daeyeohaeyoung.domain.item.service;
 
 
+import com.joeun.daeyeohaeyoung.domain.file.exception.FileException;
+import com.joeun.daeyeohaeyoung.domain.file.web.FileErrCode;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemCreateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponse;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemUpdateRequest;
@@ -9,6 +11,8 @@ import com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus;
 import com.joeun.daeyeohaeyoung.domain.item.exception.ItemException;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.web.ItemErrCode;
+import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
+import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -19,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ItemService {
 
     private final ItemRepository itemRepository;
+    private final ImageStoragePort imageStorage;
 
     @Transactional
     public ItemResponse create(Long ownerId, ItemCreateRequest req) {
@@ -41,7 +46,21 @@ public class ItemService {
     public ItemResponse get(Long id) {
         Item item = itemRepository.findById(id)
                 .orElseThrow(() -> new ItemException(ItemErrCode.ITEM_NOT_FOUND, HttpStatus.NOT_FOUND));
-        return ItemResponse.from(item);
+
+        String key = item.getImageKey();
+        if (key == null || key.isBlank()) {
+            return ItemResponse.from(item, null);
+        }
+
+        try {
+            String url = imageStorage.getDownloadPresignedUrl(key);
+            return ItemResponse.from(item, url);
+        } catch (FileException e) {
+            // 이미 FileErrCode를 포함하고 있으므로 그대로 전파
+            throw e;
+        } catch (RuntimeException e) {
+            throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
+        }
     }
 
     @Transactional
@@ -103,5 +122,9 @@ public class ItemService {
         if (late == null || late < 0) {
             throw new ItemException(ItemErrCode.INVALID_LATE_FEE, HttpStatus.BAD_REQUEST);
         }
+    }
+
+    public PresignResponse issueUploadUrl(Long userId, String filename) {
+        return imageStorage.getUploadPresignedUrl(userId, filename);
     }
 }

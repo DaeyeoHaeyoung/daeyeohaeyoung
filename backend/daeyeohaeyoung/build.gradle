@@ -45,6 +45,9 @@ dependencies {
 	implementation 'io.micrometer:micrometer-registry-prometheus'
 	// Logstash Logback Encoder
 	implementation 'net.logstash.logback:logstash-logback-encoder:7.4'
+	// AWS SDK v2 +S3 + Presigner
+	implementation platform("software.amazon.awssdk:bom:2.25.60")
+	implementation "software.amazon.awssdk:s3"
 	// test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
