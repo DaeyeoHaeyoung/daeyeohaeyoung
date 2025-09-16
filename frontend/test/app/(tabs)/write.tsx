@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -14,6 +13,9 @@ import { Camera, X, Plus } from 'lucide-react-native';
 import { ComponentColors } from '@/constants/Theme';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 interface RentalForm {
   title: string;
@@ -102,7 +104,9 @@ export default function WriteScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>대여 글쓰기</Text>
+        <Text variant="subtitle" weight="semibold" style={styles.headerTitle}>
+          대여 글쓰기
+        </Text>
         <Button
           title="완료"
           onPress={handleSubmit}
@@ -114,7 +118,9 @@ export default function WriteScreen() {
       <ScrollView style={styles.form}>
         {/* 이미지 업로드 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>사진 ({form.images.length}/5)</Text>
+          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+            사진 ({form.images.length}/5)
+          </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.imageContainer}>
               <TouchableOpacity
@@ -122,7 +128,13 @@ export default function WriteScreen() {
                 onPress={addImage}
               >
                 <Camera size={24} color="#9CA3AF" />
-                <Text style={styles.addImageText}>사진 추가</Text>
+                <Text
+                  variant="body"
+                  weight="medium"
+                  style={styles.addImageText}
+                >
+                  사진 추가
+                </Text>
               </TouchableOpacity>
               {form.images.map((image, index) => (
                 <View key={index} style={styles.imageWrapper}>
@@ -155,7 +167,9 @@ export default function WriteScreen() {
 
         {/* 카테고리 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>카테고리</Text>
+          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+            카테고리
+          </Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={styles.categoryContainer}>
               {CATEGORIES.map((category) => (
@@ -249,11 +263,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-  },
+  headerTitle: {},
   form: {
     flex: 1,
     padding: 16,
@@ -262,9 +272,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
     marginBottom: 12,
   },
   imageContainer: {
@@ -282,8 +289,6 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   addImageText: {
-    fontSize: 12,
-    color: '#9CA3AF',
     marginTop: 4,
   },
   imageWrapper: {

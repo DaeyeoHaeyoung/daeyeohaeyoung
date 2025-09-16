@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -14,6 +13,9 @@ import { useRouter } from 'expo-router';
 import { MapPin, Clock, Eye } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import Colors from '@/constants/Theme';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 interface RentalPost {
   id: string;
@@ -131,10 +133,18 @@ export default function HomeScreen() {
       <View style={styles.header}>
         <View style={styles.locationContainer}>
           <MapPin size={16} color={Colors.primary} />
-          <Text style={styles.locationText}>강남구</Text>
+          <Text
+            variant="subtitle"
+            weight="semibold"
+            style={styles.locationText}
+          >
+            강남구
+          </Text>
         </View>
         <View style={styles.headerRight}>
-          <Text style={styles.rangeText}>1km 이내</Text>
+          <Text variant="label" color="secondary" style={styles.rangeText}>
+            1km 이내
+          </Text>
         </View>
       </View>
 
@@ -152,24 +162,64 @@ export default function HomeScreen() {
           >
             <Image source={{ uri: post.image }} style={styles.postImage} />
             <View style={styles.postContent}>
-              <Text style={styles.postTitle} numberOfLines={2}>
+              <Text
+                variant="body"
+                weight="semibold"
+                style={styles.postTitle}
+                numberOfLines={2}
+              >
                 {post.title}
               </Text>
               <View style={styles.postInfo}>
-                <Text style={styles.price}>{post.price}</Text>
-                <Text style={styles.period}>• {post.period}</Text>
+                <Text
+                  variant="body"
+                  weight="semibold"
+                  color="brand"
+                  style={styles.price}
+                >
+                  {post.price}
+                </Text>
+                <Text variant="label" color="secondary" style={styles.period}>
+                  • {post.period}
+                </Text>
               </View>
               <View style={styles.postMeta}>
                 <View style={styles.locationInfo}>
-                  <Text style={styles.locationText}>{post.location}</Text>
-                  <Text style={styles.distance}> • {post.distance}</Text>
+                  <Text
+                    variant="label"
+                    color="secondary"
+                    style={styles.locationText}
+                  >
+                    {post.location}
+                  </Text>
+                  <Text
+                    variant="caption"
+                    color="tertiary"
+                    style={styles.distance}
+                  >
+                    {' '}
+                    • {post.distance}
+                  </Text>
                 </View>
                 <View style={styles.postStats}>
                   <View style={styles.viewCount}>
                     <Eye size={12} color="#6B7280" />
-                    <Text style={styles.viewText}>{post.views}</Text>
+                    <Text
+                      variant="caption"
+                      color="secondary"
+                      style={styles.viewText}
+                    >
+                      {post.views}
+                    </Text>
                   </View>
-                  <Text style={styles.timeAgo}> • {post.timeAgo}</Text>
+                  <Text
+                    variant="caption"
+                    color="tertiary"
+                    style={styles.timeAgo}
+                  >
+                    {' '}
+                    • {post.timeAgo}
+                  </Text>
                 </View>
               </View>
             </View>
@@ -199,19 +249,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   locationText: {
-    fontSize: 18,
-    fontWeight: '600',
     marginLeft: 4,
-    color: '#111827',
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
   },
-  rangeText: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
+  rangeText: {},
   scrollView: {
     flex: 1,
   },
@@ -231,9 +275,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   postTitle: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#111827',
     lineHeight: 22,
     marginBottom: 4,
   },
@@ -242,14 +283,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  price: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.primary,
-  },
+  price: {},
   period: {
-    fontSize: 14,
-    color: '#6B7280',
     marginLeft: 4,
   },
   postMeta: {
@@ -260,10 +295,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 4,
   },
-  distance: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
+  distance: {},
   postStats: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -273,12 +305,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   viewText: {
-    fontSize: 12,
-    color: '#6B7280',
     marginLeft: 2,
   },
-  timeAgo: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
+  timeAgo: {},
 });

@@ -1,9 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, SafeAreaView } from 'react-native';
+import { View, StyleSheet, SafeAreaView } from 'react-native';
 import { useRouter } from 'expo-router';
 import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
 import Button from '@/components/Button';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -19,14 +22,40 @@ export default function LoginScreen() {
         {/* 로고 */}
         <View style={styles.logoContainer}>
           <Logo size={100} variant="blue" />
-          <Text style={styles.appName}>대여해영</Text>
-          <Text style={styles.appSubtitle}>이웃과 함께하는 스마트 대여</Text>
+          <Text
+            variant="display"
+            weight="bold"
+            align="center"
+            style={styles.appName}
+          >
+            대여해영
+          </Text>
+          <Text
+            variant="body"
+            color="secondary"
+            align="center"
+            style={styles.appSubtitle}
+          >
+            이웃과 함께하는 스마트 대여
+          </Text>
         </View>
 
         {/* 로그인 섹션 */}
         <View style={styles.loginSection}>
-          <Text style={styles.welcomeText}>환영합니다!</Text>
-          <Text style={styles.descriptionText}>
+          <Text
+            variant="title"
+            weight="bold"
+            align="center"
+            style={styles.welcomeText}
+          >
+            환영합니다!
+          </Text>
+          <Text
+            variant="body"
+            color="secondary"
+            align="center"
+            style={styles.descriptionText}
+          >
             가까운 이웃과 함께{'\n'}
             필요한 물건을 빌리고 빌려주세요
           </Text>
@@ -72,7 +101,12 @@ export default function LoginScreen() {
 
       {/* 하단 텍스트 */}
       <View style={styles.footer}>
-        <Text style={styles.footerText}>
+        <Text
+          variant="caption"
+          color="tertiary"
+          align="center"
+          style={styles.footerText}
+        >
           계속 진행하면 서비스 이용약관과{'\n'}
           개인정보처리방침에 동의하는 것으로 간주됩니다
         </Text>
@@ -96,34 +130,18 @@ const styles = StyleSheet.create({
     marginBottom: 60,
   },
   appName: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: '#333333',
     marginTop: 20,
     marginBottom: 8,
-    textAlign: 'center',
     letterSpacing: -1,
   },
-  appSubtitle: {
-    fontSize: 16,
-    color: '#666666',
-    textAlign: 'center',
-    fontWeight: '300',
-  },
+  appSubtitle: {},
   loginSection: {
     alignItems: 'center',
   },
   welcomeText: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#333333',
     marginBottom: 12,
-    textAlign: 'center',
   },
   descriptionText: {
-    fontSize: 16,
-    color: '#666666',
-    textAlign: 'center',
     lineHeight: 24,
     marginBottom: 40,
   },
@@ -141,9 +159,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   footerText: {
-    fontSize: 12,
-    color: '#999999',
-    textAlign: 'center',
     lineHeight: 18,
   },
 });

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   Image,
@@ -24,6 +23,9 @@ import { useChat } from '@/hooks/ChatContext';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 const { width } = Dimensions.get('window');
 

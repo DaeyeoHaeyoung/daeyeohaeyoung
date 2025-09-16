@@ -1,7 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   FlatList,
   TextInput,
@@ -18,6 +17,9 @@ import { useUser } from '@/hooks/UserContext';
 import { ComponentColors } from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
 import Input from '@/components/Input';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 interface Message {
   id: string;

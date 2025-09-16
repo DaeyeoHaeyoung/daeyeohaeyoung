@@ -1,16 +1,13 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowUpRight, ArrowDownLeft, Clock } from 'lucide-react-native';
 import { useUser } from '@/hooks/UserContext';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 interface Transaction {
   id: string;
@@ -111,21 +108,43 @@ export default function AccountHistoryScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <BackButton />
-        <Text style={styles.headerTitle}>계좌 내역</Text>
+        <Text
+          variant="subtitle"
+          weight="semibold"
+          align="center"
+          style={styles.headerTitle}
+        >
+          계좌 내역
+        </Text>
         <View style={styles.headerRight} />
       </View>
 
       <View style={styles.accountInfo}>
-        <Text style={styles.accountTitle}>등록된 계좌</Text>
-        <Text style={styles.accountNumber}>{currentUser.accountNumber}</Text>
+        <Text variant="label" weight="medium" style={styles.accountTitle}>
+          등록된 계좌
+        </Text>
+        <Text variant="body" weight="semibold" style={styles.accountNumber}>
+          {currentUser.accountNumber}
+        </Text>
         <View style={styles.balanceInfo}>
-          <Text style={styles.balanceLabel}>현재 잔액</Text>
-          <Text style={styles.balanceAmount}>1,234,500원</Text>
+          <Text variant="label" color="secondary" style={styles.balanceLabel}>
+            현재 잔액
+          </Text>
+          <Text
+            variant="headline"
+            weight="bold"
+            color="brand"
+            style={styles.balanceAmount}
+          >
+            1,234,500원
+          </Text>
         </View>
       </View>
 
       <ScrollView style={styles.transactionList}>
-        <Text style={styles.sectionTitle}>거래 내역</Text>
+        <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+          거래 내역
+        </Text>
         {SAMPLE_TRANSACTIONS.map((transaction) => (
           <View key={transaction.id} style={styles.transactionItem}>
             <View style={styles.transactionLeft}>
@@ -133,30 +152,57 @@ export default function AccountHistoryScreen() {
                 {getTransactionIcon(transaction.type)}
               </View>
               <View style={styles.transactionInfo}>
-                <Text style={styles.transactionTitle}>{transaction.title}</Text>
-                <Text style={styles.transactionDescription}>{transaction.description}</Text>
-                <Text style={styles.transactionDate}>{transaction.date}</Text>
+                <Text
+                  variant="label"
+                  weight="medium"
+                  style={styles.transactionTitle}
+                >
+                  {transaction.title}
+                </Text>
+                <Text
+                  variant="caption"
+                  color="secondary"
+                  style={styles.transactionDescription}
+                >
+                  {transaction.description}
+                </Text>
+                <Text
+                  variant="caption"
+                  color="tertiary"
+                  style={styles.transactionDate}
+                >
+                  {transaction.date}
+                </Text>
               </View>
             </View>
             <View style={styles.transactionRight}>
-              <Text style={[
-                styles.transactionAmount,
-                { color: getAmountColor(transaction.type) }
-              ]}>
-                {getAmountPrefix(transaction.type)}{formatAmount(transaction.amount)}원
+              <Text
+                style={[
+                  styles.transactionAmount,
+                  { color: getAmountColor(transaction.type) },
+                ]}
+              >
+                <Text variant="body" weight="semibold">
+                  {getAmountPrefix(transaction.type)}
+                  {formatAmount(transaction.amount)}원
+                </Text>
               </Text>
-              <View style={[
-                styles.statusBadge,
-                transaction.status === '완료' && styles.statusComplete,
-                transaction.status === '홀딩중' && styles.statusPending,
-                transaction.status === '대기중' && styles.statusWaiting,
-              ]}>
-                <Text style={[
-                  styles.statusText,
-                  transaction.status === '완료' && styles.statusCompleteText,
-                  transaction.status === '홀딩중' && styles.statusPendingText,
-                  transaction.status === '대기중' && styles.statusWaitingText,
-                ]}>
+              <View
+                style={[
+                  styles.statusBadge,
+                  transaction.status === '완료' && styles.statusComplete,
+                  transaction.status === '홀딩중' && styles.statusPending,
+                  transaction.status === '대기중' && styles.statusWaiting,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusText,
+                    transaction.status === '완료' && styles.statusCompleteText,
+                    transaction.status === '홀딩중' && styles.statusPendingText,
+                    transaction.status === '대기중' && styles.statusWaitingText,
+                  ]}
+                >
                   {transaction.status}
                 </Text>
               </View>
@@ -183,9 +229,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
     textAlign: 'center',
     marginLeft: -40,
   },
@@ -201,15 +244,10 @@ const styles = StyleSheet.create({
     borderColor: Colors.primaryBorder,
   },
   accountTitle: {
-    fontSize: 14,
-    fontWeight: '500',
     color: Colors.primaryDark,
     marginBottom: 8,
   },
   accountNumber: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
     marginBottom: 16,
   },
   balanceInfo: {
@@ -217,23 +255,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  balanceLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-  },
-  balanceAmount: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
+  balanceLabel: {},
+  balanceAmount: {},
   transactionList: {
     flex: 1,
     paddingHorizontal: 16,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
     marginBottom: 16,
   },
   transactionItem: {
@@ -262,26 +290,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   transactionTitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#111827',
     marginBottom: 4,
   },
   transactionDescription: {
-    fontSize: 12,
-    color: '#6B7280',
     marginBottom: 2,
   },
-  transactionDate: {
-    fontSize: 11,
-    color: '#9CA3AF',
-  },
+  transactionDate: {},
   transactionRight: {
     alignItems: 'flex-end',
   },
   transactionAmount: {
-    fontSize: 14,
-    fontWeight: '600',
     marginBottom: 4,
   },
   statusBadge: {
@@ -299,11 +317,7 @@ const styles = StyleSheet.create({
   statusWaiting: {
     backgroundColor: '#FEF2F2',
   },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '500',
-    color: '#6B7280',
-  },
+  statusText: {},
   statusCompleteText: {
     color: '#15803D',
   },

@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   TextInput,
@@ -25,6 +24,9 @@ import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
 import Input from '@/components/Input';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 interface RentalQRData {
   itemId: string;
@@ -134,7 +136,14 @@ export default function QRPaymentScreen() {
       style={styles.scrollContainer}
       contentContainerStyle={styles.stepContainer}
     >
-      <Text style={styles.stepTitle}>대여 조건 설정</Text>
+      <Text
+        variant="title"
+        weight="bold"
+        align="center"
+        style={styles.stepTitle}
+      >
+        대여 조건 설정
+      </Text>
       <Text style={styles.stepSubtitle}>
         QR 코드 생성을 위한 대여 조건을 입력하세요
       </Text>

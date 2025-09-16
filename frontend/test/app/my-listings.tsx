@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -10,9 +9,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Eye, MessageCircle, CreditCard as Edit3, Trash2, Calendar } from 'lucide-react-native';
+import {
+  Eye,
+  MessageCircle,
+  CreditCard as Edit3,
+  Trash2,
+  Calendar,
+} from 'lucide-react-native';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 interface ListingItem {
   id: string;
@@ -32,7 +40,8 @@ const SAMPLE_LISTINGS: ListingItem[] = [
   {
     id: '1',
     title: '캠핑 텐트 대여해드립니다 (4인용)',
-    image: 'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+    image:
+      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
     dailyPrice: 15000,
     period: '1일~7일',
     views: 45,
@@ -45,7 +54,8 @@ const SAMPLE_LISTINGS: ListingItem[] = [
   {
     id: '2',
     title: '전동드릴 대여 (보쉬 18V)',
-    image: 'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
+    image:
+      'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
     dailyPrice: 8000,
     period: '1일~3일',
     views: 23,
@@ -56,7 +66,8 @@ const SAMPLE_LISTINGS: ListingItem[] = [
   {
     id: '3',
     title: '빔 프로젝터 대여 (풀HD)',
-    image: 'https://images.pexels.com/photos/274937/pexels-photo-274937.jpeg?auto=compress&cs=tinysrgb&w=400',
+    image:
+      'https://images.pexels.com/photos/274937/pexels-photo-274937.jpeg?auto=compress&cs=tinysrgb&w=400',
     dailyPrice: 20000,
     period: '1일~14일',
     views: 67,
@@ -68,7 +79,9 @@ const SAMPLE_LISTINGS: ListingItem[] = [
 
 export default function MyListingsScreen() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'active' | 'rented' | 'paused'>('active');
+  const [activeTab, setActiveTab] = useState<'active' | 'rented' | 'paused'>(
+    'active'
+  );
 
   const formatPrice = (price: number) => {
     return price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -100,7 +113,7 @@ export default function MyListingsScreen() {
     }
   };
 
-  const filteredListings = SAMPLE_LISTINGS.filter(listing => {
+  const filteredListings = SAMPLE_LISTINGS.filter((listing) => {
     switch (activeTab) {
       case 'active':
         return listing.status === '대여가능';
@@ -118,37 +131,43 @@ export default function MyListingsScreen() {
   };
 
   const handleDelete = (listingId: string) => {
-    Alert.alert(
-      '삭제 확인',
-      '정말로 이 게시글을 삭제하시겠습니까?',
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '삭제', style: 'destructive', onPress: () => {
+    Alert.alert('삭제 확인', '정말로 이 게시글을 삭제하시겠습니까?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: () => {
           Alert.alert('완료', '게시글이 삭제되었습니다.');
-        }},
-      ]
-    );
+        },
+      },
+    ]);
   };
 
   const handleToggleStatus = (listingId: string, currentStatus: string) => {
     const newStatus = currentStatus === '대여가능' ? '일시정지' : '대여가능';
-    Alert.alert(
-      '상태 변경',
-      `게시글을 ${newStatus} 상태로 변경하시겠습니까?`,
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '변경', onPress: () => {
+    Alert.alert('상태 변경', `게시글을 ${newStatus} 상태로 변경하시겠습니까?`, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '변경',
+        onPress: () => {
           Alert.alert('완료', `게시글이 ${newStatus} 상태로 변경되었습니다.`);
-        }},
-      ]
-    );
+        },
+      },
+    ]);
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
         <BackButton />
-        <Text style={styles.headerTitle}>내가 판매 중</Text>
+        <Text
+          variant="subtitle"
+          weight="semibold"
+          align="center"
+          style={styles.headerTitle}
+        >
+          내가 판매 중
+        </Text>
         <View style={styles.headerRight} />
       </View>
 
@@ -157,7 +176,14 @@ export default function MyListingsScreen() {
           style={[styles.tab, activeTab === 'active' && styles.activeTab]}
           onPress={() => setActiveTab('active')}
         >
-          <Text style={[styles.tabText, activeTab === 'active' && styles.activeTabText]}>
+          <Text
+            variant="label"
+            weight="medium"
+            style={[
+              styles.tabText,
+              activeTab === 'active' && styles.activeTabText,
+            ]}
+          >
             대여가능
           </Text>
         </TouchableOpacity>
@@ -165,7 +191,14 @@ export default function MyListingsScreen() {
           style={[styles.tab, activeTab === 'rented' && styles.activeTab]}
           onPress={() => setActiveTab('rented')}
         >
-          <Text style={[styles.tabText, activeTab === 'rented' && styles.activeTabText]}>
+          <Text
+            variant="label"
+            weight="medium"
+            style={[
+              styles.tabText,
+              activeTab === 'rented' && styles.activeTabText,
+            ]}
+          >
             대여중
           </Text>
         </TouchableOpacity>
@@ -173,7 +206,14 @@ export default function MyListingsScreen() {
           style={[styles.tab, activeTab === 'paused' && styles.activeTab]}
           onPress={() => setActiveTab('paused')}
         >
-          <Text style={[styles.tabText, activeTab === 'paused' && styles.activeTabText]}>
+          <Text
+            variant="label"
+            weight="medium"
+            style={[
+              styles.tabText,
+              activeTab === 'paused' && styles.activeTabText,
+            ]}
+          >
             일시정지
           </Text>
         </TouchableOpacity>
@@ -182,12 +222,17 @@ export default function MyListingsScreen() {
       <ScrollView style={styles.content}>
         {filteredListings.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyTitle}>
+            <Text variant="body" weight="medium" style={styles.emptyTitle}>
               {activeTab === 'active' && '대여 가능한 물건이 없습니다'}
               {activeTab === 'rented' && '대여 중인 물건이 없습니다'}
               {activeTab === 'paused' && '일시정지된 물건이 없습니다'}
             </Text>
-            <Text style={styles.emptySubtitle}>
+            <Text
+              variant="label"
+              color="secondary"
+              align="center"
+              style={styles.emptySubtitle}
+            >
               새로운 대여 글을 작성해보세요
             </Text>
           </View>
@@ -195,25 +240,31 @@ export default function MyListingsScreen() {
           filteredListings.map((listing) => (
             <View key={listing.id} style={styles.listingCard}>
               <View style={styles.cardHeader}>
-                <View style={[
-                  styles.statusBadge,
-                  { backgroundColor: getStatusBgColor(listing.status) }
-                ]}>
-                  <Text style={[
-                    styles.statusText,
-                    { color: getStatusColor(listing.status) }
-                  ]}>
+                <View
+                  style={[
+                    styles.statusBadge,
+                    { backgroundColor: getStatusBgColor(listing.status) },
+                  ]}
+                >
+                  <Text
+                    variant="caption"
+                    weight="medium"
+                    style={[
+                      styles.statusText,
+                      { color: getStatusColor(listing.status) },
+                    ]}
+                  >
                     {listing.status}
                   </Text>
                 </View>
                 <View style={styles.cardActions}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.actionButton}
                     onPress={() => handleEdit(listing.id)}
                   >
                     <Edit3 size={16} color="#6B7280" />
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.actionButton}
                     onPress={() => handleDelete(listing.id)}
                   >
@@ -223,40 +274,86 @@ export default function MyListingsScreen() {
               </View>
 
               <View style={styles.cardContent}>
-                <Image source={{ uri: listing.image }} style={styles.itemImage} />
+                <Image
+                  source={{ uri: listing.image }}
+                  style={styles.itemImage}
+                />
                 <View style={styles.itemInfo}>
-                  <Text style={styles.itemTitle} numberOfLines={2}>
+                  <Text
+                    variant="body"
+                    weight="semibold"
+                    style={styles.itemTitle}
+                    numberOfLines={2}
+                  >
                     {listing.title}
                   </Text>
-                  
+
                   <View style={styles.priceInfo}>
-                    <Text style={styles.dailyPrice}>
+                    <Text
+                      variant="body"
+                      weight="semibold"
+                      color="brand"
+                      style={styles.dailyPrice}
+                    >
                       {formatPrice(listing.dailyPrice)}원/일
                     </Text>
-                    <Text style={styles.period}>• {listing.period}</Text>
+                    <Text
+                      variant="caption"
+                      color="secondary"
+                      style={styles.period}
+                    >
+                      • {listing.period}
+                    </Text>
                   </View>
 
                   <View style={styles.statsRow}>
                     <View style={styles.statItem}>
                       <Eye size={12} color="#6B7280" />
-                      <Text style={styles.statText}>{listing.views}</Text>
+                      <Text
+                        variant="caption"
+                        color="secondary"
+                        style={styles.statText}
+                      >
+                        {listing.views}
+                      </Text>
                     </View>
                     <View style={styles.statItem}>
                       <MessageCircle size={12} color="#6B7280" />
-                      <Text style={styles.statText}>{listing.chatCount}</Text>
+                      <Text
+                        variant="caption"
+                        color="secondary"
+                        style={styles.statText}
+                      >
+                        {listing.chatCount}
+                      </Text>
                     </View>
                     <View style={styles.statItem}>
                       <Calendar size={12} color="#6B7280" />
-                      <Text style={styles.statText}>{listing.postedDate}</Text>
+                      <Text
+                        variant="caption"
+                        color="secondary"
+                        style={styles.statText}
+                      >
+                        {listing.postedDate}
+                      </Text>
                     </View>
                   </View>
 
                   {listing.status === '대여중' && listing.currentRenter && (
                     <View style={styles.renterInfo}>
-                      <Text style={styles.renterText}>
+                      <Text
+                        variant="caption"
+                        weight="medium"
+                        color="brand"
+                        style={styles.renterText}
+                      >
                         대여자: {listing.currentRenter}
                       </Text>
-                      <Text style={styles.returnText}>
+                      <Text
+                        variant="caption"
+                        color="secondary"
+                        style={styles.returnText}
+                      >
                         반납일: {listing.returnDate}
                       </Text>
                     </View>
@@ -266,17 +363,33 @@ export default function MyListingsScreen() {
 
               <View style={styles.cardFooter}>
                 {listing.status !== '대여중' && (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.toggleButton}
-                    onPress={() => handleToggleStatus(listing.id, listing.status)}
+                    onPress={() =>
+                      handleToggleStatus(listing.id, listing.status)
+                    }
                   >
-                    <Text style={styles.toggleButtonText}>
-                      {listing.status === '대여가능' ? '일시정지' : '다시 활성화'}
+                    <Text
+                      variant="caption"
+                      weight="medium"
+                      color="secondary"
+                      style={styles.toggleButtonText}
+                    >
+                      {listing.status === '대여가능'
+                        ? '일시정지'
+                        : '다시 활성화'}
                     </Text>
                   </TouchableOpacity>
                 )}
                 <TouchableOpacity style={styles.viewButton}>
-                  <Text style={styles.viewButtonText}>상세보기</Text>
+                  <Text
+                    variant="caption"
+                    weight="medium"
+                    color="brand"
+                    style={styles.viewButtonText}
+                  >
+                    상세보기
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -302,9 +415,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     flex: 1,
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
     textAlign: 'center',
     marginLeft: -40,
   },
@@ -333,8 +443,6 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tabText: {
-    fontSize: 14,
-    fontWeight: '500',
     color: '#6B7280',
   },
   activeTabText: {
@@ -351,16 +459,10 @@ const styles = StyleSheet.create({
     paddingVertical: 80,
   },
   emptyTitle: {
-    fontSize: 16,
-    fontWeight: '500',
     color: '#374151',
     marginBottom: 8,
   },
-  emptySubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
-  },
+  emptySubtitle: {},
   listingCard: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
@@ -385,10 +487,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 12,
   },
-  statusText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
+  statusText: {},
   cardActions: {
     flexDirection: 'row',
   },
@@ -410,9 +509,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   itemTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
     marginBottom: 8,
     lineHeight: 22,
   },
@@ -421,14 +517,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  dailyPrice: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.primary,
-  },
+  dailyPrice: {},
   period: {
-    fontSize: 12,
-    color: '#6B7280',
     marginLeft: 4,
   },
   statsRow: {
@@ -442,8 +532,6 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   statText: {
-    fontSize: 12,
-    color: '#6B7280',
     marginLeft: 2,
   },
   renterInfo: {
@@ -454,13 +542,9 @@ const styles = StyleSheet.create({
     borderColor: Colors.primaryBorder,
   },
   renterText: {
-    fontSize: 12,
     color: Colors.primaryDark,
-    fontWeight: '500',
   },
   returnText: {
-    fontSize: 11,
-    color: '#6B7280',
     marginTop: 2,
   },
   cardFooter: {
@@ -475,8 +559,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
   },
   toggleButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
     color: '#6B7280',
   },
   viewButton: {
@@ -488,8 +570,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.primaryBorder,
   },
   viewButtonText: {
-    fontSize: 12,
-    fontWeight: '500',
     color: Colors.primaryDark,
   },
 });

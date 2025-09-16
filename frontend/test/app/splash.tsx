@@ -1,8 +1,11 @@
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet, Animated } from 'react-native';
+import { View, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 export default function SplashScreen() {
   const router = useRouter();
@@ -50,16 +53,42 @@ export default function SplashScreen() {
         </View>
 
         {/* 앱 이름 */}
-        <Text style={styles.appName}>대여해영</Text>
-        <Text style={styles.appSubtitle}>이웃과 함께하는 스마트 대여</Text>
+        <Text
+          variant="display"
+          weight="bold"
+          align="center"
+          style={styles.appName}
+        >
+          대여해영
+        </Text>
+        <Text
+          variant="body"
+          color="secondary"
+          align="center"
+          style={styles.appSubtitle}
+        >
+          이웃과 함께하는 스마트 대여
+        </Text>
       </Animated.View>
 
       {/* 하단 텍스트 */}
       <Animated.View style={[styles.bottomContainer, { opacity: fadeAnim }]}>
-        <Text style={styles.bottomText}>
+        <Text
+          variant="caption"
+          color="tertiary"
+          align="center"
+          style={styles.bottomText}
+        >
           필요한 것은 빌리고, 남는 것은 빌려주고
         </Text>
-        <Text style={styles.versionText}>v1.0.0</Text>
+        <Text
+          variant="caption"
+          color="tertiary"
+          align="center"
+          style={styles.versionText}
+        >
+          v1.0.0
+        </Text>
       </Animated.View>
     </View>
   );
@@ -81,19 +110,11 @@ const styles = StyleSheet.create({
     marginBottom: 40,
   },
   appName: {
-    fontSize: 42,
-    fontWeight: '800',
-    color: '#333333',
     marginBottom: 12,
-    textAlign: 'center',
     letterSpacing: -1.5,
   },
   appSubtitle: {
-    fontSize: 17,
-    color: '#666666',
-    textAlign: 'center',
     marginBottom: 50,
-    fontWeight: '300',
     letterSpacing: 0.5,
   },
   bottomContainer: {
@@ -102,13 +123,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bottomText: {
-    fontSize: 14,
-    color: '#999999',
-    textAlign: 'center',
     marginBottom: 16,
   },
-  versionText: {
-    fontSize: 12,
-    color: '#BBBBBB',
-  },
+  versionText: {},
 });

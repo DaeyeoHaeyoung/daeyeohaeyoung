@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   TextInput,
@@ -24,6 +23,9 @@ import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
 import Stepper from '@/components/Stepper';
 import Input from '@/components/Input';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 interface ReturnQRData {
   itemId: string;

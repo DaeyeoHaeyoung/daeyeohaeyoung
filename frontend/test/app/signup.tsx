@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   SafeAreaView,
@@ -13,6 +12,9 @@ import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
 import Input from '@/components/Input';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 export default function SignupScreen() {
   const router = useRouter();

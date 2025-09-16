@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
@@ -23,6 +22,9 @@ import {
 import { useUser } from '@/hooks/UserContext';
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
+import AppText from '@/components/AppText';
+
+const Text = AppText;
 
 const MENU_ITEMS = [
   {
@@ -84,7 +86,9 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>마이페이지</Text>
+        <Text variant="subtitle" weight="semibold" style={styles.headerTitle}>
+          마이페이지
+        </Text>
       </View>
 
       <ScrollView style={styles.content}>
@@ -93,14 +97,24 @@ export default function ProfileScreen() {
           <View style={styles.profileHeader}>
             <Image source={{ uri: user.avatar }} style={styles.avatar} />
             <View style={styles.profileInfo}>
-              <Text style={styles.userName}>{user.name}</Text>
+              <Text variant="title" weight="bold" style={styles.userName}>
+                {user.name}
+              </Text>
               <View style={styles.locationContainer}>
                 <MapPin size={14} color="#6B7280" />
-                <Text style={styles.location}>{user.location}</Text>
+                <Text variant="body" color="secondary" style={styles.location}>
+                  {user.location}
+                </Text>
               </View>
               <View style={styles.joinDateContainer}>
                 <Clock size={14} color="#6B7280" />
-                <Text style={styles.joinDate}>{user.joinDate} 가입</Text>
+                <Text
+                  variant="caption"
+                  color="secondary"
+                  style={styles.joinDate}
+                >
+                  {user.joinDate} 가입
+                </Text>
               </View>
             </View>
           </View>
@@ -108,8 +122,14 @@ export default function ProfileScreen() {
           <View style={styles.ratingSection}>
             <View style={styles.ratingContainer}>
               <Star size={16} color="#FFD700" fill="#FFD700" />
-              <Text style={styles.rating}>{user.rating}</Text>
-              <Text style={styles.reviewCount}>
+              <Text variant="body" weight="semibold" style={styles.rating}>
+                {user.rating}
+              </Text>
+              <Text
+                variant="caption"
+                color="secondary"
+                style={styles.reviewCount}
+              >
                 ({user.reviewCount}개 후기)
               </Text>
             </View>
@@ -136,7 +156,9 @@ export default function ProfileScreen() {
             >
               <View style={styles.menuLeft}>
                 <item.icon size={20} color={item.color} />
-                <Text style={styles.menuTitle}>{item.title}</Text>
+                <Text variant="body" weight="medium" style={styles.menuTitle}>
+                  {item.title}
+                </Text>
               </View>
               <ChevronRight size={16} color="#9CA3AF" />
             </TouchableOpacity>
@@ -177,11 +199,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-  },
+  headerTitle: {},
   content: {
     flex: 1,
   },
@@ -206,9 +224,6 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   userName: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
     marginBottom: 8,
   },
   locationContainer: {
@@ -217,8 +232,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   location: {
-    fontSize: 14,
-    color: '#6B7280',
     marginLeft: 4,
   },
   joinDateContainer: {
@@ -226,8 +239,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   joinDate: {
-    fontSize: 14,
-    color: '#6B7280',
     marginLeft: 4,
   },
   ratingSection: {
@@ -238,14 +249,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   rating: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#111827',
     marginLeft: 4,
   },
   reviewCount: {
-    fontSize: 14,
-    color: '#6B7280',
     marginLeft: 4,
   },
   accountHighlight: {
@@ -295,8 +301,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   menuTitle: {
-    fontSize: 16,
-    color: '#111827',
     marginLeft: 12,
   },
   statsSection: {

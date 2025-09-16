@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   View,
-  Text,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -12,8 +11,9 @@ import { useRouter } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
 import { useChat } from '@/hooks/ChatContext';
 import Colors from '@/constants/Theme';
+import AppText from '@/components/AppText';
 
-
+const Text = AppText;
 
 export default function ChatScreen() {
   const { chatRooms: chats, markAsRead } = useChat();
@@ -27,42 +27,85 @@ export default function ChatScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>채팅</Text>
+        <Text variant="subtitle" weight="semibold" style={styles.headerTitle}>
+          채팅
+        </Text>
       </View>
 
       {chats.length === 0 ? (
         <View style={styles.emptyContainer}>
           <MessageCircle size={64} color="#D1D5DB" />
-          <Text style={styles.emptyTitle}>아직 채팅이 없어요</Text>
-          <Text style={styles.emptySubtitle}>
+          <Text variant="subtitle" weight="medium" style={styles.emptyTitle}>
+            아직 채팅이 없어요
+          </Text>
+          <Text
+            variant="label"
+            color="secondary"
+            align="center"
+            style={styles.emptySubtitle}
+          >
             관심 있는 물건에 문의해보세요
           </Text>
         </View>
       ) : (
         <ScrollView style={styles.chatList}>
           {chats.map((chat) => (
-            <TouchableOpacity 
-              key={chat.id} 
+            <TouchableOpacity
+              key={chat.id}
               style={styles.chatItem}
               onPress={() => handleChatPress(chat.id)}
             >
-              <Image source={{ uri: chat.itemImage }} style={styles.itemImage} />
-              <Image source={{ uri: chat.otherUser.avatar }} style={styles.avatar} />
+              <Image
+                source={{ uri: chat.itemImage }}
+                style={styles.itemImage}
+              />
+              <Image
+                source={{ uri: chat.otherUser.avatar }}
+                style={styles.avatar}
+              />
               <View style={styles.chatContent}>
                 <View style={styles.chatHeader}>
-                  <Text style={styles.userName}>{chat.otherUser.name}</Text>
-                  <Text style={styles.timestamp}>{chat.timestamp}</Text>
+                  <Text
+                    variant="body"
+                    weight="semibold"
+                    style={styles.userName}
+                  >
+                    {chat.otherUser.name}
+                  </Text>
+                  <Text
+                    variant="caption"
+                    color="tertiary"
+                    style={styles.timestamp}
+                  >
+                    {chat.timestamp}
+                  </Text>
                 </View>
-                <Text style={styles.itemTitle} numberOfLines={1}>
+                <Text
+                  variant="caption"
+                  color="secondary"
+                  style={styles.itemTitle}
+                  numberOfLines={1}
+                >
                   {chat.itemTitle}
                 </Text>
-                <Text style={styles.lastMessage} numberOfLines={1}>
+                <Text
+                  variant="body"
+                  style={styles.lastMessage}
+                  numberOfLines={1}
+                >
                   {chat.lastMessage}
                 </Text>
               </View>
               {chat.unreadCount > 0 && (
                 <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadText}>{chat.unreadCount}</Text>
+                  <Text
+                    variant="caption"
+                    color="inverse"
+                    weight="semibold"
+                    style={styles.unreadText}
+                  >
+                    {chat.unreadCount}
+                  </Text>
                 </View>
               )}
             </TouchableOpacity>
@@ -84,11 +127,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#E5E7EB',
   },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-  },
+  headerTitle: {},
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -96,16 +135,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   emptyTitle: {
-    fontSize: 18,
-    fontWeight: '500',
     color: '#374151',
     marginTop: 16,
     marginBottom: 8,
   },
   emptySubtitle: {
-    fontSize: 14,
-    color: '#6B7280',
-    textAlign: 'center',
     lineHeight: 20,
   },
   chatList: {
@@ -139,22 +173,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 2,
   },
-  userName: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#111827',
-  },
-  timestamp: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
+  userName: {},
+  timestamp: {},
   itemTitle: {
-    fontSize: 12,
-    color: '#6B7280',
     marginBottom: 4,
   },
   lastMessage: {
-    fontSize: 14,
     color: '#374151',
   },
   unreadBadge: {
@@ -168,7 +192,5 @@ const styles = StyleSheet.create({
   },
   unreadText: {
     color: 'white',
-    fontSize: 12,
-    fontWeight: '600',
   },
 });
