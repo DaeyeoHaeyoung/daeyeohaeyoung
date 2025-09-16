@@ -24,6 +24,7 @@ import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import AccountHighlight from '@/components/AccountHighlight';
 
 const Text = AppText;
 
@@ -134,14 +135,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* 계좌 정보 하이라이트 */}
-        <View style={styles.accountHighlight}>
-          <View style={styles.accountInfo}>
-            <CreditCard size={20} color={Colors.primary} />
-            <Text style={styles.accountTitle}>등록된 계좌</Text>
-          </View>
-          <Text style={styles.accountNumber}>{user.accountNumber}</Text>
-          <Text style={styles.accountNote}>대여료는 이 계좌로 입금됩니다</Text>
-        </View>
+        <AccountHighlight accountNumber={user.accountNumber} />
 
         {/* 메뉴 섹션 */}
         <View style={styles.menuSection}>
@@ -243,35 +237,6 @@ const styles = StyleSheet.create({
   },
   reviewCount: {
     marginLeft: 4,
-  },
-  accountHighlight: {
-    margin: 16,
-    padding: 16,
-    backgroundColor: Colors.primaryLight,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
-  },
-  accountInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  accountTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.primaryDark,
-    marginLeft: 8,
-  },
-  accountNumber: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  accountNote: {
-    fontSize: 12,
-    color: '#6B7280',
   },
   menuSection: {
     backgroundColor: '#FFFFFF',
