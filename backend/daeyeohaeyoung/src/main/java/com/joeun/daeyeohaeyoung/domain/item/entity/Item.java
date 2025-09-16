@@ -45,7 +45,7 @@ public class Item {
     @Column(name = "late_fee_amt", nullable = false)
     private Long lateFeeAmt; // 일자 기준 연체료(원/일)
 
-    @Column(name = "image_key", length = 500)
+    @Column(name = "image_key", length = 1024)
     private String imageKey;
 
     @Enumerated(EnumType.STRING)
@@ -71,22 +71,41 @@ public class Item {
     void preUpdate() {
         updatedAt = LocalDateTime.now();
     }
-    public Item changeStatus(ItemStatus newStatus) {
-        return this.toBuilder().status(newStatus).build();
+
+    /** 이미지 키 저장/교체 */
+    public Item attachImageKey(String key) {
+        this.imageKey = key;
+        return this;
     }
 
+    /** 이미지 키 제거 */
+    public Item removeImageKey() {
+        this.imageKey = null;
+        return this;
+    }
+
+    public boolean hasImage() {
+        return this.imageKey != null && !this.imageKey.isBlank();
+    }
+
+    public Item changeStatus(ItemStatus newStatus) {
+        if (newStatus != null) this.status = newStatus;
+        return this;
+    }
+    /** 부분 수정 (null 값은 유지) — in-place 업데이트 */
     public Item applyUpdate(String title, String name, String description,
                             Long dailyRentAmount, Long damageCompAmount, Long lateFeeAmt,
                             String imageKey, ItemStatus status) {
-        return this.toBuilder()
-                .title(title != null ? title : this.title)
-                .name(name != null ? name : this.name)
-                .description(description != null ? description : this.description)
-                .dailyRentAmount(dailyRentAmount != null ? dailyRentAmount : this.dailyRentAmount)
-                .damageCompAmount(damageCompAmount != null ? damageCompAmount : this.damageCompAmount)
-                .lateFeeAmt(lateFeeAmt != null ? lateFeeAmt : this.lateFeeAmt)
-                .imageKey(imageKey != null ? imageKey : this.imageKey)
-                .status(status != null ? status : this.status)
-                .build();
+
+        if (title != null) this.title = title;
+        if (name != null) this.name = name;
+        if (description != null) this.description = description;
+        if (dailyRentAmount != null) this.dailyRentAmount = dailyRentAmount;
+        if (damageCompAmount != null) this.damageCompAmount = damageCompAmount;
+        if (lateFeeAmt != null) this.lateFeeAmt = lateFeeAmt;
+        if (imageKey != null) this.imageKey = imageKey;     // ← presigned 업로드 후 받은 key 저장
+        if (status != null) this.status = status;
+
+        return this;
     }
 }

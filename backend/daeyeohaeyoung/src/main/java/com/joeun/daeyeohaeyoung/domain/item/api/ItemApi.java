@@ -3,12 +3,14 @@ package com.joeun.daeyeohaeyoung.domain.item.api;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemCreateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponse;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemUpdateRequest;
+import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 @Tag(name = "아이템 API", description = "아이템(게시글) 관련 API")
 public interface ItemApi {
@@ -46,7 +48,7 @@ public interface ItemApi {
                     )
             )
     })
-    ApiResponse<ItemResponse> createItem(ItemCreateRequest request);
+    ApiResponse<ItemResponse> createItem(ItemCreateRequest request, @AuthenticationPrincipal CustomUserDetails userDetails);
 
     @Operation(summary = "아이템 상세 조회", description = "아이템 ID로 상세 정보를 조회합니다.")
     @ApiResponses(value = {
@@ -116,7 +118,7 @@ public interface ItemApi {
                     )
             )
     })
-    ApiResponse<ItemResponse> updateItem(Long id, ItemUpdateRequest request);
+    ApiResponse<ItemResponse> updateItem(Long id, ItemUpdateRequest request, @AuthenticationPrincipal CustomUserDetails userDetails);
 
     @Operation(summary = "아이템 삭제", description = "아이템(게시글)을 소프트 삭제합니다.")
     @ApiResponses(value = {
@@ -140,5 +142,5 @@ public interface ItemApi {
                     )
             )
     })
-    ApiResponse<Void> deleteItem(Long id);
+    ApiResponse<Void> deleteItem(Long id, @AuthenticationPrincipal CustomUserDetails userDetails);
 }

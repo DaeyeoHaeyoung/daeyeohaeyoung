@@ -6,13 +6,11 @@ import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponse;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemUpdateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.service.ItemService;
 import com.joeun.daeyeohaeyoung.domain.item.web.ItemCode;
-import com.joeun.daeyeohaeyoung.domain.user.web.AuthCode;
+import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 
@@ -25,9 +23,9 @@ public class ItemController implements ItemApi {
     @Override
     @PostMapping
     public ApiResponse<ItemResponse> createItem(
-            @Valid @RequestBody ItemCreateRequest req
-    ) {
-        Long userId =1L;
+            @Valid @RequestBody ItemCreateRequest req, @AuthenticationPrincipal CustomUserDetails userDetails
+            ) {
+        Long userId = userDetails.getId();
         ItemResponse data = itemService.create(userId, req);
         return ApiResponse.ok(ItemCode.CREATE_ITEM, data);
     }
@@ -42,18 +40,20 @@ public class ItemController implements ItemApi {
     @PatchMapping("/{id}")
     public ApiResponse<ItemResponse> updateItem(
             @PathVariable Long id,
-            @Valid @RequestBody ItemUpdateRequest req
+            @Valid @RequestBody ItemUpdateRequest req,
+            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        Long userId =1L;
+        Long userId = userDetails.getId();
         return ApiResponse.ok(ItemCode.UPDATE_ITEM, itemService.update(id, userId, req));
     }
 
     @Override
     @DeleteMapping("/{id}")
     public ApiResponse<Void> deleteItem(
-            @PathVariable Long id
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        Long userId =1L;
+        Long userId = userDetails.getId();
         itemService.delete(id, userId);
         return ApiResponse.ok(ItemCode.DELETE_ITEM);
     }

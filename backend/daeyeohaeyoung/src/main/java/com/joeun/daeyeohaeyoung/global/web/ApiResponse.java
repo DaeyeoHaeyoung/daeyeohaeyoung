@@ -2,6 +2,7 @@ package com.joeun.daeyeohaeyoung.global.web;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Getter;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
@@ -25,6 +26,10 @@ public class ApiResponse<T> extends ResponseEntity<ApiResponse.ResponseBody<T>> 
         super(new ResponseBody<>(code, data), status);
     }
 
+    public ApiResponse(StatusCode code, T data, HttpStatus status, HttpHeaders headers) {
+        super(new ResponseBody<>(code, data), headers, status);
+    }
+
     public static <T> ApiResponse<T> ok(StatusCode code, T data) {
         return new ApiResponse<>(code, data, HttpStatus.OK);
     }
@@ -33,8 +38,16 @@ public class ApiResponse<T> extends ResponseEntity<ApiResponse.ResponseBody<T>> 
         return new ApiResponse<>(code, null, HttpStatus.OK);
     }
 
+    public static <T> ApiResponse<T> ok(StatusCode code, HttpHeaders headers) {
+        return new ApiResponse<>(code, null, HttpStatus.OK, headers);
+    }
+
     public static <T> ApiResponse<T> error(StatusCode code, HttpStatus status) {
         return new ApiResponse<>(code, null, status);
+    }
+
+    public static <T> ApiResponse<T> error(StatusCode code, HttpStatus status, HttpHeaders headers) {
+        return new ApiResponse<>(code, null, status, headers);
     }
 }
 
