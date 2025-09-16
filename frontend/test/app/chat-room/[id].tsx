@@ -17,6 +17,7 @@ import { Send, QrCode } from 'lucide-react-native';
 import { useUser } from '@/hooks/UserContext';
 import { ComponentColors } from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
+import Input from '@/components/Input';
 
 interface Message {
   id: string;
@@ -318,16 +319,17 @@ export default function ChatRoomScreen() {
               }
             />
           </TouchableOpacity>
-          <TextInput
-            style={styles.textInput}
+          <Input
+            placeholder="메시지를 입력하세요..."
             value={inputText}
             onChangeText={setInputText}
-            placeholder="메시지를 입력하세요..."
-            placeholderTextColor="#9CA3AF"
+            variant="rounded"
             multiline
             maxLength={500}
             onSubmitEditing={handleSendMessage}
             blurOnSubmit={false}
+            containerStyle={styles.chatInputContainer}
+            inputStyle={styles.chatInputStyle}
           />
           <TouchableOpacity
             style={[
@@ -514,5 +516,14 @@ const styles = StyleSheet.create({
   },
   sendButtonInactive: {
     backgroundColor: '#F3F4F6',
+  },
+  chatInputContainer: {
+    flex: 1,
+    marginBottom: 0,
+    marginRight: 8,
+  },
+  chatInputStyle: {
+    fontSize: 14,
+    maxHeight: 100,
   },
 });

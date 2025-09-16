@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, X, Plus } from 'lucide-react-native';
 import { ComponentColors } from '@/constants/Theme';
 import Button from '@/components/Button';
+import Input from '@/components/Input';
 
 interface RentalForm {
   title: string;
@@ -140,15 +141,15 @@ export default function WriteScreen() {
 
         {/* 제목 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>제목 *</Text>
-          <TextInput
-            style={styles.titleInput}
+          <Input
+            label="제목"
             placeholder="대여할 물건의 제목을 입력하세요"
             value={form.title}
             onChangeText={(text) =>
               setForm((prev) => ({ ...prev, title: text }))
             }
             maxLength={50}
+            required
           />
         </View>
 
@@ -173,63 +174,60 @@ export default function WriteScreen() {
 
         {/* 대여료 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>대여료 *</Text>
-          <View style={styles.priceInputContainer}>
-            <TextInput
-              style={styles.priceInput}
-              placeholder="0"
-              value={form.price}
-              onChangeText={(text) =>
-                setForm((prev) => ({ ...prev, price: text }))
-              }
-              keyboardType="numeric"
-            />
-            <Text style={styles.priceUnit}>원/일</Text>
-          </View>
+          <Input
+            label="대여료"
+            placeholder="0"
+            value={form.price}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, price: text }))
+            }
+            keyboardType="numeric"
+            variant="price"
+            suffix="원/일"
+            required
+          />
         </View>
 
         {/* 대여 기간 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>대여 기간 *</Text>
-          <TextInput
-            style={styles.input}
+          <Input
+            label="대여 기간"
             placeholder="예: 1일~7일"
             value={form.period}
             onChangeText={(text) =>
               setForm((prev) => ({ ...prev, period: text }))
             }
+            required
           />
         </View>
 
         {/* 연체료 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>연체료 *</Text>
-          <View style={styles.priceInputContainer}>
-            <TextInput
-              style={styles.priceInput}
-              placeholder="0"
-              value={form.lateFee}
-              onChangeText={(text) =>
-                setForm((prev) => ({ ...prev, lateFee: text }))
-              }
-              keyboardType="numeric"
-            />
-            <Text style={styles.priceUnit}>원/일</Text>
-          </View>
+          <Input
+            label="연체료"
+            placeholder="0"
+            value={form.lateFee}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, lateFee: text }))
+            }
+            keyboardType="numeric"
+            variant="price"
+            suffix="원/일"
+            required
+          />
         </View>
 
         {/* 설명 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>상세 설명</Text>
-          <TextInput
-            style={[styles.input, styles.descriptionInput]}
+          <Input
+            label="상세 설명"
             placeholder="대여할 물건에 대한 자세한 설명을 입력하세요"
             value={form.description}
             onChangeText={(text) =>
               setForm((prev) => ({ ...prev, description: text }))
             }
             multiline
-            textAlignVertical="top"
+            height={120}
           />
         </View>
       </ScrollView>
@@ -308,46 +306,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  titleInput: {
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-  },
   categoryContainer: {
     flexDirection: 'row',
     gap: 8,
   },
   categoryButton: {
     borderRadius: 20,
-  },
-  priceInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-  },
-  priceInput: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 16,
-  },
-  priceUnit: {
-    fontSize: 16,
-    color: '#6B7280',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-  },
-  descriptionInput: {
-    height: 120,
-    textAlignVertical: 'top',
   },
 });

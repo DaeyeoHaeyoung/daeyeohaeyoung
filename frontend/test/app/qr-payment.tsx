@@ -24,6 +24,7 @@ import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
+import Input from '@/components/Input';
 
 interface RentalQRData {
   itemId: string;
@@ -145,17 +146,15 @@ export default function QRPaymentScreen() {
 
       <View style={styles.form}>
         <View style={styles.inputGroup}>
-          <View style={styles.labelContainer}>
-            <Calendar size={16} color={Colors.primary} />
-            <Text style={styles.label}>반납 예정일 *</Text>
-          </View>
-          <TextInput
-            style={styles.input}
+          <Input
+            label="반납 예정일"
             placeholder="예: 2024-01-20"
             value={rentalData.returnDate}
             onChangeText={(text) =>
               setRentalData((prev) => ({ ...prev, returnDate: text }))
             }
+            leftIcon={<Calendar size={16} color={Colors.primary} />}
+            required
           />
         </View>
       </View>

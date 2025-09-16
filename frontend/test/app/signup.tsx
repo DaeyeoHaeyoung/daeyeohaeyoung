@@ -12,6 +12,7 @@ import { ChevronLeft, CheckCircle } from 'lucide-react-native';
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
+import Input from '@/components/Input';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -65,9 +66,11 @@ export default function SignupScreen() {
             <Text style={styles.stepDescription}>
               로그인 시 사용할 이메일 주소를 입력해주세요
             </Text>
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputPlaceholder}>example@email.com</Text>
-            </View>
+            <Input
+              placeholder="example@email.com"
+              variant="filled"
+              keyboardType="email-address"
+            />
             <Text style={styles.helperText}>
               • 올바른 이메일 형식으로 입력해주세요{'\n'}• 이메일 인증 메일이
               발송됩니다
@@ -81,9 +84,11 @@ export default function SignupScreen() {
             <Text style={styles.stepDescription}>
               본인 확인을 위한 휴대폰 번호를 입력해주세요
             </Text>
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputPlaceholder}>010-1234-5678</Text>
-            </View>
+            <Input
+              placeholder="010-1234-5678"
+              variant="filled"
+              keyboardType="phone-pad"
+            />
             <Button
               title="인증번호 발송"
               onPress={() => {}}
@@ -91,9 +96,12 @@ export default function SignupScreen() {
               size="small"
               fullWidth
             />
-            <View style={styles.inputContainer}>
-              <Text style={styles.inputPlaceholder}>인증번호 6자리</Text>
-            </View>
+            <Input
+              placeholder="인증번호 6자리"
+              variant="filled"
+              keyboardType="numeric"
+              maxLength={6}
+            />
             <Text style={styles.helperText}>
               • SMS로 인증번호가 발송됩니다{'\n'}• 3분 내에 입력해주세요
             </Text>
@@ -106,28 +114,24 @@ export default function SignupScreen() {
             <Text style={styles.stepDescription}>
               안전한 거래를 위한 본인 명의 계좌를 등록해주세요
             </Text>
-            <View style={styles.bankSection}>
-              <Text style={styles.sectionLabel}>은행 선택</Text>
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputPlaceholder}>은행을 선택해주세요</Text>
-              </View>
-            </View>
-            <View style={styles.bankSection}>
-              <Text style={styles.sectionLabel}>계좌번호</Text>
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputPlaceholder}>
-                  계좌번호를 입력해주세요
-                </Text>
-              </View>
-            </View>
-            <View style={styles.bankSection}>
-              <Text style={styles.sectionLabel}>예금주명</Text>
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputPlaceholder}>
-                  예금주명을 입력해주세요
-                </Text>
-              </View>
-            </View>
+            <Input
+              label="은행 선택"
+              placeholder="은행을 선택해주세요"
+              variant="filled"
+            />
+
+            <Input
+              label="계좌번호"
+              placeholder="계좌번호를 입력해주세요"
+              variant="filled"
+              keyboardType="numeric"
+            />
+
+            <Input
+              label="예금주명"
+              placeholder="예금주명을 입력해주세요"
+              variant="filled"
+            />
             <Text style={styles.helperText}>
               • 본인 명의 계좌만 등록 가능합니다{'\n'}• 입력한 정보는 암호화되어
               안전하게 보관됩니다
@@ -149,14 +153,11 @@ export default function SignupScreen() {
                 입금자명을 확인해주세요.
               </Text>
             </View>
-            <View style={styles.bankSection}>
-              <Text style={styles.sectionLabel}>입금자명</Text>
-              <View style={styles.inputContainer}>
-                <Text style={styles.inputPlaceholder}>
-                  입금자명을 입력해주세요
-                </Text>
-              </View>
-            </View>
+            <Input
+              label="입금자명"
+              placeholder="입금자명을 입력해주세요"
+              variant="filled"
+            />
             <Text style={styles.helperText}>
               • 통장 또는 앱에서 입금자명을 확인해주세요{'\n'}• 인증 완료 후
               1원은 자동 환불됩니다
@@ -274,28 +275,6 @@ const styles = StyleSheet.create({
     color: '#666666',
     marginBottom: 24,
     lineHeight: 24,
-  },
-  inputContainer: {
-    backgroundColor: '#F9FAFB',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    marginBottom: 16,
-  },
-  inputPlaceholder: {
-    fontSize: 16,
-    color: '#9CA3AF',
-  },
-  bankSection: {
-    marginBottom: 20,
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333333',
-    marginBottom: 8,
   },
   verificationCard: {
     backgroundColor: '#F0F9FF',

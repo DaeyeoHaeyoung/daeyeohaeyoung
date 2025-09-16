@@ -23,6 +23,7 @@ import SignatureCapture from 'react-native-signature-canvas';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
 import Stepper from '@/components/Stepper';
+import Input from '@/components/Input';
 
 interface ReturnQRData {
   itemId: string;
@@ -144,17 +145,15 @@ export default function QRReturnScreen() {
 
       <View style={styles.form}>
         <View style={styles.inputGroup}>
-          <View style={styles.labelContainer}>
-            <Calendar size={16} color={Colors.primary} />
-            <Text style={styles.label}>실제 반납일 *</Text>
-          </View>
-          <TextInput
-            style={styles.input}
+          <Input
+            label="실제 반납일"
             placeholder="예: 2024-01-20"
             value={returnData.returnDate}
             onChangeText={(text) =>
               setReturnData((prev) => ({ ...prev, returnDate: text }))
             }
+            leftIcon={<Calendar size={16} color={Colors.primary} />}
+            required
           />
         </View>
       </View>
