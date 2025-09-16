@@ -7,6 +7,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 @Entity
 @Table(name = "user_oauth")
@@ -20,16 +22,17 @@ public class UserOAuth extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private User user;
 
     @Column(name = "provider", nullable = false)
-    private String provider;
+    private OAuthProvider provider;
 
     @Column(name = "sub", nullable = false, unique = true)
     private String sub;
 
     @Builder
-    public UserOAuth(Long id, User user, String provider, String sub) {
+    public UserOAuth(Long id, User user, OAuthProvider provider, String sub) {
         this.id = id;
         this.user = user;
         this.provider = provider;

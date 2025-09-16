@@ -41,4 +41,12 @@ public class User extends BaseEntity {
         this.profileImage = profileImage;
         this.role = role;
     }
+
+    public void update(String name) {
+        this.name = name;
+    }
+
+    public void updateProfileImage(String profileImage) {
+        this.profileImage = profileImage;
+    }
 }

@@ -1,5 +1,5 @@
 package com.joeun.daeyeohaeyoung.domain.user.entity;
 
 public enum UserRole {
-    USER, ADMIN
+    USER, ADMIN, GUEST
 }
