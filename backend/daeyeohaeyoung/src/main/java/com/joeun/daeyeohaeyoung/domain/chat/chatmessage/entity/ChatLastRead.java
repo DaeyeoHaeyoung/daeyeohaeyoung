@@ -8,7 +8,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "chat_message")
+@Table(name = "chat_last_read", uniqueConstraints = {
+    @UniqueConstraint(columnNames = {"chat_room_id", "user_id"})
+})
 @NoArgsConstructor
 @Getter
 public class ChatLastRead {
@@ -23,16 +25,16 @@ public class ChatLastRead {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
-    private User userId;
+    private User user;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "chat_message_id", nullable = false)
     private ChatMessage chatMessage;
 
     @Builder
-    public ChatLastRead(ChatRoom chatRoom, User userId, ChatMessage chatMessage) {
+    public ChatLastRead(ChatRoom chatRoom, User user, ChatMessage chatMessage) {
         this.chatRoom = chatRoom;
-        this.userId = userId;
+        this.user = user;
         this.chatMessage = chatMessage;
     }
 }
