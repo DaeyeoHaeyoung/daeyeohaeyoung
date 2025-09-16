@@ -6,12 +6,12 @@
 """
 
 from typing import Dict, List, Optional
-from ...core.dependencies import get_logger
+from src.core.dependencies import get_logger
 
 try:
-    from .risk_types import RiskLevel, RiskComponent, RiskAssessment, RiskThresholds
-    from .risk_calculators import ModelRiskCalculator, RuleRiskCalculator, AccountRiskCalculator
-    from ..rules.rule_engine import RuleResult
+    from src.services.risk.risk_types import RiskLevel, RiskComponent, RiskAssessment, RiskThresholds
+    from src.services.risk.risk_calculators import ModelRiskCalculator, RuleRiskCalculator, AccountRiskCalculator
+    from src.services.rules.rule_engine import RuleResult
 except ImportError:
     # 스탠드얼론 테스트용
     from risk_types import RiskLevel, RiskComponent, RiskAssessment, RiskThresholds

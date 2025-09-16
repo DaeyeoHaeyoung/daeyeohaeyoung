@@ -14,17 +14,17 @@ from typing import Dict, List, Optional, Tuple
 from transformers import AutoTokenizer
 from pathlib import Path
 import pickle
-from ...core.dependencies import get_logger
+from src.core.dependencies import get_logger
 
 try:
-    from ...models.hybrid_model import HybridAnomalyDetector
-    from ...api.schemas import AnomalyRequest, AnomalyResponse, AnomalyLabel, ReasonDetail
-    from ...core.config import get_settings
-    from ..rules.rule_engine import RuleEngine
-    from ..risk.risk_evaluator import RiskEvaluator
-    from ..risk.risk_types import RiskAssessment
-    from ..policy.policy_engine import PolicyEngine
-    from ..policy.policy_types import PolicyDecision
+    from src.models.hybrid_model import HybridAnomalyDetector
+    from src.api.schemas import AnomalyRequest, AnomalyResponse, AnomalyLabel, ReasonDetail
+    from src.core.config import get_settings
+    from src.services.rules.rule_engine import RuleEngine
+    from src.services.risk.risk_evaluator import RiskEvaluator
+    from src.services.risk.risk_types import RiskAssessment
+    from src.services.policy.policy_engine import PolicyEngine
+    from src.services.policy.policy_types import PolicyDecision
 except ImportError:
     # 스탠드얼론 테스트용
     import sys

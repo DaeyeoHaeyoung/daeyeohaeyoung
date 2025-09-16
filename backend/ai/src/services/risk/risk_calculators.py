@@ -7,11 +7,11 @@ ML 모델, 룰 엔진, 계정 메타데이터 각각의 위험점수를 계산�
 
 import numpy as np
 from typing import Dict, List
-from ...core.dependencies import get_logger
+from src.core.dependencies import get_logger
 
 try:
-    from .risk_types import RiskComponent, RiskThresholds
-    from ..rules.rule_engine import RuleResult, RuleType
+    from src.services.risk.risk_types import RiskComponent, RiskThresholds
+    from src.services.rules.rule_engine import RuleResult, RuleType
 except ImportError:
     from risk_types import RiskComponent, RiskThresholds
     from rule_engine import RuleResult, RuleType

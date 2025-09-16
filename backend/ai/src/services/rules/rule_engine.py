@@ -7,7 +7,7 @@
 
 import re
 from typing import List, Dict, Set, Optional, Tuple
-from ...core.dependencies import get_logger
+from src.core.dependencies import get_logger
 from dataclasses import dataclass
 from enum import Enum
 

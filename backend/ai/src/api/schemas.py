@@ -37,7 +37,7 @@ class AnomalyRequest(BaseModel):
     owner_account_age_days: int = Field(..., ge=0, description="계정 생성 후 경과일")
     
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "title": "아이폰 15 초특가",
                 "description": "선입금시 택배 발송, 카톡 openchat 링크...",
@@ -74,7 +74,7 @@ class AnomalyResponse(BaseModel):
     processing_time_ms: float = Field(description="처리 시간(밀리초)")
     
     class Config:
-        schema_extra = {
+        json_schema_extra = {
             "example": {
                 "label": "scam",
                 "scores": {

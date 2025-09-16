@@ -6,11 +6,11 @@
 """
 
 from typing import Dict, List, Tuple, Optional
-from ...core.dependencies import get_logger
+from src.core.dependencies import get_logger
 
 try:
-    from .policy_types import PolicyAction, PolicyThresholds
-    from ..rules.rule_engine import RuleResult, RuleType
+    from src.services.policy.policy_types import PolicyAction, PolicyThresholds
+    from src.services.rules.rule_engine import RuleResult, RuleType
 except ImportError:
     from policy_types import PolicyAction, PolicyThresholds
     from rule_engine import RuleResult, RuleType
