@@ -6,6 +6,7 @@ import { useUser } from '@/hooks/UserContext';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import AccountHighlight from '@/components/AccountHighlight';
 
 const Text = AppText;
 
@@ -108,27 +109,11 @@ export default function AccountHistoryScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header title="계좌 내역" showBack />
 
-      <View style={styles.accountInfo}>
-        <Text variant="label" weight="medium" style={styles.accountTitle}>
-          등록된 계좌
-        </Text>
-        <Text variant="body" weight="semibold" style={styles.accountNumber}>
-          {currentUser.accountNumber}
-        </Text>
-        <View style={styles.balanceInfo}>
-          <Text variant="label" color="secondary" style={styles.balanceLabel}>
-            현재 잔액
-          </Text>
-          <Text
-            variant="headline"
-            weight="bold"
-            color="brand"
-            style={styles.balanceAmount}
-          >
-            1,234,500원
-          </Text>
-        </View>
-      </View>
+      <AccountHighlight 
+        accountNumber={currentUser.accountNumber}
+        balance="1,234,500원"
+        showBalance={true}
+      />
 
       <ScrollView style={styles.transactionList}>
         <Text variant="body" weight="semibold" style={styles.sectionTitle}>
@@ -208,28 +193,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  accountInfo: {
-    backgroundColor: Colors.primaryLight,
-    margin: 16,
-    padding: 20,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: Colors.primaryBorder,
-  },
-  accountTitle: {
-    color: Colors.primaryDark,
-    marginBottom: 8,
-  },
-  accountNumber: {
-    marginBottom: 16,
-  },
-  balanceInfo: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  balanceLabel: {},
-  balanceAmount: {},
   transactionList: {
     flex: 1,
     paddingHorizontal: 16,
