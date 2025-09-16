@@ -16,4 +16,5 @@ public class ApiHeader {
   private String apiServiceCode;
   private String institutionTransactionUniqueNo; // 멱등키
   private String apiKey; // 기본: 관리자 키 사용
+  private String userKey;
 }
