@@ -8,6 +8,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class UserResponseWrapper extends ApiResponseWrapper<UserResponse> {
     public UserResponseWrapper() {
         super("SUCCESS", "성공적으로 처리되었습니다.",
-                new UserResponse(1L, "홍길동", "hong@test.com", "img.png", "USER"));
+                new UserResponse(1L, "홍길동", "example@example.com" ,"img.png", "010-1234-5678","USER"));
     }
 }

@@ -1,17 +1,22 @@
 package com.joeun.daeyeohaeyoung.domain.auth.api;
 
 import com.joeun.daeyeohaeyoung.domain.auth.dto.AccessTokenResponse;
+import com.joeun.daeyeohaeyoung.domain.user.dto.response.ValidEmailResponse;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
+import com.joeun.daeyeohaeyoung.global.web.wrappers.user.ValidEmailResponseWrapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Map;
 
@@ -79,4 +84,18 @@ public interface AuthApi {
 
     @Operation(summary = "비밀번호 재설정", description = "비밀번호 재설정 요청을 처리합니다.")
     public ApiResponse<Void> resetPassword();
+
+    @Operation(summary = "이메일 중복 확인", description = "주어진 이메일이 이미 등록되어 있는지 확인합니다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "성공",
+            content = @Content(schema = @Schema(implementation = ValidEmailResponseWrapper.class))
+    )
+    public ApiResponse<ValidEmailResponse> checkEmailExists(@RequestParam @Valid String email);
+
+    @Operation(summary = "이메일 인증 코드 발송", description = "주어진 이메일로 인증 코드를 발송합니다.")
+    public ApiResponse<Void> sendEmailVerification(@RequestParam @Valid String email);
+
+    @Operation(summary = "이메일 인증 코드 검증", description = "주어진 이메일과 인증 코드가 일치하는지 검증합니다.")
+    public ApiResponse<Void> verifyEmailCode(@RequestParam @Valid String email, @RequestParam @Valid String code);
 }
