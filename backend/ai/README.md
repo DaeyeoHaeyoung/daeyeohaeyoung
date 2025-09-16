@@ -123,8 +123,38 @@ S13P21B208 프로젝트의 AI 기반 이상탐지 백엔드 서비스입니다.
 - PyTorch 2.7.1
 - CUDA 12.8 (GPU 사용시)
 - FastAPI
+- Docker & Docker Compose (컨테이너 실행시)
 
-### 설치 및 실행
+### 방법 1: Docker Compose 실행 (권장)
+
+```bash
+# 1. 저장소 클론
+git clone <repository-url>
+cd backend/ai
+
+# 2. Docker Compose로 실행
+docker compose up
+
+# 백그라운드 실행
+docker compose up -d
+
+# 빌드와 함께 실행
+docker compose up --build
+
+# 로그 확인
+docker compose logs -f
+
+# 중지
+docker compose down
+```
+
+**Docker 실행 특징:**
+- **포트**: 8000번으로 자동 노출
+- **GPU 지원**: NVIDIA GPU 자동 감지 및 사용
+- **볼륨 마운트**: data, logs, evaluation_results 폴더 보존
+- **헬스체크**: `/api/v1/health` 엔드포인트로 상태 모니터링
+
+### 방법 2: 로컬 개발 환경
 
 ```bash
 # 1. 저장소 클론
