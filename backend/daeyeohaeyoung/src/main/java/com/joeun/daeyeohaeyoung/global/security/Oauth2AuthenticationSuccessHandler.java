@@ -2,9 +2,11 @@ package com.joeun.daeyeohaeyoung.global.security;
 
 import com.joeun.daeyeohaeyoung.domain.auth.entity.OAuthProvider;
 import com.joeun.daeyeohaeyoung.domain.auth.entity.UserOAuth;
+import com.joeun.daeyeohaeyoung.domain.auth.repository.RefreshTokenRepository;
 import com.joeun.daeyeohaeyoung.domain.auth.service.UserOAuthService;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.domain.user.entity.UserRole;
+import com.joeun.daeyeohaeyoung.global.util.CookieUtils;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtToken;
 import jakarta.servlet.ServletException;
@@ -31,6 +33,10 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
     @Value("${url.redirect.base}")
     private String REDIRECT_URL;
+    @Value("${jwt.refresh.time}")
+    private long REFRESH_TIME;
+    private final RefreshTokenRepository refreshTokenRepository;
+
 
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
@@ -43,7 +49,7 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
         if (oAuthIdentity.isEmpty()) {
             String tempToken = jwtProvider.provideTokens(sub, UserRole.GUEST).accessToken();
-            response.addCookie(createTempTokenCookie(tempToken));
+            response.addCookie(CookieUtils.createTempTokenCookie(tempToken));
             response.sendRedirect(REDIRECT_URL + "/signup");
             return;
         }
@@ -56,34 +62,17 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
                 user.getRole()
         );
 
-        response.addCookie(createAccessTokenCookie(token.accessToken()));
-        response.addCookie(createRefreshTokenCookie(token.refreshToken()));
+        refreshTokenRepository.save(
+                Long.toString(user.getId()),
+                token.refreshToken(),
+                REFRESH_TIME
+        );
+
+        response.addCookie(CookieUtils.createAccessTokenCookie(token.accessToken()));
+        response.addCookie(CookieUtils.createRefreshTokenCookie(token.refreshToken()));
 
         response.sendRedirect(REDIRECT_URL);
     }
 
-    private Cookie createAccessTokenCookie(String accessToken) {
-        Cookie cookie = new Cookie("access_token", accessToken);
-        cookie.setHttpOnly(false);
-        cookie.setPath("/");
-        // cookie.setSecure(true);
-        cookie.setMaxAge(60 * 15); // 15분
-        return cookie;
-    }
 
-    private Cookie createRefreshTokenCookie(String refreshToken) {
-        Cookie cookie = new Cookie("refresh_token", refreshToken);
-        cookie.setHttpOnly(true);
-        cookie.setPath("/");
-        cookie.setMaxAge(60 * 60 * 24); // 24시간
-        return cookie;
-    }
-
-    private Cookie createTempTokenCookie(String tempToken) {
-        Cookie cookie = new Cookie("temp_token", tempToken);
-        cookie.setHttpOnly(true);
-        cookie.setPath("/");
-        cookie.setMaxAge(60 * 5); // 5분
-        return cookie;
-    }
 }

@@ -20,7 +20,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String userId) throws UsernameNotFoundException {
         var user = userService.findById(Long.parseLong(userId)).orElseThrow();
         return new User(
-                Long.toString(user.getId()), "", null
+                Long.toString(user.getId()), "", List.of(new SimpleGrantedAuthority(user.getRole().name()))
         );
     }
 }
