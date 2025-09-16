@@ -1,5 +1,7 @@
-package com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity;
+package com.joeun.daeyeohaeyoung.domain.chat.chatmessage.entity;
 
+import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.ChatRoom;
+import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.MessageType;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.global.domain.BaseEntity;
 import jakarta.persistence.*;
