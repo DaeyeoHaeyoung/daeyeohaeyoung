@@ -15,7 +15,7 @@ import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from core.config import get_settings
-from core.dependencies import setup_logging
+from core.dependencies import setup_logging, get_logger
 from api.anomaly import router as anomaly_router
 from api.health import router as health_router
 
@@ -24,7 +24,7 @@ settings = get_settings()
 
 # Setup logging
 setup_logging(settings)
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 # Create FastAPI application
 app = FastAPI(

@@ -8,13 +8,13 @@ ML 모델 + 룰 엔진 + 위험 평가 + 정책 결정을 통합 제공합니다
 
 import os
 import time
-import logging
 import torch
 import numpy as np
 from typing import Dict, List, Optional, Tuple
 from transformers import AutoTokenizer
 from pathlib import Path
 import pickle
+from ...core.dependencies import get_logger
 
 try:
     from ...models.hybrid_model import HybridAnomalyDetector
@@ -39,7 +39,7 @@ except ImportError:
     from src.services.policy.policy_engine import PolicyEngine
     from src.services.policy.policy_types import PolicyDecision
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class AnomalyDetector:
     """통합 이상탐지 서비스"""

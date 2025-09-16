@@ -5,8 +5,8 @@
 개별 계산기들을 통합하여 종합 위험점수를 산출합니다.
 """
 
-import logging
 from typing import Dict, List, Optional
+from ...core.dependencies import get_logger
 
 try:
     from .risk_types import RiskLevel, RiskComponent, RiskAssessment, RiskThresholds
@@ -18,7 +18,7 @@ except ImportError:
     from risk_calculators import ModelRiskCalculator, RuleRiskCalculator, AccountRiskCalculator
     from rule_engine import RuleResult
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class RiskEvaluator:
     """메인 위험점수 평가기"""

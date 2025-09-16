@@ -7,7 +7,6 @@
 4단계 액션: ALLOW, REVIEW_LIGHT, REVIEW_HARD, BLOCK
 """
 
-import logging
 from typing import Dict, List, Optional, Tuple
 
 try:
@@ -15,14 +14,16 @@ try:
     from .policy_rules import PolicyRuleEnhancer
     from ..risk.risk_types import RiskAssessment, RiskLevel
     from ..rules.rule_engine import RuleResult, RuleType
+    from ...core.dependencies import get_logger
+    logger = get_logger(__name__)
 except ImportError:
     # 스탠드얼론 테스트용
+    import logging
     from policy_types import PolicyAction, PolicyDecision, PolicyThresholds
     from policy_rules import PolicyRuleEnhancer
     from risk_evaluator import RiskAssessment, RiskLevel
     from rule_engine import RuleResult, RuleType
-
-logger = logging.getLogger(__name__)
+    logger = logging.getLogger(__name__)
 
 class PolicyEngine:
     """정책 의사결정 메인 엔진"""

@@ -6,12 +6,12 @@
 """
 
 import re
-import logging
 from typing import List, Dict, Set, Optional, Tuple
+from ...core.dependencies import get_logger
 from dataclasses import dataclass
 from enum import Enum
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class RuleType(Enum):
     """룰 타입 정의"""
@@ -326,7 +326,8 @@ class RuleEngine:
 if __name__ == "__main__":
     import json
     
-    # 로깅 설정
+    # 로깅 설정 (테스트용)
+    import logging
     logging.basicConfig(level=logging.DEBUG)
     
     # 룰 엔진 초기화

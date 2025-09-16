@@ -5,8 +5,8 @@
 스캠 패턴과 계정 위험도에 따른 정책 강화 규칙을 처리합니다.
 """
 
-import logging
 from typing import Dict, List, Tuple, Optional
+from ...core.dependencies import get_logger
 
 try:
     from .policy_types import PolicyAction, PolicyThresholds
@@ -15,7 +15,7 @@ except ImportError:
     from policy_types import PolicyAction, PolicyThresholds
     from rule_engine import RuleResult, RuleType
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 class PolicyRuleEnhancer:
     """정책 룰 강화 처리기"""
