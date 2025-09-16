@@ -23,6 +23,7 @@ import SignatureCapture from 'react-native-signature-canvas';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
 import Button from '@/components/Button';
+import Stepper from '@/components/Stepper';
 
 interface RentalQRData {
   itemId: string;
@@ -429,9 +430,7 @@ export default function QRPaymentScreen() {
     return steps.indexOf(step);
   };
 
-  const getStepNames = () => {
-    return ['조건설정', 'QR생성', '전자서명', '완료'];
-  };
+  const stepNames = ['조건설정', 'QR생성', '전자서명', '완료'];
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -441,28 +440,7 @@ export default function QRPaymentScreen() {
         <View style={styles.headerRight} />
       </View>
 
-      <View style={styles.progressContainer}>
-        {getStepNames().map((stepName, index) => (
-          <View key={stepName} style={styles.progressStep}>
-            <View
-              style={[
-                styles.progressDot,
-                index <= getStepIndex() && styles.progressDotActive,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.progressNumber,
-                  index <= getStepIndex() && styles.progressNumberActive,
-                ]}
-              >
-                {index + 1}
-              </Text>
-            </View>
-            <Text style={styles.progressLabel}>{stepName}</Text>
-          </View>
-        ))}
-      </View>
+      <Stepper steps={stepNames} currentStep={getStepIndex()} />
 
       {getCurrentStepContent()}
     </SafeAreaView>
@@ -492,42 +470,6 @@ const styles = StyleSheet.create({
   },
   headerRight: {
     width: 40,
-  },
-  progressContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 20,
-    backgroundColor: '#F9FAFB',
-  },
-  progressStep: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  progressDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  progressDotActive: {
-    backgroundColor: Colors.primary,
-  },
-  progressNumber: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#6B7280',
-  },
-  progressNumberActive: {
-    color: 'white',
-  },
-  progressLabel: {
-    fontSize: 10,
-    color: '#6B7280',
-    textAlign: 'center',
   },
   scrollContainer: {
     flex: 1,

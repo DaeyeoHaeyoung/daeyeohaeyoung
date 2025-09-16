@@ -11,6 +11,7 @@ import { useRouter } from 'expo-router';
 import { ChevronLeft, CheckCircle } from 'lucide-react-native';
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
+import Stepper from '@/components/Stepper';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -35,6 +36,8 @@ export default function SignupScreen() {
       description: '계좌 확인을 위한 1원 송금 인증',
     },
   ];
+
+  const stepNames = ['이메일', '전화번호', '계좌등록', '송금인증'];
 
   const handleNext = () => {
     if (currentStep < totalSteps) {
@@ -177,19 +180,7 @@ export default function SignupScreen() {
       </View>
 
       {/* 진행률 */}
-      <View style={styles.progressContainer}>
-        <View style={styles.progressBar}>
-          <View
-            style={[
-              styles.progressFill,
-              { width: `${(currentStep / totalSteps) * 100}%` },
-            ]}
-          />
-        </View>
-        <Text style={styles.progressText}>
-          {currentStep} / {totalSteps}
-        </Text>
-      </View>
+      <Stepper steps={stepNames} currentStep={currentStep - 1} />
 
       {/* 단계 정보 */}
       <View style={styles.stepInfo}>
@@ -243,29 +234,6 @@ const styles = StyleSheet.create({
   },
   placeholder: {
     width: 40,
-  },
-  progressContainer: {
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  progressBar: {
-    flex: 1,
-    height: 4,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 2,
-    marginRight: 12,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Colors.primary,
-    borderRadius: 2,
-  },
-  progressText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#666666',
   },
   stepInfo: {
     paddingHorizontal: 20,

@@ -11,10 +11,18 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { QrCode, FileText, Check, Calendar, DollarSign, Clock } from 'lucide-react-native';
+import {
+  QrCode,
+  FileText,
+  Check,
+  Calendar,
+  DollarSign,
+  Clock,
+} from 'lucide-react-native';
 import SignatureCapture from 'react-native-signature-canvas';
 import Colors from '@/constants/Theme';
 import BackButton from '@/components/BackButton';
+import Stepper from '@/components/Stepper';
 
 interface ReturnQRData {
   itemId: string;
@@ -31,19 +39,21 @@ export default function QRReturnScreen() {
   const params = useLocalSearchParams();
   const { postId, itemTitle, itemImage, ownerName, chatRoomId } = params;
   const router = useRouter();
-  
+
   // 판매자인지 구매자인지 구분 (실제로는 사용자 정보로 판단)
   const [userRole, setUserRole] = useState<'seller' | 'buyer'>('buyer');
-  const [step, setStep] = useState<'qr-generate' | 'qr-display' | 'qr-scan' | 'signature' | 'complete'>('qr-generate');
+  const [step, setStep] = useState<
+    'qr-generate' | 'qr-display' | 'qr-scan' | 'signature' | 'complete'
+  >('qr-generate');
   const [showSignature, setShowSignature] = useState(false);
   const [signatureSvg, setSignatureSvg] = useState<string>('');
   const [qrToken, setQrToken] = useState<string>('');
   const [tokenExpiry, setTokenExpiry] = useState<number>(0);
   const [returnData, setReturnData] = useState<ReturnQRData>({
-    itemId: postId as string || '1',
-    itemTitle: itemTitle as string || '전동드릴 대여 (보쉬 18V)',
-    itemImage: itemImage as string || '',
-    ownerName: ownerName as string || '영희님',
+    itemId: (postId as string) || '1',
+    itemTitle: (itemTitle as string) || '전동드릴 대여 (보쉬 18V)',
+    itemImage: (itemImage as string) || '',
+    ownerName: (ownerName as string) || '영희님',
     rentalFee: '',
     returnDate: '',
     lateFee: '',
@@ -67,26 +77,29 @@ export default function QRReturnScreen() {
       lateFee: returnData.lateFee,
       rentalFee: returnData.rentalFee,
       exp: Math.floor(Date.now() / 1000) + 180, // 3분 후 만료
-      jti: `qr_return_${Date.now()}` // 고유 ID
+      jti: `qr_return_${Date.now()}`, // 고유 ID
     };
-    
+
     const mockToken = btoa(JSON.stringify(mockJWTPayload));
     setQrToken(mockToken);
     setTokenExpiry(180); // 3분 = 180초
-    
+
     // 타이머 시작
     const timer = setInterval(() => {
-      setTokenExpiry(prev => {
+      setTokenExpiry((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          Alert.alert('QR 만료', 'QR 코드가 만료되었습니다. 새로 생성해주세요.');
+          Alert.alert(
+            'QR 만료',
+            'QR 코드가 만료되었습니다. 새로 생성해주세요.'
+          );
           setStep('qr-generate');
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-    
+
     setStep('qr-display');
   };
 
@@ -115,10 +128,15 @@ export default function QRReturnScreen() {
 
   // QR 생성 조건 입력 단계 (구매자)
   const renderQRGenerateStep = () => (
-    <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.stepContainer}>
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.stepContainer}
+    >
       <Text style={styles.stepTitle}>반납 정보 입력</Text>
-      <Text style={styles.stepSubtitle}>QR 코드 생성을 위한 반납 정보를 입력하세요</Text>
-      
+      <Text style={styles.stepSubtitle}>
+        QR 코드 생성을 위한 반납 정보를 입력하세요
+      </Text>
+
       <View style={styles.infoCard}>
         <Text style={styles.itemTitle}>{returnData.itemTitle}</Text>
         <Text style={styles.ownerInfo}>대여자: {returnData.ownerName}</Text>
@@ -134,7 +152,9 @@ export default function QRReturnScreen() {
             style={styles.input}
             placeholder="예: 2024-01-20"
             value={returnData.returnDate}
-            onChangeText={(text) => setReturnData(prev => ({ ...prev, returnDate: text }))}
+            onChangeText={(text) =>
+              setReturnData((prev) => ({ ...prev, returnDate: text }))
+            }
           />
         </View>
       </View>
@@ -148,30 +168,42 @@ export default function QRReturnScreen() {
 
   // QR 코드 표시 단계 (구매자)
   const renderQRDisplayStep = () => (
-    <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.stepContainer}>
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.stepContainer}
+    >
       <Text style={styles.stepTitle}>반납 QR 코드 생성 완료</Text>
-      <Text style={styles.stepSubtitle}>대여자가 이 QR 코드를 스캔하면 반납이 완료됩니다</Text>
-      
+      <Text style={styles.stepSubtitle}>
+        대여자가 이 QR 코드를 스캔하면 반납이 완료됩니다
+      </Text>
+
       <View style={styles.qrContainer}>
         <View style={styles.qrCodeBox}>
           <QrCode size={120} color="#EF4444" />
           <Text style={styles.qrToken}>Return Token: {qrToken.slice(-8)}</Text>
         </View>
-        
+
         <View style={styles.timerContainer}>
           <Clock size={16} color={Colors.warning} />
-          <Text style={styles.timerText}>유효시간: {Math.floor(tokenExpiry / 60)}분 {tokenExpiry % 60}초</Text>
+          <Text style={styles.timerText}>
+            유효시간: {Math.floor(tokenExpiry / 60)}분 {tokenExpiry % 60}초
+          </Text>
         </View>
-        
+
         <View style={styles.returnSummary}>
           <Text style={styles.summaryTitle}>반납 정보</Text>
-          <Text style={styles.summaryItem}>• 반납일: {returnData.returnDate}</Text>
+          <Text style={styles.summaryItem}>
+            • 반납일: {returnData.returnDate}
+          </Text>
           <Text style={styles.summaryItem}>• 물품: {returnData.itemTitle}</Text>
         </View>
       </View>
-      
+
       <View style={styles.buttonGroup}>
-        <TouchableOpacity style={styles.secondaryButton} onPress={() => setStep('qr-generate')}>
+        <TouchableOpacity
+          style={styles.secondaryButton}
+          onPress={() => setStep('qr-generate')}
+        >
           <Text style={styles.secondaryButtonText}>정보 수정</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.primaryButton} onPress={handleQRScan}>
@@ -186,63 +218,64 @@ export default function QRReturnScreen() {
     <View style={styles.signatureStepContainer}>
       <Text style={styles.stepTitle}>반납 확인서</Text>
       <Text style={styles.stepSubtitle}>반납 확인서에 서명해주세요</Text>
-      
+
       <ScrollView style={styles.contractScrollView}>
         <View style={styles.contractSummary}>
           <Text style={styles.contractTitle}>📋 반납 확인서</Text>
           <View style={styles.contractDetails}>
-            <Text style={styles.contractItem}>• 반납 물품: {returnData.itemTitle}</Text>
-            <Text style={styles.contractItem}>• 대여자: {returnData.ownerName}</Text>
-            <Text style={styles.contractItem}>• 반납일: {returnData.returnDate}</Text>
+            <Text style={styles.contractItem}>
+              • 반납 물품: {returnData.itemTitle}
+            </Text>
+            <Text style={styles.contractItem}>
+              • 대여자: {returnData.ownerName}
+            </Text>
+            <Text style={styles.contractItem}>
+              • 반납일: {returnData.returnDate}
+            </Text>
             <Text style={styles.contractItem}>• 대여료: 8,000원/일</Text>
           </View>
-          
+
           <View style={styles.agreementBox}>
             <Text style={styles.agreementTitle}>📌 반납 확인 사항</Text>
             <Text style={styles.agreementText}>
-              1. 물품 상태 확인{'\n'}
-              • 대여 시와 동일한 상태로 반납되었습니다{'\n'}
-              • 정상적인 사용 흔적은 인정됩니다{'\n'}
-              • 추가 손상이나 분실은 없습니다{'\n\n'}
-              
-              2. 대여료 정산{'\n'}
-              • 홀딩된 대여료가 대여자에게 지급됩니다{'\n'}
-              • 연체료가 있는 경우 추가 정산됩니다{'\n'}
-              • 손상이 있는 경우 수리비가 차감됩니다{'\n\n'}
-              
-              3. 반납 완료{'\n'}
-              • 본 서명으로 반납이 완료됩니다{'\n'}
-              • 이후 분쟁은 플랫폼 중재를 통해 해결됩니다{'\n'}
-              • 양측 모두 거래 후기를 남길 수 있습니다
+              1. 물품 상태 확인{'\n'}• 대여 시와 동일한 상태로 반납되었습니다
+              {'\n'}• 정상적인 사용 흔적은 인정됩니다{'\n'}• 추가 손상이나
+              분실은 없습니다{'\n\n'}
+              2. 대여료 정산{'\n'}• 홀딩된 대여료가 대여자에게 지급됩니다{'\n'}•
+              연체료가 있는 경우 추가 정산됩니다{'\n'}• 손상이 있는 경우
+              수리비가 차감됩니다{'\n\n'}
+              3. 반납 완료{'\n'}• 본 서명으로 반납이 완료됩니다{'\n'}• 이후
+              분쟁은 플랫폼 중재를 통해 해결됩니다{'\n'}• 양측 모두 거래 후기를
+              남길 수 있습니다
             </Text>
           </View>
         </View>
       </ScrollView>
-      
+
       <View style={styles.signatureSection}>
         <Text style={styles.signatureSectionTitle}>전자서명</Text>
         <Text style={styles.signatureSectionSubtitle}>
           반납 확인에 동의하며 아래에 서명해주세요
         </Text>
-        
-        <TouchableOpacity 
-          style={styles.signatureButton} 
+
+        <TouchableOpacity
+          style={styles.signatureButton}
           onPress={() => setShowSignature(true)}
         >
           <FileText size={20} color={Colors.primary} />
           <Text style={styles.signatureButtonText}>서명하기</Text>
         </TouchableOpacity>
-        
+
         {signatureSvg ? (
           <View style={styles.signaturePreview}>
             <Text style={styles.signaturePreviewText}>✓ 서명 완료</Text>
           </View>
         ) : null}
       </View>
-      
+
       {signatureSvg && (
-        <TouchableOpacity 
-          style={styles.primaryButton} 
+        <TouchableOpacity
+          style={styles.primaryButton}
           onPress={() => setStep('complete')}
         >
           <Text style={styles.primaryButtonText}>반납 완료</Text>
@@ -252,21 +285,21 @@ export default function QRReturnScreen() {
       <Modal visible={showSignature} animationType="slide">
         <SafeAreaView style={styles.signatureModal} edges={['top', 'bottom']}>
           <View style={styles.signatureHeader}>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => setShowSignature(false)}
               style={styles.cancelButton}
             >
               <Text style={styles.cancelButtonText}>취소</Text>
             </TouchableOpacity>
             <Text style={styles.signatureTitle}>전자서명</Text>
-            <TouchableOpacity 
+            <TouchableOpacity
               onPress={() => signatureRef.current?.clearSignature()}
               style={styles.clearButton}
             >
               <Text style={styles.clearButtonText}>지우기</Text>
             </TouchableOpacity>
           </View>
-          
+
           <View style={styles.signatureContainer}>
             <Text style={styles.signatureInstruction}>
               아래 영역에 서명해주세요
@@ -295,7 +328,7 @@ export default function QRReturnScreen() {
             />
           </View>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             style={styles.confirmSignatureButton}
             onPress={() => {
               setShowSignature(false);
@@ -313,7 +346,10 @@ export default function QRReturnScreen() {
 
   // 완료 단계
   const renderCompleteStep = () => (
-    <ScrollView style={styles.scrollContainer} contentContainerStyle={styles.stepContainer}>
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.stepContainer}
+    >
       <View style={styles.successContainer}>
         <View style={styles.successIcon}>
           <Check size={40} color="white" />
@@ -328,15 +364,23 @@ export default function QRReturnScreen() {
         <Text style={styles.summaryTitle}>✅ 반납 정보</Text>
         <View style={styles.summaryDetails}>
           <Text style={styles.summaryItem}>물건: {returnData.itemTitle}</Text>
-          <Text style={styles.summaryItem}>반납일: {returnData.returnDate}</Text>
+          <Text style={styles.summaryItem}>
+            반납일: {returnData.returnDate}
+          </Text>
           <Text style={styles.summaryItem}>대여료: 8,000원/일</Text>
         </View>
-        
+
         <View style={styles.paymentInfo}>
           <Text style={styles.paymentTitle}>💳 대여료 정산 완료</Text>
-          <Text style={styles.paymentText}>• 홀딩된 대여료가 대여자에게 지급되었습니다</Text>
-          <Text style={styles.paymentText}>• 거래가 성공적으로 완료되었습니다</Text>
-          <Text style={styles.paymentText}>• 후기를 남겨 다른 사용자들에게 도움을 주세요</Text>
+          <Text style={styles.paymentText}>
+            • 홀딩된 대여료가 대여자에게 지급되었습니다
+          </Text>
+          <Text style={styles.paymentText}>
+            • 거래가 성공적으로 완료되었습니다
+          </Text>
+          <Text style={styles.paymentText}>
+            • 후기를 남겨 다른 사용자들에게 도움을 주세요
+          </Text>
         </View>
       </View>
 
@@ -366,9 +410,7 @@ export default function QRReturnScreen() {
     return steps.indexOf(step);
   };
 
-  const getStepNames = () => {
-    return ['반납정보', 'QR생성', '전자서명', '완료'];
-  };
+  const stepNames = ['반납정보', 'QR생성', '전자서명', '완료'];
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -377,25 +419,12 @@ export default function QRReturnScreen() {
         <Text style={styles.headerTitle}>QR 반납 처리</Text>
         <View style={styles.headerRight} />
       </View>
-      
-      <View style={styles.progressContainer}>
-        {getStepNames().map((stepName, index) => (
-          <View key={stepName} style={styles.progressStep}>
-            <View style={[
-              styles.progressDot,
-              index <= getStepIndex() && styles.progressDotActive
-            ]}>
-              <Text style={[
-                styles.progressNumber,
-                index <= getStepIndex() && styles.progressNumberActive
-              ]}>
-                {index + 1}
-              </Text>
-            </View>
-            <Text style={styles.progressLabel}>{stepName}</Text>
-          </View>
-        ))}
-      </View>
+
+      <Stepper
+        steps={stepNames}
+        currentStep={getStepIndex()}
+        activeColor="#EF4444"
+      />
 
       {getCurrentStepContent()}
     </SafeAreaView>
@@ -425,42 +454,6 @@ const styles = StyleSheet.create({
   },
   headerRight: {
     width: 40,
-  },
-  progressContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 20,
-    backgroundColor: '#F9FAFB',
-  },
-  progressStep: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  progressDot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  progressDotActive: {
-    backgroundColor: '#EF4444',
-  },
-  progressNumber: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#6B7280',
-  },
-  progressNumberActive: {
-    color: 'white',
-  },
-  progressLabel: {
-    fontSize: 10,
-    color: '#6B7280',
-    textAlign: 'center',
   },
   scrollContainer: {
     flex: 1,
