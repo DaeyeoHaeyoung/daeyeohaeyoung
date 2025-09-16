@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -54,8 +55,8 @@ public class QrCommandService {
         String opaque = TokenUtil.randomOpaqueToken();
         String tokenHash = TokenUtil.sha256(opaque);
 
-        Instant now = Instant.now();
-        Instant expiresAt = now.plusSeconds(req.ttlSeconds());
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiresAt = now.plusSeconds(req.ttlSeconds());
 
         QrToken qr = QrToken.builder()
                 .jti(jti)
