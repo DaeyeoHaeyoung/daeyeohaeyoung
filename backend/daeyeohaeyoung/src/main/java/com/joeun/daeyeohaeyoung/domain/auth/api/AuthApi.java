@@ -1,4 +1,4 @@
-package com.joeun.daeyeohaeyoung.domain.user.api;
+package com.joeun.daeyeohaeyoung.domain.auth.api;
 
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
