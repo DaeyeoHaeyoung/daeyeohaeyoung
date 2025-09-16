@@ -2,8 +2,10 @@ package com.joeun.daeyeohaeyoung.domain.qr.api;
 
 import com.joeun.daeyeohaeyoung.domain.qr.dto.PickupQrIssueRequest;
 import com.joeun.daeyeohaeyoung.domain.qr.dto.QrIssueResponse;
+import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -30,8 +32,8 @@ public interface QrApi {
                   "data": {
                     "qrId": 123,
                     "jti": "550e8400-e29b-41d4-a716-446655440000",
-                    "qrUrl": "daeyo://qr?token=eyJhbGciOi...",
-                    "expiresAt": "2025-09-12T05:30:00Z"
+                    "qrUrl": "daeyo://qr?token=aT1OCMkRK6s...mWTtoIrJ",
+                    "expiresAt": "2025-09-12T05:30:00"
                   }
                 }
                 """)
@@ -62,5 +64,8 @@ public interface QrApi {
                     )
             )
     })
-    ApiResponse<QrIssueResponse> issuePickupQr(PickupQrIssueRequest request);
+    ApiResponse<QrIssueResponse> issuePickupQr(
+            @Parameter(description = "픽업 QR 발급 요청 바디") PickupQrIssueRequest request,
+            @Parameter(hidden = true) CustomUserDetails userDetails
+    );
 }

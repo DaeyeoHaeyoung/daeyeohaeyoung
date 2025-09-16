@@ -3,9 +3,10 @@ package com.joeun.daeyeohaeyoung.domain.rental.api;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanResponse;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.RentalResponse;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.SignCommitRequest;
-import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
+import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -14,32 +15,35 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 @Tag(name = "대여 API", description = "대여(픽업/전자서명) 관련 API")
 public interface RentalApi {
 
-    @Operation(summary = "픽업 QR 스캔", description = "QR 토큰을 검증하고 PENDING_SIGN 상태의 대여를 생성합니다. 동시에 전자서명 업로드용 Presigned URL을 반환합니다.")
+    @Operation(
+            summary = "픽업 QR 스캔",
+            description = "QR 토큰을 검증하고 PENDING_SIGN 상태의 대여를 생성합니다. 동시에 전자서명 업로드용 Presigned URL을 반환합니다."
+    )
     @ApiResponses(value = {
-            @io.swagger.v3.oas.annotations.responses.
-                    ApiResponse(responseCode = "200", description = "스캔 성공", content = @Content(
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200", description = "스캔 성공", content = @Content(
                     mediaType = "application/json",
-                    examples = @ExampleObject(name = "픽업 스캔 성공 예시", value =
-                            """
-                            {
-                              "code": "RENTAL-001",
-                              "message": "대여 QR이 확인되어 PENDING_SIGN가 생성되었습니다.",
-                              "data": {
-                                "rentalId": 42,
-                                "itemId": 10,
-                                "sellerId": 7,
-                                "renterId": 11,
-                                "status": "PENDING_SIGN",
-                                "dueAt": "2025-09-18T02:22:00Z",
-                                "dailyRentAmount": 15000,
-                                "lateFeeAmt": 3000,
-                                "damageCompAmount": 400000,
-                                "signUploadKey": "uploads/2025/09/16/11/abcdef1234.png",
-                                "signUploadUrl": "https://daeyeo-item.s3.us-east-1.amazonaws.com/uploads/2025/09/16/11/abcdef1234.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&..."
-                              }
-                            }
-                            """)
-            )),
+                    examples = @ExampleObject(name = "픽업 스캔 성공 예시", value = """
+                {
+                  "code": "RENTAL-001",
+                  "message": "대여 QR이 확인되어 PENDING_SIGN가 생성되었습니다.",
+                  "data": {
+                    "rentalId": 42,
+                    "itemId": 10,
+                    "sellerId": 7,
+                    "renterId": 11,
+                    "status": "PENDING_SIGN",
+                    "dueAt": "2025-09-18T02:22:00Z",
+                    "dailyRentAmount": 15000,
+                    "lateFeeAmt": 3000,
+                    "damageCompAmount": 400000,
+                    "signUploadKey": "uploads/2025/09/16/11/abcdef1234.png",
+                    "signUploadUrl": "https://daeyeo-item.s3.us-east-1.amazonaws.com/uploads/2025/09/16/11/abcdef1234.png?X-Amz-Algorithm=AWS4-HMAC-SHA256&..."
+                  }
+                }
+                """)
+            )
+            ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400", description = "유효하지 않은 토큰/요청",
                     content = @Content(mediaType = "application/json",
@@ -65,34 +69,41 @@ public interface RentalApi {
                     )
             )
     })
-    ApiResponse<PickupScanResponse> scanPickup(String token);
+    ApiResponse<PickupScanResponse> scanPickup(
+            @Parameter(description = "픽업 QR 토큰 원문", example = "pONOUHdLBW...NxrAQ8")
+            String token,
+            @Parameter(hidden = true) CustomUserDetails userDetails
+    );
 
-    @Operation(summary = "전자서명 제출(대여 확정)", description = "S3에 업로드된 서명 이미지의 key를 제출하면 대여가 ACTIVE로 전환됩니다.")
+    @Operation(
+            summary = "전자서명 제출(대여 확정)",
+            description = "S3에 업로드된 서명 이미지의 key를 제출하면 대여가 ACTIVE로 전환됩니다."
+    )
     @ApiResponses(value = {
-            @io.swagger.v3.oas.annotations.responses.
-                    ApiResponse(responseCode = "200", description = "서명 접수/대여 활성화", content = @Content(
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200", description = "서명 접수/대여 활성화", content = @Content(
                     mediaType = "application/json",
-                    examples = @ExampleObject(name = "전자서명 성공 예시", value =
-                            """
-                            {
-                              "code": "RENTAL-002",
-                              "message": "전자서명이 접수되어 대여가 활성화되었습니다.",
-                              "data": {
-                                "rentalId": 42,
-                                "itemId": 10,
-                                "sellerId": 7,
-                                "renterId": 11,
-                                "status": "ACTIVE",
-                                "startAt": "2025-09-16T03:00:00",
-                                "dueAt": "2025-09-18T00:00:00",
-                                "dailyRentAmount": 15000,
-                                "totalRentAmount": 30000,
-                                "lateFeeAmt": 3000,
-                                "damageCompAmount": 400000
-                              }
-                            }
-                            """)
-            )),
+                    examples = @ExampleObject(name = "전자서명 성공 예시", value = """
+                {
+                  "code": "RENTAL-002",
+                  "message": "전자서명이 접수되어 대여가 활성화되었습니다.",
+                  "data": {
+                    "rentalId": 42,
+                    "itemId": 10,
+                    "sellerId": 7,
+                    "renterId": 11,
+                    "status": "ACTIVE",
+                    "startAt": "2025-09-16T03:00:00",
+                    "dueAt": "2025-09-18T00:00:00",
+                    "dailyRentAmount": 15000,
+                    "totalRentAmount": 30000,
+                    "lateFeeAmt": 3000,
+                    "damageCompAmount": 400000
+                  }
+                }
+                """)
+            )
+            ),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(
                     responseCode = "400", description = "잘못된 상태/요청",
                     content = @Content(mediaType = "application/json",
@@ -110,5 +121,9 @@ public interface RentalApi {
                     )
             )
     })
-    ApiResponse<RentalResponse> submitSignature(Long rentalId, SignCommitRequest request);
+    ApiResponse<RentalResponse> submitSignature(
+            @Parameter(description = "대여 ID", example = "42") Long rentalId,
+            SignCommitRequest request,
+            @Parameter(hidden = true) CustomUserDetails userDetails
+    );
 }

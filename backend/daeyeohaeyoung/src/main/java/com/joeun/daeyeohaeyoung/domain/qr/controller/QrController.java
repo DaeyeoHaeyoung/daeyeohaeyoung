@@ -6,8 +6,10 @@ import com.joeun.daeyeohaeyoung.domain.qr.dto.PickupQrIssueRequest;
 import com.joeun.daeyeohaeyoung.domain.qr.dto.QrIssueResponse;
 import com.joeun.daeyeohaeyoung.domain.qr.service.QrCommandService;
 import com.joeun.daeyeohaeyoung.domain.qr.web.QrCode;
+import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,9 +30,10 @@ public class QrController implements QrApi {
     // 픽업 QR 발급 (판매자)
     @Override
     @PostMapping("/pickup")
-    public ApiResponse<QrIssueResponse> issuePickupQr(@RequestBody @Valid PickupQrIssueRequest req) {
-        Long sellerId = 1L; // TODO: 인증 연동 후 대체
-        QrIssueResponse data = qrCommandService.issuePickupQr(sellerId, req);
+    public ApiResponse<QrIssueResponse> issuePickupQr(@RequestBody @Valid PickupQrIssueRequest req,
+                                                      @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getId();
+        QrIssueResponse data = qrCommandService.issuePickupQr(userId, req);
         return ApiResponse.ok(QrCode.CREATE_RENTAL_QR, data);
     }
 }
