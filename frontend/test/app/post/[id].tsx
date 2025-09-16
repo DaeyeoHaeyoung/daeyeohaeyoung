@@ -24,6 +24,7 @@ import Colors from '@/constants/Theme';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
+import ProfileSection from '@/components/ProfileSection';
 
 const Text = AppText;
 
@@ -251,21 +252,17 @@ export default function PostDetailScreen() {
         {/* 판매자 정보 */}
         <View style={styles.ownerSection}>
           <Text style={styles.sectionTitle}>대여자 정보</Text>
-          <View style={styles.ownerInfo}>
-            <Image
-              source={{ uri: post.owner.avatar }}
-              style={styles.ownerAvatar}
-            />
-            <View style={styles.ownerDetails}>
-              <Text style={styles.ownerName}>{post.owner.name}</Text>
-              <View style={styles.ownerRating}>
-                <Text style={styles.rating}>⭐ {post.owner.rating}</Text>
-                <Text style={styles.reviewCount}>
-                  ({post.owner.reviewCount}개 후기)
-                </Text>
-              </View>
-            </View>
-          </View>
+          <ProfileSection
+            variant="compact"
+            user={{
+              name: post.owner.name,
+              avatar: post.owner.avatar,
+              location: post.location,
+              joinDate: '2023.01',
+              rating: post.owner.rating.toString(),
+              reviewCount: post.owner.reviewCount,
+            }}
+          />
         </View>
       </ScrollView>
 
@@ -414,38 +411,6 @@ const styles = StyleSheet.create({
   },
   ownerSection: {
     padding: 16,
-  },
-  ownerInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  ownerAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    marginRight: 12,
-  },
-  ownerDetails: {
-    flex: 1,
-  },
-  ownerName: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#111827',
-    marginBottom: 4,
-  },
-  ownerRating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  rating: {
-    fontSize: 14,
-    color: '#374151',
-  },
-  reviewCount: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginLeft: 4,
   },
   bottomBar: {
     flexDirection: 'row',
