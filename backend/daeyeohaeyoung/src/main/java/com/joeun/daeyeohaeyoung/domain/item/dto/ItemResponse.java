@@ -15,11 +15,15 @@ public record ItemResponse(
         Long damageCompAmount,
         Long lateFeeAmt,
         String imageKey,
+        String imageUrl,
         ItemStatus status,
         String createdAt,
         String updatedAt
 ) {
-    public static ItemResponse from(Item e) {
+    public static ItemResponse from(Item i) {
+        return from(i, null); // 이미지 URL 없이
+    }
+    public static ItemResponse from(Item e, String imageUrl) {
         return new ItemResponse(
                 e.getId(),
                 e.getOwnerId(),
@@ -30,6 +34,7 @@ public record ItemResponse(
                 e.getDamageCompAmount(),
                 e.getLateFeeAmt(),
                 e.getImageKey(),
+                imageUrl,
                 e.getStatus(),
                 e.getCreatedAt() == null ? null : e.getCreatedAt().toString(),
                 e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString()
