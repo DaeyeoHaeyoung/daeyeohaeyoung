@@ -1,14 +1,26 @@
 package com.joeun.daeyeohaeyoung.domain.auth.controller;
 
 import com.joeun.daeyeohaeyoung.domain.auth.api.AuthApi;
+import com.joeun.daeyeohaeyoung.domain.auth.dto.AccessTokenResponse;
+import com.joeun.daeyeohaeyoung.domain.auth.service.AuthService;
+import com.joeun.daeyeohaeyoung.global.util.CookieUtils;
 import com.joeun.daeyeohaeyoung.domain.user.web.AuthCode;
+import com.joeun.daeyeohaeyoung.domain.user.web.AuthErrCode;
+import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.WebUtils;
 
 import java.util.Map;
 
@@ -18,6 +30,8 @@ import java.util.Map;
 @RequestMapping("/api/v1/auth")
 public class AuthController implements AuthApi {
 
+    private final AuthService authService;
+
     @PostMapping("/login/oauth2/code/kakao")
     public ApiResponse<Map<String, String>> oauthLoginExample() {
         HttpHeaders headers = new HttpHeaders();
@@ -26,17 +40,35 @@ public class AuthController implements AuthApi {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout() {
+    public ApiResponse<Void> logout(HttpServletRequest request, @CookieValue(value = "refreshToken", required = false) String refreshToken,
+                                    @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        String accessToken = request.getHeader(HttpHeaders.AUTHORIZATION);
+
+        if (accessToken == null || refreshToken == null) {
+            return ApiResponse.error(AuthErrCode.UNAUTHORIZED_ACCESS, HttpStatus.UNAUTHORIZED);
+        }
+
+        authService.logoutUser(accessToken, refreshToken);
         HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.SET_COOKIE, "refreshToken=; HttpOnly; Path=/; Max-Age=0;");
-        return ApiResponse.ok(AuthCode.LOGOUT_USER);
+        headers.add("Set-Cookie", CookieUtils.clearAccessTokenCookie().toString());
+        headers.add("Set-Cookie", CookieUtils.clearRefreshTokenCookie().toString());
+
+        return ApiResponse.ok(AuthCode.LOGOUT_USER, headers);
     }
 
     @PostMapping("/refresh")
-    public ApiResponse<Map<String, String>> refreshToken() {
-        HttpHeaders headers = new HttpHeaders();
-        headers.add(HttpHeaders.SET_COOKIE, "refreshToken=new.abc.def; HttpOnly; Path=/; Max-Age=604800;");
-        return ApiResponse.ok(AuthCode.REFRESH_TOKEN, Map.of("accessToken", "eyJhb..."));
+    public ApiResponse<AccessTokenResponse> refreshToken(HttpServletRequest request,
+                                                         HttpServletResponse response
+    ) {
+        Cookie cookie = WebUtils.getCookie(request, "refresh_token");
+        if (cookie == null) {
+            return ApiResponse.error(AuthErrCode.UNAUTHORIZED_ACCESS, HttpStatus.BAD_REQUEST);
+        }
+
+        String refreshToken = cookie.getValue();
+
+        return ApiResponse.ok(AuthCode.REFRESH_TOKEN, authService.refreshAccessToken(refreshToken));
     }
 
     @PostMapping("/password/reset")

@@ -39,7 +39,7 @@ public class UserService {
     }
 
     @Transactional
-    public void registerUser(UserProfileCreateRequest request, String sub) {
+    public Long registerUser(UserProfileCreateRequest request, String sub) {
         RegistUserTempDto dto = userTempRedisRepository.findByKey(sub);
         if (dto == null) {
             throw new IllegalStateException("Temporary user not found");
@@ -57,7 +57,9 @@ public class UserService {
                 .user(user)
                 .build();
 
-        userRepository.save(user);
+        user = userRepository.save(user);
         userOAuthRepository.save(userOAuth);
+
+        return user.getId();
     }
 }

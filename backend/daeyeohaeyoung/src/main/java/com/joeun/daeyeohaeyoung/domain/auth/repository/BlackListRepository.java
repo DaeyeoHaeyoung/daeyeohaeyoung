@@ -1,4 +1,4 @@
-package com.joeun.daeyeohaeyoung.domain.user.repository;
+package com.joeun.daeyeohaeyoung.domain.auth.repository;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
