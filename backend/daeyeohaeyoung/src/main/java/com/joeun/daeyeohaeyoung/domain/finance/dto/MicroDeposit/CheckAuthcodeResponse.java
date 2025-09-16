@@ -10,8 +10,16 @@ public class CheckAuthcodeResponse {
     private String responseCode;
     private String responseMessage;
   }
-  @Data public static class Rec {
-    private String accountNo;
+  @Data
+  public static class Rec {
+    @JsonProperty("status")
+    private String status; // "SUCCESS" | "FAIL" 등
+
+    @JsonProperty("transactionUniqueNo")
+    private String transactionUniqueNo; // 예: "7"  (숫자로 와도 String으로 바인딩 가능)
+
+    @JsonProperty("accountNo")
+    private String accountNo; // 예: "0011214764051239"
   }
 
   @JsonProperty("Header")

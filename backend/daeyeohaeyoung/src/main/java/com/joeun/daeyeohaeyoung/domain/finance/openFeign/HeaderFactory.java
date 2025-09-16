@@ -33,6 +33,13 @@ public class HeaderFactory {
     return h;
   }
 
+  public ApiHeader transferHeader(String userKey) {
+    ApiHeader h = base("updateDemandDepositAccountTransfer",
+        "updateDemandDepositAccountTransfer");
+    h.setUserKey(userKey);
+    return h;
+  }
+
   private ApiHeader base(String apiName, String serviceCode) {
     ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Asia/Seoul"));
     ApiHeader h = new ApiHeader();

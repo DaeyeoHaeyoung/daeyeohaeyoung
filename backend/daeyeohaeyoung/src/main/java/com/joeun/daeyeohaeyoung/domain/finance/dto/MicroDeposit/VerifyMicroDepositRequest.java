@@ -6,5 +6,8 @@ import lombok.Data;
 @Data
 public class VerifyMicroDepositRequest {
   @NotBlank
-  private String authCode; // 사용자가 거래내역에서 확인한 코드(예: "1234")
+  private String accountNo;
+
+  @NotBlank
+  private String authCode;    // 거래내역에서 확인한 4자리 코드 (예: "1234")
 }

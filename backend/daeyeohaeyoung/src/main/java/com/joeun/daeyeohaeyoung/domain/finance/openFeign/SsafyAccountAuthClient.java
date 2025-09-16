@@ -20,4 +20,5 @@ public interface SsafyAccountAuthClient {
 
   @PostMapping("${ssafy.paths.account-auth.check-auth-code:/checkAuthCode}")
   CheckAuthcodeResponse checkAuthCode(@RequestBody AccountAuthEnvelope payload);
+
 }

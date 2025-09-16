@@ -17,7 +17,9 @@ public class SsafyErrorDecoder implements ErrorDecoder {
           ? Util.toString(response.body().asReader(StandardCharsets.UTF_8))
           : "";
       // SSAFY 표준 에러 응답(JSON) 파싱해서 커스텀 예외로 변환 가능
-      return new RuntimeException("SSAFY API Error: " + response.status() + " - " + body);
+      // return new RuntimeException("SSAFY API Error: " + response.status() + " - " + body);
+
+      return feign.FeignException.errorStatus(methodKey, response);
     } catch (IOException e) {
       return defaultDecoder.decode(methodKey, response);
     }

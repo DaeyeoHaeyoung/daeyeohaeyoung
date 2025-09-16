@@ -14,5 +14,7 @@ public class MicroDepositResponse {
     private String accountNoMasked;
     private String companyName;
     private String externalTxId;    // resp.getTransactionUniqueNo()
+
+    private String errorMessage;
   }
 }

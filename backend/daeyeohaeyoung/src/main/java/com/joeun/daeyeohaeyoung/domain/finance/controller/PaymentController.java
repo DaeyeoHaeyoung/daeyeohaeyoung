@@ -1,0 +1,36 @@
+package com.joeun.daeyeohaeyoung.domain.finance.controller;
+
+import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldRequest;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.Transfer.TransferResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.service.PaymentService;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/payments")
+@RequiredArgsConstructor
+public class PaymentController {
+
+  private final PaymentService paymentService;
+
+  @PostMapping("/holds")
+  public CreateHoldResponse createHold(
+      @RequestBody CreateHoldRequest body
+  ) {
+    return paymentService.createHold(body);
+  }
+
+  /** 공용 래퍼 */
+  @Getter
+  @AllArgsConstructor(staticName = "of")
+  static class DataWrapper<T> { private final T data; }
+
+
+}
