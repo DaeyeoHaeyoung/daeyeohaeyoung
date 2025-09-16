@@ -20,6 +20,9 @@ public class User extends BaseEntity {
     @Column(name = "name", nullable = false)
     private String name;
 
+    @Column(name = "email", nullable = false, unique = true)
+    private String email;
+
     @Column(name = "phone_number")
     private String phoneNumber;
 
@@ -30,9 +33,10 @@ public class User extends BaseEntity {
     private UserRole role;
 
     @Builder
-    public User(Long id, String name, String phoneNumber, String profileImage, UserRole role) {
+    public User(Long id, String name, String email, String phoneNumber, String profileImage, UserRole role) {
         this.id = id;
         this.name = name;
+        this.email = email;
         this.phoneNumber = phoneNumber;
         this.profileImage = profileImage;
         this.role = role;
