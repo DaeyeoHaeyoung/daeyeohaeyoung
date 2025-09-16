@@ -1,4 +1,4 @@
-package com.joeun.daeyeohaeyoung.domain.user.web;
+package com.joeun.daeyeohaeyoung.domain.auth.web;
 
 import com.joeun.daeyeohaeyoung.global.web.StatusCode;
 
