@@ -12,7 +12,7 @@ import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-@Tag(name = "Files", description = "S3 파일 업로드/조회 API (Presigned URL)")
+@Tag(name = "사진 API", description = "S3 파일 업로드/조회 API (Presigned URL)")
 public interface FileApi {
 
     @Operation(
