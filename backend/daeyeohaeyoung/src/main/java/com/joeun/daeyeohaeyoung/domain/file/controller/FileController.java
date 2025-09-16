@@ -3,6 +3,7 @@ package com.joeun.daeyeohaeyoung.domain.file.controller;
 
 import com.joeun.daeyeohaeyoung.domain.file.dto.PhotoUrlResponse;
 import com.joeun.daeyeohaeyoung.domain.file.dto.UploadPresignRequest;
+import com.joeun.daeyeohaeyoung.domain.file.service.FileService;
 import com.joeun.daeyeohaeyoung.domain.file.web.FileCode;
 import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
@@ -18,18 +19,19 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/files")
 public class FileController {
 
-    private final ImageStoragePort storage;
+    private final FileService fileService;
 
     // 업로드용 presigned URL
     @PostMapping("/presign-upload")
-    public ApiResponse presignUpload(@RequestBody UploadPresignRequest req) {
-        PresignResponse ans = storage.getUploadPresignedUrl(req.userId(), req.filename());
-        return ApiResponse.ok(FileCode.PRESIGN_UPLOAD_ISSUED, ans);
+    public ApiResponse<PresignResponse> presignUpload(@RequestBody UploadPresignRequest req) {
+        PresignResponse out = fileService.issueUploadPresign(req.userId(), req.filename());
+        return ApiResponse.ok(FileCode.PRESIGN_UPLOAD_ISSUED, out);
     }
 
     // 저장된 key -> 바로 표시 가능한 URL
+    @GetMapping("/photo-url")
     public ApiResponse<PhotoUrlResponse> resolvePhotoUrl(@RequestParam String key) {
-        String url = storage.getDownloadPresignedUrl(key);
+        String url = fileService.resolvePhotoUrl(key);
         return ApiResponse.ok(FileCode.PHOTO_URL_ISSUED, new PhotoUrlResponse(key, url));
     }
 }

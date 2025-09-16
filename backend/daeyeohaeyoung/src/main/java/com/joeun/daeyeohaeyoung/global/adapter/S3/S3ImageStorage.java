@@ -1,4 +1,4 @@
-package com.joeun.daeyeohaeyoung.domain.file.service;
+package com.joeun.daeyeohaeyoung.global.adapter.S3;
 
 import com.joeun.daeyeohaeyoung.domain.file.exception.FileException;
 import com.joeun.daeyeohaeyoung.domain.file.web.FileErrCode;
@@ -15,7 +15,6 @@ import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequest;
-import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.model.PutObjectPresignRequest;
 
 import java.time.Duration;
