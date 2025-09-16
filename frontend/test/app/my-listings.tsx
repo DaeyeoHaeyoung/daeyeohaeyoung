@@ -10,9 +10,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Eye, MessageCircle, CreditCard as Edit3, Trash2, Calendar } from 'lucide-react-native';
+import {
+  Eye,
+  MessageCircle,
+  CreditCard as Edit3,
+  Trash2,
+  Calendar,
+} from 'lucide-react-native';
 import Colors from '@/constants/Theme';
-import BackButton from '@/components/BackButton';
+import Header from '@/components/Header';
 
 interface ListingItem {
   id: string;
@@ -32,7 +38,8 @@ const SAMPLE_LISTINGS: ListingItem[] = [
   {
     id: '1',
     title: '캠핑 텐트 대여해드립니다 (4인용)',
-    image: 'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+    image:
+      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
     dailyPrice: 15000,
     period: '1일~7일',
     views: 45,
@@ -45,7 +52,8 @@ const SAMPLE_LISTINGS: ListingItem[] = [
   {
     id: '2',
     title: '전동드릴 대여 (보쉬 18V)',
-    image: 'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
+    image:
+      'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
     dailyPrice: 8000,
     period: '1일~3일',
     views: 23,
@@ -56,7 +64,8 @@ const SAMPLE_LISTINGS: ListingItem[] = [
   {
     id: '3',
     title: '빔 프로젝터 대여 (풀HD)',
-    image: 'https://images.pexels.com/photos/274937/pexels-photo-274937.jpeg?auto=compress&cs=tinysrgb&w=400',
+    image:
+      'https://images.pexels.com/photos/274937/pexels-photo-274937.jpeg?auto=compress&cs=tinysrgb&w=400',
     dailyPrice: 20000,
     period: '1일~14일',
     views: 67,
@@ -68,7 +77,9 @@ const SAMPLE_LISTINGS: ListingItem[] = [
 
 export default function MyListingsScreen() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'active' | 'rented' | 'paused'>('active');
+  const [activeTab, setActiveTab] = useState<'active' | 'rented' | 'paused'>(
+    'active'
+  );
 
   const formatPrice = (price: number) => {
     return price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -100,7 +111,7 @@ export default function MyListingsScreen() {
     }
   };
 
-  const filteredListings = SAMPLE_LISTINGS.filter(listing => {
+  const filteredListings = SAMPLE_LISTINGS.filter((listing) => {
     switch (activeTab) {
       case 'active':
         return listing.status === '대여가능';
@@ -118,46 +129,46 @@ export default function MyListingsScreen() {
   };
 
   const handleDelete = (listingId: string) => {
-    Alert.alert(
-      '삭제 확인',
-      '정말로 이 게시글을 삭제하시겠습니까?',
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '삭제', style: 'destructive', onPress: () => {
+    Alert.alert('삭제 확인', '정말로 이 게시글을 삭제하시겠습니까?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: () => {
           Alert.alert('완료', '게시글이 삭제되었습니다.');
-        }},
-      ]
-    );
+        },
+      },
+    ]);
   };
 
   const handleToggleStatus = (listingId: string, currentStatus: string) => {
     const newStatus = currentStatus === '대여가능' ? '일시정지' : '대여가능';
-    Alert.alert(
-      '상태 변경',
-      `게시글을 ${newStatus} 상태로 변경하시겠습니까?`,
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '변경', onPress: () => {
+    Alert.alert('상태 변경', `게시글을 ${newStatus} 상태로 변경하시겠습니까?`, [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '변경',
+        onPress: () => {
           Alert.alert('완료', `게시글이 ${newStatus} 상태로 변경되었습니다.`);
-        }},
-      ]
-    );
+        },
+      },
+    ]);
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle}>내가 판매 중</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <Header title="내가 판매 중" showBack />
 
       <View style={styles.tabContainer}>
         <TouchableOpacity
           style={[styles.tab, activeTab === 'active' && styles.activeTab]}
           onPress={() => setActiveTab('active')}
         >
-          <Text style={[styles.tabText, activeTab === 'active' && styles.activeTabText]}>
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === 'active' && styles.activeTabText,
+            ]}
+          >
             대여가능
           </Text>
         </TouchableOpacity>
@@ -165,7 +176,12 @@ export default function MyListingsScreen() {
           style={[styles.tab, activeTab === 'rented' && styles.activeTab]}
           onPress={() => setActiveTab('rented')}
         >
-          <Text style={[styles.tabText, activeTab === 'rented' && styles.activeTabText]}>
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === 'rented' && styles.activeTabText,
+            ]}
+          >
             대여중
           </Text>
         </TouchableOpacity>
@@ -173,7 +189,12 @@ export default function MyListingsScreen() {
           style={[styles.tab, activeTab === 'paused' && styles.activeTab]}
           onPress={() => setActiveTab('paused')}
         >
-          <Text style={[styles.tabText, activeTab === 'paused' && styles.activeTabText]}>
+          <Text
+            style={[
+              styles.tabText,
+              activeTab === 'paused' && styles.activeTabText,
+            ]}
+          >
             일시정지
           </Text>
         </TouchableOpacity>
@@ -195,25 +216,29 @@ export default function MyListingsScreen() {
           filteredListings.map((listing) => (
             <View key={listing.id} style={styles.listingCard}>
               <View style={styles.cardHeader}>
-                <View style={[
-                  styles.statusBadge,
-                  { backgroundColor: getStatusBgColor(listing.status) }
-                ]}>
-                  <Text style={[
-                    styles.statusText,
-                    { color: getStatusColor(listing.status) }
-                  ]}>
+                <View
+                  style={[
+                    styles.statusBadge,
+                    { backgroundColor: getStatusBgColor(listing.status) },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.statusText,
+                      { color: getStatusColor(listing.status) },
+                    ]}
+                  >
                     {listing.status}
                   </Text>
                 </View>
                 <View style={styles.cardActions}>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.actionButton}
                     onPress={() => handleEdit(listing.id)}
                   >
                     <Edit3 size={16} color="#6B7280" />
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.actionButton}
                     onPress={() => handleDelete(listing.id)}
                   >
@@ -223,12 +248,15 @@ export default function MyListingsScreen() {
               </View>
 
               <View style={styles.cardContent}>
-                <Image source={{ uri: listing.image }} style={styles.itemImage} />
+                <Image
+                  source={{ uri: listing.image }}
+                  style={styles.itemImage}
+                />
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemTitle} numberOfLines={2}>
                     {listing.title}
                   </Text>
-                  
+
                   <View style={styles.priceInfo}>
                     <Text style={styles.dailyPrice}>
                       {formatPrice(listing.dailyPrice)}원/일
@@ -266,12 +294,16 @@ export default function MyListingsScreen() {
 
               <View style={styles.cardFooter}>
                 {listing.status !== '대여중' && (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     style={styles.toggleButton}
-                    onPress={() => handleToggleStatus(listing.id, listing.status)}
+                    onPress={() =>
+                      handleToggleStatus(listing.id, listing.status)
+                    }
                   >
                     <Text style={styles.toggleButtonText}>
-                      {listing.status === '대여가능' ? '일시정지' : '다시 활성화'}
+                      {listing.status === '대여가능'
+                        ? '일시정지'
+                        : '다시 활성화'}
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -291,25 +323,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'center',
-    marginLeft: -40,
-  },
-  headerRight: {
-    width: 40,
   },
   tabContainer: {
     flexDirection: 'row',

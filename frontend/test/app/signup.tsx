@@ -13,6 +13,7 @@ import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
 import Input from '@/components/Input';
+import Header from '@/components/Header';
 
 export default function SignupScreen() {
   const router = useRouter();
@@ -171,14 +172,14 @@ export default function SignupScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* 헤더 */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={handleBack}>
-          <ChevronLeft size={24} color="#333333" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>회원가입</Text>
-        <View style={styles.placeholder} />
-      </View>
+      <Header
+        title="회원가입"
+        left={
+          <TouchableOpacity style={styles.backButton} onPress={handleBack}>
+            <ChevronLeft size={24} color="#333333" />
+          </TouchableOpacity>
+        }
+      />
 
       {/* 진행률 */}
       <Stepper steps={stepNames} currentStep={currentStep - 1} />
@@ -216,25 +217,8 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#ffffff',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
   backButton: {
     padding: 8,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#333333',
-  },
-  placeholder: {
-    width: 40,
   },
   stepInfo: {
     paddingHorizontal: 20,

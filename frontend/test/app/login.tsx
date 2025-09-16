@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
 import Button from '@/components/Button';
+import Header from '@/components/Header';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Header title="대여해영" />
       <View style={styles.content}>
         {/* 로고 */}
         <View style={styles.logoContainer}>

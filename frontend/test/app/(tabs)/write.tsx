@@ -3,7 +3,6 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   Image,
@@ -14,6 +13,7 @@ import { Camera, X, Plus } from 'lucide-react-native';
 import { ComponentColors } from '@/constants/Theme';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
+import Header from '@/components/Header';
 
 interface RentalForm {
   title: string;
@@ -101,15 +101,17 @@ export default function WriteScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>대여 글쓰기</Text>
-        <Button
-          title="완료"
-          onPress={handleSubmit}
-          variant="primary"
-          size="small"
-        />
-      </View>
+      <Header
+        title="대여 글쓰기"
+        right={
+          <Button
+            title="완료"
+            onPress={handleSubmit}
+            variant="primary"
+            size="small"
+          />
+        }
+      />
 
       <ScrollView style={styles.form}>
         {/* 이미지 업로드 */}
@@ -239,20 +241,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
   },
   form: {
     flex: 1,

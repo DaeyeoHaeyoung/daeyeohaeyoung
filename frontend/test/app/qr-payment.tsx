@@ -21,7 +21,7 @@ import {
 } from 'lucide-react-native';
 import SignatureCapture from 'react-native-signature-canvas';
 import Colors from '@/constants/Theme';
-import BackButton from '@/components/BackButton';
+import Header from '@/components/Header';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
 import Input from '@/components/Input';
@@ -433,11 +433,7 @@ export default function QRPaymentScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle}>QR 대여 계약</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <Header title="QR 대여 계약" showBack />
 
       <Stepper steps={stepNames} currentStep={getStepIndex()} />
 
@@ -450,25 +446,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'center',
-    marginLeft: -40,
-  },
-  headerRight: {
-    width: 40,
   },
   scrollContainer: {
     flex: 1,

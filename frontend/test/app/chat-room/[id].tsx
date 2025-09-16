@@ -16,7 +16,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Send, QrCode } from 'lucide-react-native';
 import { useUser } from '@/hooks/UserContext';
 import { ComponentColors } from '@/constants/Theme';
-import BackButton from '@/components/BackButton';
+import Header from '@/components/Header';
 import Input from '@/components/Input';
 
 interface Message {
@@ -267,29 +267,32 @@ export default function ChatRoomScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      {/* 헤더 */}
-      <View style={styles.header}>
-        <BackButton />
-        <View style={styles.headerInfo}>
-          <Image
-            source={{ uri: chatRoom.itemImage }}
-            style={styles.headerItemImage}
-          />
-          {chatRoom.isRenting && (
-            <View style={styles.rentingBadge}>
-              <Text style={styles.rentingText}>대여중</Text>
+      <Header
+        title={
+          <View style={styles.headerInfo}>
+            <Image
+              source={{ uri: chatRoom.itemImage }}
+              style={styles.headerItemImage}
+            />
+            {chatRoom.isRenting && (
+              <View style={styles.rentingBadge}>
+                <Text style={styles.rentingText}>대여중</Text>
+              </View>
+            )}
+            <View style={styles.headerText}>
+              <Text style={styles.headerTitle}>{chatRoom.otherUser.name}</Text>
+              <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text>
             </View>
-          )}
-          <View style={styles.headerText}>
-            <Text style={styles.headerTitle}>{chatRoom.otherUser.name}</Text>
-            <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text>
           </View>
-        </View>
-        <Image
-          source={{ uri: chatRoom.otherUser.avatar }}
-          style={styles.headerAvatar}
-        />
-      </View>
+        }
+        right={
+          <Image
+            source={{ uri: chatRoom.otherUser.avatar }}
+            style={styles.headerAvatar}
+          />
+        }
+        showBack
+      />
 
       {/* 메시지 목록 */}
       <KeyboardAvoidingView
@@ -353,15 +356,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F9FAFB',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
   },
   headerInfo: {
     flex: 1,

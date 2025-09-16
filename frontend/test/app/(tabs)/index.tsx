@@ -14,6 +14,7 @@ import { useRouter } from 'expo-router';
 import { MapPin, Clock, Eye } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import Colors from '@/constants/Theme';
+import Header from '@/components/Header';
 
 interface RentalPost {
   id: string;
@@ -128,15 +129,17 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.locationContainer}>
-          <MapPin size={16} color={Colors.primary} />
-          <Text style={styles.locationText}>강남구</Text>
-        </View>
-        <View style={styles.headerRight}>
-          <Text style={styles.rangeText}>1km 이내</Text>
-        </View>
-      </View>
+      <Header
+        title={
+          <View style={styles.headerContent}>
+            <View style={styles.locationContainer}>
+              <MapPin size={16} color={Colors.primary} />
+              <Text style={styles.locationText}>강남구</Text>
+            </View>
+            <Text style={styles.rangeText}>1km 이내</Text>
+          </View>
+        }
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -185,14 +188,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  header: {
+  headerContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    width: '100%',
   },
   locationContainer: {
     flexDirection: 'row',
@@ -203,10 +203,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginLeft: 4,
     color: '#111827',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
   rangeText: {
     fontSize: 14,

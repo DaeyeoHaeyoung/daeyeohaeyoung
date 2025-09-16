@@ -23,6 +23,7 @@ import {
 import { useUser } from '@/hooks/UserContext';
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
+import Header from '@/components/Header';
 
 const MENU_ITEMS = [
   {
@@ -83,9 +84,7 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>마이페이지</Text>
-      </View>
+      <Header title="마이페이지" />
 
       <ScrollView style={styles.content}>
         {/* 프로필 섹션 */}
@@ -170,17 +169,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
   },
   content: {
     flex: 1,

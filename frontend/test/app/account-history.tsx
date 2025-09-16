@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowUpRight, ArrowDownLeft, Clock } from 'lucide-react-native';
 import { useUser } from '@/hooks/UserContext';
 import Colors from '@/constants/Theme';
-import BackButton from '@/components/BackButton';
+import Header from '@/components/Header';
 
 interface Transaction {
   id: string;
@@ -109,11 +109,7 @@ export default function AccountHistoryScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text style={styles.headerTitle}>계좌 내역</Text>
-        <View style={styles.headerRight} />
-      </View>
+      <Header title="계좌 내역" showBack />
 
       <View style={styles.accountInfo}>
         <Text style={styles.accountTitle}>등록된 계좌</Text>
@@ -134,29 +130,38 @@ export default function AccountHistoryScreen() {
               </View>
               <View style={styles.transactionInfo}>
                 <Text style={styles.transactionTitle}>{transaction.title}</Text>
-                <Text style={styles.transactionDescription}>{transaction.description}</Text>
+                <Text style={styles.transactionDescription}>
+                  {transaction.description}
+                </Text>
                 <Text style={styles.transactionDate}>{transaction.date}</Text>
               </View>
             </View>
             <View style={styles.transactionRight}>
-              <Text style={[
-                styles.transactionAmount,
-                { color: getAmountColor(transaction.type) }
-              ]}>
-                {getAmountPrefix(transaction.type)}{formatAmount(transaction.amount)}원
+              <Text
+                style={[
+                  styles.transactionAmount,
+                  { color: getAmountColor(transaction.type) },
+                ]}
+              >
+                {getAmountPrefix(transaction.type)}
+                {formatAmount(transaction.amount)}원
               </Text>
-              <View style={[
-                styles.statusBadge,
-                transaction.status === '완료' && styles.statusComplete,
-                transaction.status === '홀딩중' && styles.statusPending,
-                transaction.status === '대기중' && styles.statusWaiting,
-              ]}>
-                <Text style={[
-                  styles.statusText,
-                  transaction.status === '완료' && styles.statusCompleteText,
-                  transaction.status === '홀딩중' && styles.statusPendingText,
-                  transaction.status === '대기중' && styles.statusWaitingText,
-                ]}>
+              <View
+                style={[
+                  styles.statusBadge,
+                  transaction.status === '완료' && styles.statusComplete,
+                  transaction.status === '홀딩중' && styles.statusPending,
+                  transaction.status === '대기중' && styles.statusWaiting,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.statusText,
+                    transaction.status === '완료' && styles.statusCompleteText,
+                    transaction.status === '홀딩중' && styles.statusPendingText,
+                    transaction.status === '대기중' && styles.statusWaitingText,
+                  ]}
+                >
                   {transaction.status}
                 </Text>
               </View>
@@ -172,25 +177,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
-    textAlign: 'center',
-    marginLeft: -40,
-  },
-  headerRight: {
-    width: 40,
   },
   accountInfo: {
     backgroundColor: Colors.primaryLight,

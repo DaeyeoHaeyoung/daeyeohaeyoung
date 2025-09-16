@@ -12,8 +12,7 @@ import { useRouter } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
 import { useChat } from '@/hooks/ChatContext';
 import Colors from '@/constants/Theme';
-
-
+import Header from '@/components/Header';
 
 export default function ChatScreen() {
   const { chatRooms: chats, markAsRead } = useChat();
@@ -26,9 +25,7 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>채팅</Text>
-      </View>
+      <Header title="채팅" />
 
       {chats.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -41,13 +38,19 @@ export default function ChatScreen() {
       ) : (
         <ScrollView style={styles.chatList}>
           {chats.map((chat) => (
-            <TouchableOpacity 
-              key={chat.id} 
+            <TouchableOpacity
+              key={chat.id}
               style={styles.chatItem}
               onPress={() => handleChatPress(chat.id)}
             >
-              <Image source={{ uri: chat.itemImage }} style={styles.itemImage} />
-              <Image source={{ uri: chat.otherUser.avatar }} style={styles.avatar} />
+              <Image
+                source={{ uri: chat.itemImage }}
+                style={styles.itemImage}
+              />
+              <Image
+                source={{ uri: chat.otherUser.avatar }}
+                style={styles.avatar}
+              />
               <View style={styles.chatContent}>
                 <View style={styles.chatHeader}>
                   <Text style={styles.userName}>{chat.otherUser.name}</Text>
@@ -77,17 +80,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: '#111827',
   },
   emptyContainer: {
     flex: 1,
