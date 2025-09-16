@@ -46,7 +46,13 @@ export default function Stepper({
               {index + 1}
             </Text>
           </View>
-          <Text variant="caption" color="secondary" style={styles.progressLabel}>{stepName}</Text>
+          <Text
+            variant="caption"
+            color="secondary"
+            style={styles.progressLabel}
+          >
+            {stepName}
+          </Text>
         </View>
       ))}
     </View>

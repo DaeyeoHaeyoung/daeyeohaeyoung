@@ -26,7 +26,9 @@ export default function Header({
         <View style={styles.left}>{showBack ? <BackButton /> : left}</View>
         <View style={styles.titleWrapper}>
           {typeof title === 'string' ? (
-            <Text variant="subtitle" weight="semibold" style={styles.title}>{title}</Text>
+            <Text variant="subtitle" weight="semibold" style={styles.title}>
+              {title}
+            </Text>
           ) : (
             title
           )}
