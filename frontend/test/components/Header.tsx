@@ -1,8 +1,11 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BackButton from './BackButton';
+import AppText from './AppText';
 import Colors, { ComponentColors } from '@/constants/Theme';
+
+const Text = AppText;
 
 interface HeaderProps {
   title?: React.ReactNode;
@@ -23,7 +26,7 @@ export default function Header({
         <View style={styles.left}>{showBack ? <BackButton /> : left}</View>
         <View style={styles.titleWrapper}>
           {typeof title === 'string' ? (
-            <Text style={styles.title}>{title}</Text>
+            <Text variant="subtitle" weight="semibold" style={styles.title}>{title}</Text>
           ) : (
             title
           )}
@@ -57,8 +60,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: {
-    fontSize: 16,
-    fontWeight: '600',
     color: Colors.textPrimary,
   },
   right: {

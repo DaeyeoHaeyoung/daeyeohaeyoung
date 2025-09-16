@@ -1,6 +1,9 @@
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import AppText from './AppText';
 import Colors from '@/constants/Theme';
+
+const Text = AppText;
 
 interface StepperProps {
   steps: string[];
@@ -31,6 +34,8 @@ export default function Stepper({
             ]}
           >
             <Text
+              variant="caption"
+              weight="semibold"
               style={[
                 styles.progressNumber,
                 {
@@ -41,7 +46,7 @@ export default function Stepper({
               {index + 1}
             </Text>
           </View>
-          <Text style={styles.progressLabel}>{stepName}</Text>
+          <Text variant="caption" color="secondary" style={styles.progressLabel}>{stepName}</Text>
         </View>
       ))}
     </View>
@@ -67,13 +72,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  progressNumber: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
+  progressNumber: {},
   progressLabel: {
-    fontSize: 10,
-    color: '#6B7280',
     textAlign: 'center',
   },
 });
