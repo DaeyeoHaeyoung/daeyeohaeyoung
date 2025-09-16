@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   Image,
@@ -14,6 +13,7 @@ import { ComponentColors } from '@/constants/Theme';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
+import Header from '@/components/Header';
 
 const Text = AppText;
 
@@ -103,17 +103,17 @@ export default function WriteScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text variant="subtitle" weight="semibold" style={styles.headerTitle}>
-          대여 글쓰기
-        </Text>
-        <Button
-          title="완료"
-          onPress={handleSubmit}
-          variant="primary"
-          size="small"
-        />
-      </View>
+      <Header
+        title="대여 글쓰기"
+        right={
+          <Button
+            title="완료"
+            onPress={handleSubmit}
+            variant="primary"
+            size="small"
+          />
+        }
+      />
 
       <ScrollView style={styles.form}>
         {/* 이미지 업로드 */}
@@ -254,16 +254,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {},
   form: {
     flex: 1,
     padding: 16,

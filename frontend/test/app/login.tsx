@@ -5,6 +5,7 @@ import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
+import Header from '@/components/Header';
 
 const Text = AppText;
 
@@ -18,6 +19,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Header title="대여해영" />
       <View style={styles.content}>
         {/* 로고 */}
         <View style={styles.logoContainer}>

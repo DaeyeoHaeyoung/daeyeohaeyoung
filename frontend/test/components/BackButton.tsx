@@ -9,10 +9,10 @@ interface BackButtonProps {
   size?: number;
 }
 
-export default function BackButton({ 
-  onPress, 
-  color = '#111827', 
-  size = 24 
+export default function BackButton({
+  onPress,
+  color = '#111827',
+  size = 24,
 }: BackButtonProps) {
   const router = useRouter();
 
@@ -25,8 +25,8 @@ export default function BackButton({
   };
 
   return (
-    <TouchableOpacity 
-      style={styles.backButton} 
+    <TouchableOpacity
+      style={styles.backButton}
       onPress={handlePress}
       activeOpacity={0.7}
     >
@@ -38,9 +38,10 @@ export default function BackButton({
 const styles = StyleSheet.create({
   backButton: {
     padding: 12,
-    marginLeft: -8,
-    marginRight: 4,
     borderRadius: 8,
-    cursor: 'pointer',
+    justifyContent: 'center',
+    alignItems: 'center',
+    minWidth: 48,
+    minHeight: 48,
   },
 });

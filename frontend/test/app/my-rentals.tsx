@@ -10,8 +10,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Calendar, MapPin, Clock, MessageCircle } from 'lucide-react-native';
 import Colors from '@/constants/Theme';
-import BackButton from '@/components/BackButton';
 import AppText from '@/components/AppText';
+import Header from '@/components/Header';
 
 const Text = AppText;
 
@@ -140,18 +140,7 @@ export default function MyRentalsScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <BackButton />
-        <Text
-          variant="subtitle"
-          weight="semibold"
-          align="center"
-          style={styles.headerTitle}
-        >
-          내가 대여 중
-        </Text>
-        <View style={styles.headerRight} />
-      </View>
+      <Header title="내가 대여 중" showBack />
 
       <View style={styles.tabContainer}>
         <TouchableOpacity
@@ -351,22 +340,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: 'center',
-    marginLeft: -40,
-  },
-  headerRight: {
-    width: 40,
   },
   tabContainer: {
     flexDirection: 'row',

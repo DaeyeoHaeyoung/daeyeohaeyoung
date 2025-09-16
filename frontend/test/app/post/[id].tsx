@@ -21,7 +21,7 @@ import {
 import { useUser } from '@/hooks/UserContext';
 import { useChat } from '@/hooks/ChatContext';
 import Colors from '@/constants/Theme';
-import BackButton from '@/components/BackButton';
+import Header from '@/components/Header';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
 
@@ -170,22 +170,23 @@ export default function PostDetailScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* 헤더 */}
-      <View style={styles.header}>
-        <BackButton />
-        <View style={styles.headerActions}>
-          <TouchableOpacity onPress={handleShare} style={styles.headerButton}>
-            <Share size={20} color="#111827" />
-          </TouchableOpacity>
-          <TouchableOpacity onPress={handleLike} style={styles.headerButton}>
-            <Heart
-              size={20}
-              color={isLiked ? '#EF4444' : '#111827'}
-              fill={isLiked ? '#EF4444' : 'none'}
-            />
-          </TouchableOpacity>
-        </View>
-      </View>
+      <Header
+        right={
+          <View style={styles.headerActions}>
+            <TouchableOpacity onPress={handleShare} style={styles.headerButton}>
+              <Share size={20} color="#111827" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleLike} style={styles.headerButton}>
+              <Heart
+                size={20}
+                color={isLiked ? '#EF4444' : '#111827'}
+                fill={isLiked ? '#EF4444' : 'none'}
+              />
+            </TouchableOpacity>
+          </View>
+        }
+        showBack
+      />
 
       <ScrollView style={styles.content}>
         {/* 이미지 갤러리 */}
@@ -291,15 +292,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
   },
   headerActions: {
     flexDirection: 'row',

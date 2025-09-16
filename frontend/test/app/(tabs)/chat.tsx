@@ -11,9 +11,13 @@ import { useRouter } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
 import { useChat } from '@/hooks/ChatContext';
 import Colors from '@/constants/Theme';
+<<<<<<< HEAD
 import AppText from '@/components/AppText';
 
 const Text = AppText;
+=======
+import Header from '@/components/Header';
+>>>>>>> fb8d6404cb9d8c6afeede5b98a07b19d8ce1af5d
 
 export default function ChatScreen() {
   const { chatRooms: chats, markAsRead } = useChat();
@@ -26,11 +30,15 @@ export default function ChatScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
+<<<<<<< HEAD
       <View style={styles.header}>
         <Text variant="subtitle" weight="semibold" style={styles.headerTitle}>
           채팅
         </Text>
       </View>
+=======
+      <Header title="채팅" />
+>>>>>>> fb8d6404cb9d8c6afeede5b98a07b19d8ce1af5d
 
       {chats.length === 0 ? (
         <View style={styles.emptyContainer}>
@@ -121,6 +129,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+<<<<<<< HEAD
   header: {
     paddingHorizontal: 16,
     paddingVertical: 16,
@@ -128,6 +137,8 @@ const styles = StyleSheet.create({
     borderBottomColor: '#E5E7EB',
   },
   headerTitle: {},
+=======
+>>>>>>> fb8d6404cb9d8c6afeede5b98a07b19d8ce1af5d
   emptyContainer: {
     flex: 1,
     justifyContent: 'center',

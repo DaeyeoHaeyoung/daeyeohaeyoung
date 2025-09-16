@@ -14,6 +14,7 @@ import { MapPin, Clock, Eye } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
+import Header from '@/components/Header';
 
 const Text = AppText;
 
@@ -130,23 +131,25 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <View style={styles.locationContainer}>
-          <MapPin size={16} color={Colors.primary} />
-          <Text
-            variant="subtitle"
-            weight="semibold"
-            style={styles.locationText}
-          >
-            강남구
-          </Text>
-        </View>
-        <View style={styles.headerRight}>
-          <Text variant="label" color="secondary" style={styles.rangeText}>
-            1km 이내
-          </Text>
-        </View>
-      </View>
+      <Header
+        title={
+          <View style={styles.headerContent}>
+            <View style={styles.locationContainer}>
+              <MapPin size={16} color={Colors.primary} />
+              <Text
+                variant="subtitle"
+                weight="semibold"
+                style={styles.locationText}
+              >
+                강남구
+              </Text>
+            </View>
+            <Text variant="label" color="secondary" style={styles.rangeText}>
+              1km 이내
+            </Text>
+          </View>
+        }
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -235,14 +238,11 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
-  header: {
+  headerContent: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E5E7EB',
+    width: '100%',
   },
   locationContainer: {
     flexDirection: 'row',
@@ -251,11 +251,10 @@ const styles = StyleSheet.create({
   locationText: {
     marginLeft: 4,
   },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  rangeText: {
+    fontSize: 14,
+    color: '#6B7280',
   },
-  rangeText: {},
   scrollView: {
     flex: 1,
   },
