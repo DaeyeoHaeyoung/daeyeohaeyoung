@@ -8,6 +8,8 @@ public record ChatRoomResponse(
     Long chatRoomId,
     String chatRoomName,
     String lastMessage,
+    Long otherUserId,
+    String otherUserName,
     LocalDateTime lastMessageTime,
     Integer unreadCount
 ) {
@@ -16,12 +18,16 @@ public record ChatRoomResponse(
         Long chatRoomId,
         String chatRoomName,
         String lastMessage,
+        Long otherUserId,
+        String otherUserName,
         LocalDateTime lastMessageTime,
         Integer unreadCount
     ) {
         this.chatRoomId = chatRoomId;
         this.chatRoomName = chatRoomName;
         this.lastMessage = lastMessage;
+        this.otherUserId = otherUserId;
+        this.otherUserName = otherUserName;
         this.lastMessageTime = lastMessageTime;
         this.unreadCount = unreadCount;
     }

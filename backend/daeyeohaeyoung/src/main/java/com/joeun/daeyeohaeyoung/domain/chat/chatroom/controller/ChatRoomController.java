@@ -1,10 +1,15 @@
 package com.joeun.daeyeohaeyoung.domain.chat.chatroom.controller;
 
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.api.ChatRoomApi;
+import com.joeun.daeyeohaeyoung.domain.chat.chatroom.dto.ChatRoomRequest;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.dto.ChatRoomResponse;
+import com.joeun.daeyeohaeyoung.domain.chat.chatroom.service.ChatRoomService;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.web.ChatRoomCode;
+import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,40 +18,24 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/v1/chat/rooms")
+@RequestMapping("/api/v1/items")
 @Validated
 public class ChatRoomController implements ChatRoomApi {
 
-    @PostMapping
-    public ApiResponse<ChatRoomResponse> createChatRoom(@RequestParam Long itemId) {
-        return ApiResponse.ok(ChatRoomCode.CREATE_CHATROOM,
-                ChatRoomResponse.builder()
-                        .chatRoomId(1L)
-                        .chatRoomName("Chat Room for Item " + itemId)
-                        .lastMessage("Welcome to the chat room!")
-                        .lastMessageTime(LocalDateTime.now())
-                        .unreadCount(0)
-                        .build());
+    private final ChatRoomService chatRoomService;
+
+    @PostMapping("/{itemId}/chat")
+    public ApiResponse<Void> createChatRoom(@PathVariable @Valid Long itemId,
+                                                        @RequestParam @Valid Long targetUserId,
+                                                        @AuthenticationPrincipal CustomUserDetails userDetails,
+                                                        @RequestBody @Valid ChatRoomRequest chatRoomRequest) {
+        chatRoomService.createChatRoom(chatRoomRequest, itemId, userDetails.getId(), targetUserId);
+        return ApiResponse.ok(ChatRoomCode.CREATE_CHATROOM);
     }
 
-    @GetMapping
-    public ApiResponse<List<ChatRoomResponse>> getChatRooms() {
-        List<ChatRoomResponse> chatRooms = List.of(
-                ChatRoomResponse.builder()
-                        .chatRoomId(1L)
-                        .chatRoomName("Chat Room 1")
-                        .lastMessage("Hello!")
-                        .lastMessageTime(LocalDateTime.now().minusMinutes(5))
-                        .unreadCount(2)
-                        .build(),
-                ChatRoomResponse.builder()
-                        .chatRoomId(2L)
-                        .chatRoomName("Chat Room 2")
-                        .lastMessage("How are you?")
-                        .lastMessageTime(LocalDateTime.now().minusHours(1))
-                        .unreadCount(0)
-                        .build()
-        );
+    @GetMapping("/{itemId}/chat/rooms")
+    public ApiResponse<List<ChatRoomResponse>> getChatRooms(@PathVariable @Valid Long itemId, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        List<ChatRoomResponse> chatRooms = chatRoomService.getChatRooms(itemId, userDetails.getId());
         return ApiResponse.ok(ChatRoomCode.VIEW_CHATROOM, chatRooms);
     }
 
