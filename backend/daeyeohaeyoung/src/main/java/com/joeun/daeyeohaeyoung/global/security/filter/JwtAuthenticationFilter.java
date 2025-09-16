@@ -1,6 +1,6 @@
 package com.joeun.daeyeohaeyoung.global.security.filter;
 
-import com.joeun.daeyeohaeyoung.domain.user.repository.BlackListRepository;
+import com.joeun.daeyeohaeyoung.domain.auth.repository.BlackListRepository;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
