@@ -31,6 +31,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	// httpclient
 	implementation 'org.apache.httpcomponents.client5:httpclient5:5.4.4'
+	// websocket
+	implementation 'org.springframework.boot:spring-boot-starter-websocket'
 	// JWT
 	implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
