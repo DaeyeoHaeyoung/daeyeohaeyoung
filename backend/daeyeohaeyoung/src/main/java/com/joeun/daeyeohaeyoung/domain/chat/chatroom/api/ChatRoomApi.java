@@ -40,14 +40,6 @@ public interface ChatRoomApi {
     )
     public ApiResponse<List<ChatRoomResponse>> getChatRooms(@PathVariable @Valid Long itemId, @AuthenticationPrincipal CustomUserDetails userDetails);
 
-    @Operation(summary = "채팅방 상세 조회", description = "특정 채팅방의 상세 정보를 조회합니다.")
-    @io.swagger.v3.oas.annotations.responses.ApiResponse(
-            responseCode = "200",
-            description = "성공",
-            content = @Content(schema = @Schema(implementation = ChatRoomResponseWrapper.class))
-    )
-    public ApiResponse<ChatRoomResponse> getChatRoomDetails(@PathVariable Long chatRoomId);
-
     @Operation(summary = "채팅방 삭제", description = "특정 채팅방을 삭제합니다.")
-    public ApiResponse<Void> deleteChatRoom(@PathVariable Long chatRoomId);
+    public ApiResponse<Void> deleteChatRoom(@PathVariable Long chatRoomId, @AuthenticationPrincipal CustomUserDetails userDetails);
 }
