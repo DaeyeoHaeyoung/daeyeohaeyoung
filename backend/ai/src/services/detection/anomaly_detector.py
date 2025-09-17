@@ -228,10 +228,12 @@ class AnomalyDetector:
     
     def predict(self, request: AnomalyRequest) -> AnomalyResponse:
         """통합 이상탐지 예측"""
-        
+
         start_time = time.time()
-        
+
         try:
+            # 성능 측정을 위한 로깅
+            logger.debug(f"Starting prediction with model_loaded: {self.model_loaded}")
             # 1. 입력 검증
             self._validate_request(request)
             

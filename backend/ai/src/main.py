@@ -63,6 +63,21 @@ async def startup_event():
     logger.info(f"Starting {settings.api_title} v{settings.api_version}")
     logger.info(f"Model path: {settings.get_absolute_model_path()}")
 
+    # 모델 사전 로드
+    try:
+        from services.detection.anomaly_detector import get_anomaly_detector
+        logger.info("Pre-loading AI model...")
+        start_time = time.time()
+
+        detector = get_anomaly_detector()
+        load_time = time.time() - start_time
+
+        logger.info(f"AI model loaded successfully in {load_time:.2f} seconds")
+        logger.info("Server is ready to handle requests")
+    except Exception as e:
+        logger.error(f"Failed to pre-load AI model: {str(e)}")
+        logger.error("Server will start but first request may be slow")
+
 @app.on_event("shutdown")
 async def shutdown_event():
     """Application shutdown event"""

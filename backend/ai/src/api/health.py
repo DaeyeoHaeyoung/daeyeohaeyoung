@@ -26,31 +26,35 @@ _start_time = time.time()
 async def health_check(settings: Settings = Depends(get_settings_dependency)):
     """
     Health check endpoint
-    
+
     Returns the current status of all service components.
     """
     uptime_seconds = time.time() - _start_time
-    
-    # Check model file existence
-    import os
-    model_exists = os.path.exists(settings.get_absolute_model_path())
-    
+
+    # Check actual model loading status
+    model_loaded = False
+    try:
+        from services.detection.anomaly_detector import _anomaly_detector_instance
+        model_loaded = _anomaly_detector_instance is not None and _anomaly_detector_instance.model_loaded
+    except Exception:
+        model_loaded = False
+
     # Component status
     components = {
-        "model_file": model_exists,
+        "model_loaded": model_loaded,
         "rule_engine": True,
         "risk_evaluator": True,
         "policy_engine": True,
         "api": True
     }
-    
+
     # Overall status
     all_healthy = all(components.values())
     status = "healthy" if all_healthy else "unhealthy"
-    
+
     return HealthResponse(
         status=status,
-        model_loaded=model_exists,
+        model_loaded=model_loaded,
         components=components,
         uptime_seconds=uptime_seconds
     )
