@@ -103,4 +103,8 @@ public class JwtProvider {
         String userId = getClaims(token).getSubject();
         return userDetailsService.loadUserByUsername(userId);
     }
+
+    public String extractUserId(String token) {
+        return getClaims(token).getSubject();
+    }
 }
