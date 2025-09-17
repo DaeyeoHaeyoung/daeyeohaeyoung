@@ -4,6 +4,7 @@ import com.joeun.daeyeohaeyoung.domain.chat.chatroom.dto.ChatRoomRequest;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.dto.ChatRoomResponse;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.ChatRoom;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.repository.ChatRoomRepository;
+import com.joeun.daeyeohaeyoung.domain.chat.chatroom.repository.CustomChatRoomRepository;
 import com.joeun.daeyeohaeyoung.domain.item.entity.Item;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
@@ -21,6 +22,7 @@ import java.util.List;
 public class ChatRoomService {
 
     private final ChatRoomRepository chatRoomRepository;
+    private final CustomChatRoomRepository customChatRoomRepository;
     private final UserRepository userRepository;
     private final ItemRepository itemRepository;
 
@@ -46,10 +48,20 @@ public class ChatRoomService {
         chatRoomRepository.save(chatRoom);
     }
 
-    // Todo: QueryDSL을 이용해 마지막 채팅 + 안읽은 메시지 개수도 같이 가져오기
     @Transactional(readOnly = true)
     public List<ChatRoomResponse> getChatRooms(@Valid Long itemId, Long userId) {
-        List<ChatRoom> chatRooms = chatRoomRepository.findByItemIdAndUser(itemId, userId);
-        return null;
+        return customChatRoomRepository.getChatRooms(itemId, userId);
+    }
+
+    @Transactional
+    public void deleteChatRoom(Long chatRoomId, Long userId) {
+        ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId)
+                .orElseThrow(() -> new IllegalArgumentException("Chat room not found"));
+
+        if (!chatRoom.getUser1().getId().equals(userId) && !chatRoom.getUser2().getId().equals(userId)) {
+            throw new IllegalArgumentException("User not authorized to delete this chat room");
+        }
+
+        chatRoomRepository.delete(chatRoom);
     }
 }
