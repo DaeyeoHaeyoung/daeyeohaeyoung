@@ -1,48 +1,105 @@
-# 기본 설정
 COMPOSE=docker compose
-SERVICES=daeyeo-app daeyeo-mysql mysqld-exporter daeyeo-adminer daeyeo-redis fluent-bit prometheus grafana loki
 
-# 서비스별 compose 파일 매핑
-COMPOSE_FILES_daeyeo-app=-f daeyeo-app.yml
-COMPOSE_FILES_daeyeo-mysql=-f daeyeo-mysql.yml
-COMPOSE_FILES_mysqld-exporter=-f mysqld-exporter.yml
-COMPOSE_FILES_daeyeo-adminer=-f daeyeo-adminer.yml
-COMPOSE_FILES_daeyeo-redis=-f daeyeo-redis.yml
-COMPOSE_FILES_fluent-bit=-f fluent-bit.yml
-COMPOSE_FILES_prometheus=-f prometheus.yml
-COMPOSE_FILES_grafana=-f grafana.yml
-COMPOSE_FILES_loki=-f loki.yml
-
-# -----------------------
-# 공통 타겟
-# -----------------------
 # 전체 서비스 실행
 up:
-	$(COMPOSE) $(foreach service,$(SERVICES),$(COMPOSE_FILES_$(service))) up -d
+	$(COMPOSE) \
+		-f docker/daeyeo-mysql.yml \
+		-f docker/daeyeo-redis.yml \
+		-f docker/daeyeo-app.yml \
+		-f docker/mysqld-exporter.yml \
+		-f docker/daeyeo-adminer.yml \
+		-f docker/fluent-bit.yml \
+		-f docker/prometheus.yml \
+		-f docker/grafana.yml \
+		-f docker/loki.yml up -d \
+		-f docker/rabbitmq.yml up -d
+
+up-local:
+	$(COMPOSE) \
+		-f docker/daeyeo-mysql.yml \
+		-f docker/daeyeo-adminer.yml \
+		-f docker/daeyeo-redis.yml \
+		-f docker/rabbitmq.yml up -d
 
 # 전체 서비스 종료
 down:
-	$(COMPOSE) $(foreach service,$(SERVICES),$(COMPOSE_FILES_$(service))) down
+	$(COMPOSE) \
+		-f docker/daeyeo-mysql.yml \
+		-f docker/daeyeo-redis.yml \
+		-f docker/daeyeo-app.yml \
+		-f docker/mysqld-exporter.yml \
+		-f docker/daeyeo-adminer.yml \
+		-f docker/fluent-bit.yml \
+		-f docker/prometheus.yml \
+		-f docker/grafana.yml \
+		-f docker/loki.yml down \
+		-f docker/rabbitmq.yml down
+
+down-local:
+	$(COMPOSE) \
+		-f docker/daeyeo-mysql.yml \
+		-f docker/daeyeo-adminer.yml \
+		-f docker/daeyeo-redis.yml \
+		-f docker/rabbitmq.yml down
 
 # 전체 로그 보기
 logs:
-	$(COMPOSE) $(foreach service,$(SERVICES),$(COMPOSE_FILES_$(service))) logs -f
+	$(COMPOSE) \
+		-f docker/daeyeo-mysql.yml \
+		-f docker/daeyeo-redis.yml \
+		-f docker/daeyeo-app.yml \
+		-f docker/mysqld-exporter.yml \
+		-f docker/daeyeo-adminer.yml \
+		-f docker/fluent-bit.yml \
+		-f docker/prometheus.yml \
+		-f docker/grafana.yml \
+		-f docker/loki.yml logs -f \
+		-f docker/rabbitmq.yml logs -f
 
-# -----------------------
-# 서비스별 타겟
-# -----------------------
-# up-서비스명: 서비스 실행
-$(foreach service,$(SERVICES),up-$(service)):
-	$(COMPOSE) $(COMPOSE_FILES_$(@:up-%=%)) up -d
+# 개별 서비스 실행
+up-app:
+	$(COMPOSE) -f docker/daeyeo-app.yml up -d
 
-# down-서비스명: 서비스 종료
-$(foreach service,$(SERVICES),down-$(service)):
-	$(COMPOSE) $(COMPOSE_FILES_$(@:down-%=%)) down
+up-mysql:
+	$(COMPOSE) -f docker/daeyeo-mysql.yml up -d
 
-# logs-서비스명: 서비스 로그 보기
-$(foreach service,$(SERVICES),logs-$(service)):
-	$(COMPOSE) $(COMPOSE_FILES_$(@:logs-%=%)) logs -f
+up-redis:
+	$(COMPOSE) -f docker/daeyeo-redis.yml up -d
 
-# restart-서비스명: 서비스 재시작
-$(foreach service,$(SERVICES),restart-$(service)):
-	$(COMPOSE) $(COMPOSE_FILES_$(@:restart-%=%)) restart
+up-grafana:
+	$(COMPOSE) -f docker/grafana.yml up -d
+
+up-rabbitmq:
+	$(COMPOSE) -f docker/rabbitmq.yml up -d
+
+# 개별 서비스 종료
+down-app:
+	$(COMPOSE) -f docker/daeyeo-app.yml down
+
+down-mysql:
+	$(COMPOSE) -f docker/daeyeo-mysql.yml down
+
+down-redis:
+	$(COMPOSE) -f docker/daeyeo-redis.yml down
+
+down-grafana:
+	$(COMPOSE) -f docker/grafana.yml down
+
+down-rabbitmq:
+	$(COMPOSE) -f docker/rabbitmq.yml down
+
+# 개별 서비스 로그
+logs-app:
+	$(COMPOSE) -f docker/daeyeo-app.yml logs -f
+
+logs-mysql:
+	$(COMPOSE) -f docker/daeyeo-mysql.yml logs -f
+
+logs-redis:
+	$(COMPOSE) -f docker/daeyeo-redis.yml logs -f
+
+logs-grafana:
+	$(COMPOSE) -f docker/grafana.yml logs -f
+
+logs-rabbitmq:
+	$(COMPOSE) -f docker/rabbitmq.yml logs -f

@@ -48,4 +48,5 @@ services:
 
 networks:
   daeyeo-network:
-    external: true
+    driver: bridge
+
