@@ -17,11 +17,15 @@ export const config: AppConfig = {
 
 // 개발 시 설정 정보 로그 출력
 if (__DEV__) {
-  console.log('🔧 App Configuration (Expo 권장 방식):', {
+  console.log('🔧 [CONFIG] App Configuration (Expo 권장 방식):', {
     environment: config.environment,
     apiBaseUrl: config.apiBaseUrl,
     apiUrl: config.apiUrl,
   });
+  console.log(
+    '🌐 [CONFIG] Constants.expoConfig?.extra:',
+    Constants.expoConfig?.extra
+  );
 }
 
 export default config;

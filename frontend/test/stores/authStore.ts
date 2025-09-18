@@ -15,7 +15,7 @@ export interface AuthState {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       isAuthenticated: false,
       accessToken: null,
       refreshToken: null,
@@ -29,23 +29,52 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: async () => {
+        // API 호출 전에 현재 토큰을 미리 저장
+        const currentState = get();
+        const currentAccessToken = currentState.accessToken;
+        const currentRefreshToken = currentState.refreshToken;
+
+        console.log('🚪 [LOGOUT] 로그아웃 시작');
+        console.log(
+          '🔑 [LOGOUT] 현재 accessToken:',
+          currentAccessToken
+            ? `${currentAccessToken.substring(0, 20)}...`
+            : '없음'
+        );
+        console.log(
+          '🔑 [LOGOUT] 현재 refreshToken:',
+          currentRefreshToken
+            ? `${currentRefreshToken.substring(0, 20)}...`
+            : '없음'
+        );
+
         try {
-          // 백엔드 로그아웃 API 호출
-          await postRequest('/v1/auth/logout');
-          console.log('✅ 서버 로그아웃 성공');
+          if (currentAccessToken) {
+            console.log('🌐 [LOGOUT] 서버 로그아웃 API 호출 시작');
+            // 토큰을 수동으로 헤더에 추가
+            await postRequest('/v1/auth/logout', null, {
+              headers: {
+                Authorization: `Bearer ${currentAccessToken}`,
+              },
+            });
+            console.log('✅ [LOGOUT] 서버 로그아웃 성공');
+          } else {
+            console.log('⚠️ [LOGOUT] 토큰이 없어서 서버 로그아웃 건너뜀');
+          }
         } catch (error) {
           console.warn(
-            '⚠️ 서버 로그아웃 실패 (로컬 토큰은 삭제됨):',
+            '⚠️ [LOGOUT] 서버 로그아웃 실패 (로컬 토큰은 삭제됨):',
             error?.message || error
           );
         } finally {
           // API 호출 성공/실패와 관계없이 로컬 토큰 삭제
+          console.log('🗑️ [LOGOUT] 로컬 토큰 삭제 시작');
           set({
             isAuthenticated: false,
             accessToken: null,
             refreshToken: null,
           });
-          console.log('✅ 로컬 토큰 삭제 완료');
+          console.log('✅ [LOGOUT] 로컬 토큰 삭제 완료');
         }
       },
 

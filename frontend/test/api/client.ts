@@ -29,6 +29,14 @@ const processQueue = (error: any) => {
 
 // 요청 인터셉터 (토큰이 필요한 API에만 자동 토큰 추가)
 api.interceptors.request.use(async (config) => {
+  console.log(
+    '🚀 [API REQUEST] 요청 시작:',
+    config.method?.toUpperCase(),
+    config.url
+  );
+  console.log('📦 [API REQUEST] 요청 데이터:', config.data);
+  console.log('🔧 [API REQUEST] 요청 헤더:', config.headers);
+
   // 이미 Authorization 헤더가 있으면 건너뛰기 (수동 설정)
   if (config.headers.Authorization) {
     const token = config.headers.Authorization.replace('Bearer ', '');
@@ -42,8 +50,19 @@ api.interceptors.request.use(async (config) => {
   const publicAPIs = ['/signup', '/login', '/oauth', '/refresh'];
   const isPublicAPI = publicAPIs.some((path) => config.url?.includes(path));
 
+  // 로그아웃 API는 수동으로 토큰을 추가하므로 인터셉터에서 제외
+  const isLogoutAPI = config.url?.includes('/logout');
+
   if (isPublicAPI) {
-    console.log('🌐 공개 API 요청:', config.url);
+    console.log('🌐 [INTERCEPTOR] 공개 API 요청:', config.url);
+    return config;
+  }
+
+  if (isLogoutAPI) {
+    console.log(
+      '🚪 [INTERCEPTOR] 로그아웃 API 요청 (수동 토큰 추가):',
+      config.url
+    );
     return config;
   }
 
@@ -54,10 +73,15 @@ api.interceptors.request.use(async (config) => {
 
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
-      console.log('🔑 자동 토큰 추가:', accessToken.substring(0, 20) + '...');
+      console.log(
+        '🔑 [INTERCEPTOR] 자동 토큰 추가:',
+        accessToken.substring(0, 20) + '...'
+      );
+    } else {
+      console.log('❌ [INTERCEPTOR] accessToken이 없음');
     }
   } catch (error) {
-    console.warn('Failed to load auth store:', error);
+    console.warn('❌ [INTERCEPTOR] auth store 로드 실패:', error);
   }
 
   return config;
@@ -66,9 +90,19 @@ api.interceptors.request.use(async (config) => {
 // 응답 인터셉터
 api.interceptors.response.use(
   (res) => {
+    console.log('✅ [API RESPONSE] 응답 성공:', res.status, res.config.url);
+    console.log('📦 [API RESPONSE] 응답 데이터:', res.data);
     return res;
   },
   async (error) => {
+    console.log(
+      '❌ [API RESPONSE] 응답 에러:',
+      error?.response?.status,
+      error?.config?.url
+    );
+    console.log('📦 [API RESPONSE] 에러 데이터:', error?.response?.data);
+    console.log('🔧 [API RESPONSE] 에러 메시지:', error?.message);
+
     const { response } = error;
     const originalRequest = error.config;
 
