@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    user: "$UID:$GID"
+    ports:
+      - "3000:3000"
+    environment:
+      TZ: Asia/Seoul
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul
+    volumes:
+      - /data/grafana/data:/var/lib/grafana
+      - /data/grafana/logs:/var/log/grafana
+      - /data/grafana/plugins:/var/lib/grafana/plugins
+    depends_on:
+      - prometheus
+    networks:
+      - daeyeo-network
+
+networks:
+  daeyeo-network:
+    external: true

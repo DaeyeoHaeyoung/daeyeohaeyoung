@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  daeyeo-adminer:
+    image: adminer:latest
+    container_name: daeyeo-adminer
+    environment:
+      ADMINER_DEFAULT_SERVER: daeyeo-mysql
+      TZ: "Asia/Seoul"
+    ports:
+      - "18080:8080"
+    networks:
+      - daeyeo-network
+
+networks:
+  daeyeo-network:
+    external: true
