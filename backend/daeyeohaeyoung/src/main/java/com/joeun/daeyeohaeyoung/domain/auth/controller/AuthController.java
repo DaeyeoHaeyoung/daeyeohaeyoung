@@ -44,7 +44,7 @@ public class AuthController implements AuthApi {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(HttpServletRequest request, @CookieValue(value = "refresh_token", required = false) String refreshToken,
+    public ApiResponse<Void> logout(HttpServletRequest request, @RequestHeader(name = "refresh_token") String refreshToken,
                                     @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         String accessToken = request.getHeader(HttpHeaders.AUTHORIZATION);
@@ -66,16 +66,7 @@ public class AuthController implements AuthApi {
     }
 
     @PostMapping("/refresh")
-    public ApiResponse<AccessTokenResponse> refreshToken(HttpServletRequest request,
-                                                         HttpServletResponse response
-    ) {
-        Cookie cookie = WebUtils.getCookie(request, "refresh_token");
-        if (cookie == null) {
-            return ApiResponse.error(AuthErrCode.UNAUTHORIZED_ACCESS, HttpStatus.BAD_REQUEST);
-        }
-
-        String refreshToken = cookie.getValue();
-
+    public ApiResponse<AccessTokenResponse> refreshToken(@RequestHeader(name = "refresh_token") String refreshToken) {
         return ApiResponse.ok(AuthCode.REFRESH_TOKEN, authService.refreshAccessToken(refreshToken));
     }
 
