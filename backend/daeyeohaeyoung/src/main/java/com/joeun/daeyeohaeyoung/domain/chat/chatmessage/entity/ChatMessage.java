@@ -3,11 +3,14 @@ package com.joeun.daeyeohaeyoung.domain.chat.chatmessage.entity;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.ChatRoom;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.MessageType;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
+import com.joeun.daeyeohaeyoung.global.annotation.SnowflakeId;
 import com.joeun.daeyeohaeyoung.global.domain.BaseEntity;
 import jakarta.persistence.*;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 @Entity
 @Table(name = "chat_message")
@@ -16,11 +19,12 @@ import lombok.NoArgsConstructor;
 public class ChatMessage extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @SnowflakeId
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "chat_room_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private ChatRoom chatRoom;
 
     @ManyToOne(fetch = FetchType.LAZY)
