@@ -18,8 +18,8 @@ import {
   MessageCircle,
   Share,
 } from 'lucide-react-native';
-import { useUser } from '@/hooks/UserContext';
-import { useChat } from '@/hooks/ChatContext';
+import { useUser } from '@/stores/userStore';
+import { useChat } from '@/stores/chatStore';
 import Colors from '@/constants/Theme';
 import Header from '@/components/Header';
 import Button from '@/components/Button';

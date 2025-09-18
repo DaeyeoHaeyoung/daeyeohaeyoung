@@ -13,7 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Send, QrCode } from 'lucide-react-native';
-import { useUser } from '@/hooks/UserContext';
+import { useUser } from '@/stores/userStore';
 import { ComponentColors } from '@/constants/Theme';
 import Header from '@/components/Header';
 import Input from '@/components/Input';

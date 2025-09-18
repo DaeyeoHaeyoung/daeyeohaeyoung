@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFrameworkReady } from '@/hooks/useFrameworkReady';
-import { UserProvider } from '@/hooks/UserContext';
-import { ChatProvider } from '@/hooks/ChatContext';
+import { UserProvider } from '@/stores/userStore';
+import { ChatProvider } from '@/stores/chatStore';
 
 export default function RootLayout() {
   useFrameworkReady();
