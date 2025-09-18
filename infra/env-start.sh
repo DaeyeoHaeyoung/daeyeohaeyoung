@@ -1,4 +1,4 @@
 #! /bin/sh
 
-docker-compose down
-docker-compose up -d
+make down-local
+make up-local

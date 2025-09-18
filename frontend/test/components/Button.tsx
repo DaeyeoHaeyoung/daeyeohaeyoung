@@ -21,7 +21,13 @@ interface ButtonProps {
   onPress: () => void;
 
   // 버튼 변형
-  variant?: 'primary' | 'secondary' | 'text' | 'destructive' | 'social';
+  variant?:
+    | 'primary'
+    | 'secondary'
+    | 'text'
+    | 'destructive'
+    | 'social'
+    | 'kakao';
 
   // 크기
   size?: 'small' | 'medium' | 'large';
@@ -93,6 +99,12 @@ export default function Button({
           container: styles.socialContainer,
           text: styles.socialText,
           icon: '#333333',
+        };
+      case 'kakao':
+        return {
+          container: styles.kakaoContainer,
+          text: styles.kakaoText,
+          icon: '#3C1E1E',
         };
       default:
         return {
@@ -280,6 +292,16 @@ const styles = StyleSheet.create({
   },
   socialText: {
     color: '#333333',
+  },
+
+  kakaoContainer: {
+    backgroundColor: '#FEE500',
+    borderWidth: 1,
+    borderColor: '#FEE500',
+  },
+  kakaoText: {
+    color: '#3C1E1E',
+    fontWeight: '600',
   },
 
   // 크기별 스타일

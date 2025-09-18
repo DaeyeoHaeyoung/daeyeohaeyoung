@@ -6,11 +6,9 @@ import com.joeun.daeyeohaeyoung.domain.auth.repository.RefreshTokenRepository;
 import com.joeun.daeyeohaeyoung.domain.auth.service.UserOAuthService;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.domain.user.entity.UserRole;
-import com.joeun.daeyeohaeyoung.global.util.CookieUtils;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtToken;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -49,8 +47,7 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
         if (oAuthIdentity.isEmpty()) {
             String tempToken = jwtProvider.provideTokens(sub, UserRole.GUEST).accessToken();
-            response.addCookie(CookieUtils.createTempTokenCookie(tempToken));
-            response.sendRedirect(REDIRECT_URL);
+            response.sendRedirect(REDIRECT_URL + "/signup?temp_token=" + tempToken);
             return;
         }
 
@@ -68,10 +65,7 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
                 REFRESH_TIME
         );
 
-        response.addCookie(CookieUtils.createAccessTokenCookie(token.accessToken()));
-        response.addCookie(CookieUtils.createRefreshTokenCookie(token.refreshToken()));
-
-        response.sendRedirect(REDIRECT_URL);
+        response.sendRedirect(REDIRECT_URL + "/success?access_token=" + token.accessToken() + "&refresh_token=" + token.refreshToken());
     }
 
 

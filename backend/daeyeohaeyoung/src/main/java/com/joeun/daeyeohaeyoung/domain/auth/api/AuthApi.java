@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Map;
@@ -50,9 +51,8 @@ public interface AuthApi {
     public ApiResponse<Map<String, String>> oauthLoginExample();
 
     @Operation(summary = "로그아웃", description = "로그아웃 처리 후 refreshToken 쿠키를 삭제합니다.")
-    public ApiResponse<Void> logout(HttpServletRequest request, @CookieValue(value = "refresh_token", required = false) String refreshToken,
-                                    @AuthenticationPrincipal CustomUserDetails userDetails,
-                                    HttpServletResponse response
+    public ApiResponse<Void> logout(HttpServletRequest request, @RequestHeader(name = "refresh_token") String refreshToken,
+                                    @AuthenticationPrincipal CustomUserDetails userDetails
     );
 
     @Operation(
@@ -79,9 +79,7 @@ public interface AuthApi {
                             """)
             )),
     })
-    public ApiResponse<AccessTokenResponse> refreshToken(HttpServletRequest request,
-                                                         HttpServletResponse response
-    );
+    public ApiResponse<AccessTokenResponse> refreshToken(@RequestHeader(name = "refresh_token") String refreshToken);
 
     @Operation(summary = "비밀번호 재설정", description = "비밀번호 재설정 요청을 처리합니다.")
     public ApiResponse<Void> resetPassword();

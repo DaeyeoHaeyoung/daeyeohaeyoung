@@ -7,8 +7,6 @@ import com.joeun.daeyeohaeyoung.domain.auth.service.AuthService;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.ValidEmailResponse;
 import com.joeun.daeyeohaeyoung.domain.auth.service.MailService;
 import com.joeun.daeyeohaeyoung.domain.user.service.UserService;
-import com.joeun.daeyeohaeyoung.domain.user.web.UserCode;
-import com.joeun.daeyeohaeyoung.global.util.CookieUtils;
 import com.joeun.daeyeohaeyoung.domain.auth.web.AuthCode;
 import com.joeun.daeyeohaeyoung.domain.auth.web.AuthErrCode;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
@@ -46,9 +44,8 @@ public class AuthController implements AuthApi {
     }
 
     @PostMapping("/logout")
-    public ApiResponse<Void> logout(HttpServletRequest request, @CookieValue(value = "refresh_token", required = false) String refreshToken,
-                                    @AuthenticationPrincipal CustomUserDetails userDetails,
-                                    HttpServletResponse response
+    public ApiResponse<Void> logout(HttpServletRequest request, @RequestHeader(name = "refresh_token") String refreshToken,
+                                    @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         String accessToken = request.getHeader(HttpHeaders.AUTHORIZATION);
 
@@ -58,33 +55,18 @@ public class AuthController implements AuthApi {
 
         authService.logoutUser(accessToken, refreshToken);
 
-        response.addCookie(CookieUtils.clearAccessTokenCookie());
-        response.addCookie(CookieUtils.clearRefreshTokenCookie());
-
         return ApiResponse.ok(AuthCode.LOGOUT_USER);
     }
 
     @PostMapping("/login")
-    public ApiResponse<Void> loginUser(@RequestParam @Valid Long userId, HttpServletResponse response) {
+    public ApiResponse<JwtToken> loginUser(@RequestParam @Valid Long userId, HttpServletResponse response) {
         JwtToken tokens = authService.loginUser(userId);
 
-        response.addCookie(CookieUtils.createAccessTokenCookie(tokens.accessToken()));
-        response.addCookie(CookieUtils.createRefreshTokenCookie(tokens.refreshToken()));
-
-        return ApiResponse.ok(AuthCode.LOGIN_USER);
+        return ApiResponse.ok(AuthCode.LOGIN_USER, tokens);
     }
 
     @PostMapping("/refresh")
-    public ApiResponse<AccessTokenResponse> refreshToken(HttpServletRequest request,
-                                                         HttpServletResponse response
-    ) {
-        Cookie cookie = WebUtils.getCookie(request, "refresh_token");
-        if (cookie == null) {
-            return ApiResponse.error(AuthErrCode.UNAUTHORIZED_ACCESS, HttpStatus.BAD_REQUEST);
-        }
-
-        String refreshToken = cookie.getValue();
-
+    public ApiResponse<AccessTokenResponse> refreshToken(@RequestHeader(name = "refresh_token") String refreshToken) {
         return ApiResponse.ok(AuthCode.REFRESH_TOKEN, authService.refreshAccessToken(refreshToken));
     }
 
