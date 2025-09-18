@@ -50,8 +50,9 @@ public interface AuthApi {
     public ApiResponse<Map<String, String>> oauthLoginExample();
 
     @Operation(summary = "로그아웃", description = "로그아웃 처리 후 refreshToken 쿠키를 삭제합니다.")
-    public ApiResponse<Void> logout(HttpServletRequest request, @CookieValue(value = "refreshToken", required = false) String refreshToken,
-                                    @AuthenticationPrincipal CustomUserDetails userDetails
+    public ApiResponse<Void> logout(HttpServletRequest request, @CookieValue(value = "refresh_token", required = false) String refreshToken,
+                                    @AuthenticationPrincipal CustomUserDetails userDetails,
+                                    HttpServletResponse response
     );
 
     @Operation(

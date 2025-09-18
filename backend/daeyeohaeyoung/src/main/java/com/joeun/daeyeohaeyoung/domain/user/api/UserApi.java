@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
@@ -24,7 +25,7 @@ public interface UserApi {
 
     @Operation(summary = "회원 가입", description = "새로운 유저를 등록합니다.")
     public ApiResponse<Void> signUp(@RequestBody @Valid UserProfileCreateRequest request
-            , @CookieValue(value = "temp_token") String tempToken);
+            , @CookieValue(value = "temp_token", required = false) String tempToken, HttpServletResponse response);
 
     @Operation(summary = "현재 유저 정보 조회", description = "현재 인증된 유저의 정보를 조회합니다.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
