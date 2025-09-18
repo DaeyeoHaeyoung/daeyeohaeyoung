@@ -33,7 +33,7 @@ public class UserController implements UserApi {
 
     @PostMapping("/signup")
     public ApiResponse<Void> signUp(@RequestBody @Valid UserProfileCreateRequest request
-    , @RequestHeader("temp_token") String tempToken) {
+    , @CookieValue(value = "temp_token", required = false) String tempToken) {
         if(tempToken == null || tempToken.isEmpty()) {
             return ApiResponse.error(UserErrCode.TEMP_TOKEN_MISSING, HttpStatus.BAD_REQUEST);
         }
