@@ -15,8 +15,10 @@ import {
   Settings,
   CircleHelp as HelpCircle,
   ChevronRight,
+  LogOut,
 } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
+import { useAuth } from '@/stores/authStore';
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
@@ -57,10 +59,17 @@ const MENU_ITEMS = [
     icon: HelpCircle,
     color: '#6B7280',
   },
+  {
+    id: 'logout',
+    title: '로그아웃',
+    icon: LogOut,
+    color: '#EF4444',
+  },
 ];
 
 export default function ProfileScreen() {
   const { currentUser: user } = useUser();
+  const { logout } = useAuth();
   const router = useRouter();
 
   const handleMenuPress = (menuId: string) => {
@@ -80,7 +89,33 @@ export default function ProfileScreen() {
       case 'help':
         Alert.alert('고객센터', '고객센터 화면으로 이동합니다.');
         break;
+      case 'logout':
+        handleLogout();
+        break;
     }
+  };
+
+  const handleLogout = () => {
+    Alert.alert('로그아웃', '정말 로그아웃하시겠습니까?', [
+      {
+        text: '취소',
+        style: 'cancel',
+      },
+      {
+        text: '로그아웃',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await logout();
+            router.replace('/login');
+          } catch (error) {
+            console.error('로그아웃 실패:', error);
+            // 에러가 발생해도 로그인 페이지로 이동
+            router.replace('/login');
+          }
+        },
+      },
+    ]);
   };
 
   return (
@@ -92,23 +127,35 @@ export default function ProfileScreen() {
         <ProfileSection user={user} />
 
         {/* 계좌 정보 하이라이트 */}
-        <AccountHighlight accountNumber={user.accountNumber} />
+        <AccountHighlight accountNumber={user.accountNumber || ''} />
 
         {/* 메뉴 섹션 */}
         <View style={styles.menuSection}>
           {MENU_ITEMS.map((item) => (
             <TouchableOpacity
               key={item.id}
-              style={styles.menuItem}
+              style={[
+                styles.menuItem,
+                item.id === 'logout' && styles.logoutMenuItem,
+              ]}
               onPress={() => handleMenuPress(item.id)}
             >
               <View style={styles.menuLeft}>
                 <item.icon size={20} color={item.color} />
-                <Text variant="body" weight="medium" style={styles.menuTitle}>
+                <Text
+                  variant="body"
+                  weight="medium"
+                  style={[
+                    styles.menuTitle,
+                    item.id === 'logout' && styles.logoutMenuTitle,
+                  ]}
+                >
                   {item.title}
                 </Text>
               </View>
-              <ChevronRight size={16} color="#9CA3AF" />
+              {item.id !== 'logout' && (
+                <ChevronRight size={16} color="#9CA3AF" />
+              )}
             </TouchableOpacity>
           ))}
         </View>
@@ -163,6 +210,15 @@ const styles = StyleSheet.create({
   },
   menuTitle: {
     marginLeft: 12,
+  },
+  logoutMenuItem: {
+    marginTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#FEE2E2',
+    backgroundColor: '#FEF2F2',
+  },
+  logoutMenuTitle: {
+    color: '#EF4444',
   },
   statsSection: {
     padding: 16,

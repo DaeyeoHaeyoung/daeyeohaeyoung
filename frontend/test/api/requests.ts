@@ -22,6 +22,8 @@ export const postRequest = async <T = any, D = any>(
   data?: D,
   config?: AxiosRequestConfig
 ) => {
+  // tempToken 처리 제거 - 일반 API 호출로 통일
+
   const response = await api.post<T>(url, data, config);
   return response.data;
 };
