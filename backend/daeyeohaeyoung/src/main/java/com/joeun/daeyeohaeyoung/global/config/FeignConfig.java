@@ -4,9 +4,11 @@ import com.joeun.daeyeohaeyoung.domain.finance.openFeign.SsafyErrorDecoder;
 import feign.Logger;
 import feign.Request;
 import feign.codec.ErrorDecoder;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 @Configuration
+@EnableFeignClients(basePackages = "com.joeun.daeyeohaeyoung.domain.finance.openFeign")
 public class FeignConfig {
 
   @Bean
