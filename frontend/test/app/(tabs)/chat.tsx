@@ -9,7 +9,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
-import { useChat } from '@/hooks/ChatContext';
+import { useChat } from '@/stores/chatStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';

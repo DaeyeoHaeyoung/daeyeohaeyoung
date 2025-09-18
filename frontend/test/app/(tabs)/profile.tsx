@@ -16,7 +16,7 @@ import {
   CircleHelp as HelpCircle,
   ChevronRight,
 } from 'lucide-react-native';
-import { useUser } from '@/hooks/UserContext';
+import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';

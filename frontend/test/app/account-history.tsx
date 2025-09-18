@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowUpRight, ArrowDownLeft, Clock } from 'lucide-react-native';
-import { useUser } from '@/hooks/UserContext';
+import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
@@ -109,7 +109,7 @@ export default function AccountHistoryScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header title="계좌 내역" showBack />
 
-      <AccountHighlight 
+      <AccountHighlight
         accountNumber={currentUser.accountNumber}
         balance="1,234,500원"
         showBalance={true}
