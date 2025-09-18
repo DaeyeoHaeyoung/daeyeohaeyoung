@@ -9,14 +9,13 @@ import com.joeun.daeyeohaeyoung.domain.user.service.UserService;
 import com.joeun.daeyeohaeyoung.domain.user.web.UserCode;
 import com.joeun.daeyeohaeyoung.domain.user.web.UserErrCode;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
-import com.joeun.daeyeohaeyoung.global.util.CookieUtils;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtToken;
 import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.validation.annotation.Validated;
@@ -32,20 +31,14 @@ public class UserController implements UserApi {
     private final JwtProvider jwtProvider;
 
     @PostMapping("/signup")
-    public ApiResponse<Void> signUp(@RequestBody @Valid UserProfileCreateRequest request
-    , @CookieValue(value = "temp_token", required = false) String tempToken) {
-        if(tempToken == null || tempToken.isEmpty()) {
-            return ApiResponse.error(UserErrCode.TEMP_TOKEN_MISSING, HttpStatus.BAD_REQUEST);
-        }
+    public ApiResponse<JwtToken> signUp(@RequestBody @Valid UserProfileCreateRequest request
+    , @RequestHeader(name = "temp_token") String tempToken) {
         Claims claims = jwtProvider.getClaims(tempToken);
         String sub = claims.getSubject();
         Long userId = userService.registerUser(request, sub);
         JwtToken tokens = jwtProvider.provideTokens(String.valueOf(userId), UserRole.USER);
-        HttpHeaders headers = new HttpHeaders();
-        headers.add("Set-Cookie", CookieUtils.createAccessTokenCookie(tokens.accessToken()).toString());
-        headers.add("Set-Cookie", CookieUtils.createRefreshTokenCookie(tokens.refreshToken()).toString());
 
-        return ApiResponse.ok(UserCode.CREATE_USER, headers);
+        return ApiResponse.ok(UserCode.CREATE_USER, tokens);
     }
 
     @GetMapping("/me")
