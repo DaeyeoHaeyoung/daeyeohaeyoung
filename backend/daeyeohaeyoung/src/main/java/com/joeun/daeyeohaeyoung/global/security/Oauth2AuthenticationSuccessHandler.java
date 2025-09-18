@@ -50,7 +50,7 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
         if (oAuthIdentity.isEmpty()) {
             String tempToken = jwtProvider.provideTokens(sub, UserRole.GUEST).accessToken();
             response.addCookie(CookieUtils.createTempTokenCookie(tempToken));
-            response.sendRedirect(REDIRECT_URL + "/signup");
+            response.sendRedirect(REDIRECT_URL);
             return;
         }
 
