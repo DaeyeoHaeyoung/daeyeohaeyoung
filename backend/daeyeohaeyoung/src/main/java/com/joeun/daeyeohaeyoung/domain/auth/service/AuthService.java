@@ -6,7 +6,9 @@ import com.joeun.daeyeohaeyoung.domain.auth.repository.RefreshTokenRepository;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
+import com.joeun.daeyeohaeyoung.infra.jwt.JwtToken;
 import io.jsonwebtoken.Claims;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -56,5 +58,14 @@ public class AuthService {
         return AccessTokenResponse.builder()
                 .accessToken(accessToken)
                 .build();
+    }
+
+    public JwtToken loginUser(@Valid Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        JwtToken tokens = jwtProvider.provideTokens(String.valueOf(user.getId()), user.getRole());
+
+        return tokens;
     }
 }

@@ -13,6 +13,7 @@ import com.joeun.daeyeohaeyoung.domain.auth.web.AuthCode;
 import com.joeun.daeyeohaeyoung.domain.auth.web.AuthErrCode;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
+import com.joeun.daeyeohaeyoung.infra.jwt.JwtToken;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -46,7 +47,8 @@ public class AuthController implements AuthApi {
 
     @PostMapping("/logout")
     public ApiResponse<Void> logout(HttpServletRequest request, @CookieValue(value = "refresh_token", required = false) String refreshToken,
-                                    @AuthenticationPrincipal CustomUserDetails userDetails
+                                    @AuthenticationPrincipal CustomUserDetails userDetails,
+                                    HttpServletResponse response
     ) {
         String accessToken = request.getHeader(HttpHeaders.AUTHORIZATION);
 
@@ -55,11 +57,21 @@ public class AuthController implements AuthApi {
         }
 
         authService.logoutUser(accessToken, refreshToken);
-        HttpHeaders headers = new HttpHeaders();
-        headers.add("Set-Cookie", CookieUtils.clearAccessTokenCookie().toString());
-        headers.add("Set-Cookie", CookieUtils.clearRefreshTokenCookie().toString());
 
-        return ApiResponse.ok(AuthCode.LOGOUT_USER, headers);
+        response.addCookie(CookieUtils.clearAccessTokenCookie());
+        response.addCookie(CookieUtils.clearRefreshTokenCookie());
+
+        return ApiResponse.ok(AuthCode.LOGOUT_USER);
+    }
+
+    @PostMapping("/login")
+    public ApiResponse<Void> loginUser(@RequestParam @Valid Long userId, HttpServletResponse response) {
+        JwtToken tokens = authService.loginUser(userId);
+
+        response.addCookie(CookieUtils.createAccessTokenCookie(tokens.accessToken()));
+        response.addCookie(CookieUtils.createRefreshTokenCookie(tokens.refreshToken()));
+
+        return ApiResponse.ok(AuthCode.LOGIN_USER);
     }
 
     @PostMapping("/refresh")
