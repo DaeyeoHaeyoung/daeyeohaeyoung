@@ -14,6 +14,7 @@ import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtProvider;
 import com.joeun.daeyeohaeyoung.infra.jwt.JwtToken;
 import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -33,7 +34,7 @@ public class UserController implements UserApi {
 
     @PostMapping("/signup")
     public ApiResponse<Void> signUp(@RequestBody @Valid UserProfileCreateRequest request
-    , @CookieValue(value = "temp_token", required = false) String tempToken) {
+    , @CookieValue(value = "temp_token", required = false) String tempToken, HttpServletResponse response) {
         if(tempToken == null || tempToken.isEmpty()) {
             return ApiResponse.error(UserErrCode.TEMP_TOKEN_MISSING, HttpStatus.BAD_REQUEST);
         }
@@ -41,11 +42,11 @@ public class UserController implements UserApi {
         String sub = claims.getSubject();
         Long userId = userService.registerUser(request, sub);
         JwtToken tokens = jwtProvider.provideTokens(String.valueOf(userId), UserRole.USER);
-        HttpHeaders headers = new HttpHeaders();
-        headers.add("Set-Cookie", CookieUtils.createAccessTokenCookie(tokens.accessToken()).toString());
-        headers.add("Set-Cookie", CookieUtils.createRefreshTokenCookie(tokens.refreshToken()).toString());
 
-        return ApiResponse.ok(UserCode.CREATE_USER, headers);
+        response.addCookie(CookieUtils.createAccessTokenCookie(tokens.accessToken()));
+        response.addCookie(CookieUtils.createRefreshTokenCookie(tokens.refreshToken()));
+
+        return ApiResponse.ok(UserCode.CREATE_USER);
     }
 
     @GetMapping("/me")
