@@ -1,13 +1,8 @@
 import axios from 'axios';
-import { useAuthStore } from '@/stores/authStore';
-import Constants from 'expo-constants';
-
-// React Native 환경에 맞는 baseURL 설정
-const BASE_URL =
-  Constants.expoConfig?.extra?.apiUrl || 'http://localhost:8080/api';
+import config from '@/config/environment';
 
 export const api = axios.create({
-  baseURL: BASE_URL,
+  baseURL: config.apiUrl,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
@@ -32,12 +27,37 @@ const processQueue = (error: any) => {
   failedQueue = [];
 };
 
-// 요청 인터셉터
-api.interceptors.request.use((config) => {
-  const { accessToken } = useAuthStore.getState();
+// 요청 인터셉터 (토큰이 필요한 API에만 자동 토큰 추가)
+api.interceptors.request.use(async (config) => {
+  // 이미 Authorization 헤더가 있으면 건너뛰기 (수동 설정)
+  if (config.headers.Authorization) {
+    const token = config.headers.Authorization.replace('Bearer ', '');
+    console.log('🔑 [INTERCEPTOR] Authorization 헤더 감지됨');
+    console.log('🔑 [INTERCEPTOR] 토큰 길이:', token.length);
+    console.log('🔑 [INTERCEPTOR] 요청 URL:', config.url);
+    return config;
+  }
 
-  if (accessToken) {
-    config.headers.Authorization = `Bearer ${accessToken}`;
+  // 인증이 필요없는 API들 (로그인, 회원가입 등)
+  const publicAPIs = ['/signup', '/login', '/oauth', '/refresh'];
+  const isPublicAPI = publicAPIs.some((path) => config.url?.includes(path));
+
+  if (isPublicAPI) {
+    console.log('🌐 공개 API 요청:', config.url);
+    return config;
+  }
+
+  // 일반 API에는 자동으로 accessToken 추가
+  try {
+    const { useAuthStore } = await import('@/stores/authStore');
+    const { accessToken } = useAuthStore.getState();
+
+    if (accessToken) {
+      config.headers.Authorization = `Bearer ${accessToken}`;
+      console.log('🔑 자동 토큰 추가:', accessToken.substring(0, 20) + '...');
+    }
+  } catch (error) {
+    console.warn('Failed to load auth store:', error);
   }
 
   return config;
@@ -53,7 +73,10 @@ api.interceptors.response.use(
     const originalRequest = error.config;
 
     if (response?.status === 401 && !originalRequest._retry) {
-      if (originalRequest.url?.includes('/auth/refresh')) {
+      if (
+        originalRequest.url?.includes('/auth/refresh') ||
+        originalRequest.url?.includes('/auth/logout')
+      ) {
         return Promise.reject(error);
       }
 
@@ -71,6 +94,7 @@ api.interceptors.response.use(
 
       try {
         // 토큰 갱신 요청 (실제 구현 필요)
+        const { useAuthStore } = await import('@/stores/authStore');
         const { refreshToken } = useAuthStore.getState();
         if (!refreshToken) {
           throw new Error('No refresh token available');
@@ -88,6 +112,7 @@ api.interceptors.response.use(
         processQueue(err);
 
         try {
+          const { useAuthStore } = await import('@/stores/authStore');
           useAuthStore.getState().logout();
         } catch {
           // logout 에러는 무시
