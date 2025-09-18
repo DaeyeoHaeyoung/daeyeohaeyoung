@@ -32,10 +32,7 @@ public class UserController implements UserApi {
 
     @PostMapping("/signup")
     public ApiResponse<JwtToken> signUp(@RequestBody @Valid UserProfileCreateRequest request
-    , @CookieValue(value = "temp_token", required = false) String tempToken) {
-        if(tempToken == null || tempToken.isEmpty()) {
-            return ApiResponse.error(UserErrCode.TEMP_TOKEN_MISSING, HttpStatus.BAD_REQUEST);
-        }
+    , @RequestHeader(name = "temp_token") String tempToken) {
         Claims claims = jwtProvider.getClaims(tempToken);
         String sub = claims.getSubject();
         Long userId = userService.registerUser(request, sub);
