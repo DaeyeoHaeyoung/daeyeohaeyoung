@@ -2,7 +2,9 @@ package com.joeun.daeyeohaeyoung.domain.chat.chatmessage.service;
 
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.dto.ChatMessageDto;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.dto.ChatMessageSliceResponse;
+import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.entity.ChatLastRead;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.entity.ChatMessage;
+import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.repository.ChatLastReadRepository;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.repository.ChatMessageRepository;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.repository.CustomChatMessageRepository;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.ChatRoom;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -23,6 +26,7 @@ public class ChatMessageService {
     private final ChatRoomRepository chatRoomRepository;
     private final UserRepository userRepository;
     private final CustomChatMessageRepository customChatMessageRepository;
+    private final ChatLastReadRepository chatLastReadRepository;
 
     @Transactional(readOnly = true)
     public ChatMessageSliceResponse getChatMessages(Long chatRoomId, Long cursorId, int size) {
@@ -41,7 +45,7 @@ public class ChatMessageService {
     }
 
     @Transactional
-    public void saveChatMessage(ChatMessageDto message, Long chatRoomId, Long userId) {
+    public ChatMessageDto saveChatMessage(ChatMessageDto message, Long chatRoomId, Long userId) {
 
         ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId).orElseThrow(() ->
                 new IllegalArgumentException("Chat room not found"));
@@ -59,6 +63,45 @@ public class ChatMessageService {
                 .content(message.content())
                 .messageType(message.messageType())
                 .build();
-        chatMessageRepository.save(chatMessage);
+        ChatMessage saved = chatMessageRepository.save(chatMessage);
+
+        return ChatMessageDto.fromEntity(saved);
+    }
+
+    @Transactional
+    public void updateLastRead(Long chatRoomId, Long userId, Long messageId) {
+        ChatRoom chatRoom = chatRoomRepository.findById(chatRoomId).orElseThrow(() ->
+                new IllegalArgumentException("Chat room not found"));
+
+        if (!chatRoom.getUser1().getId().equals(userId) && !chatRoom.getUser2().getId().equals(userId)) {
+            throw new IllegalArgumentException("User not part of the chat room");
+        }
+
+        User user = userRepository.findById(userId).orElseThrow(() ->
+                new IllegalArgumentException("User not found"));
+
+        ChatMessage message = chatMessageRepository.findById(messageId).orElseThrow(() ->
+                new IllegalArgumentException("Message not found"));
+
+        if (!message.getChatRoom().getId().equals(chatRoomId)) {
+            throw new IllegalArgumentException("Message does not belong to the specified chat room");
+        }
+
+        Optional<ChatLastRead> existingLastRead = chatLastReadRepository.findTop1ByChatRoomAndUserOrderByChatMessageIdDesc(chatRoom, user);
+
+        if (existingLastRead.isPresent()) {
+            ChatLastRead lastRead = existingLastRead.get();
+            lastRead.updateChatMessage(message);
+            return;
+        } else {
+            ChatLastRead chatLastRead = ChatLastRead.builder()
+                    .chatRoom(chatRoom)
+                    .user(user)
+                    .chatMessage(message)
+                    .build();
+            chatLastReadRepository.save(chatLastRead);
+            return;
+        }
+
     }
 }

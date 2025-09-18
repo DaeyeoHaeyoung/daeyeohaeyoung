@@ -42,4 +42,8 @@ public class ChatLastRead {
         this.user = user;
         this.chatMessage = chatMessage;
     }
+
+    public void updateChatMessage(ChatMessage message) {
+        this.chatMessage = message;
+    }
 }

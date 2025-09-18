@@ -1,6 +1,7 @@
 package com.joeun.daeyeohaeyoung.domain.chat.chatmessage.controller;
 
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.dto.ChatMessageDto;
+import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.dto.LastReadRequest;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.service.ChatMessageService;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +30,12 @@ public class ChatMessageController {
     ) {
         log.info("Received message: {}", message);
         // 이미지 메세지인 경우, pre-signed URL 처리를 추후 진행할 예정
-        chatMessageService.saveChatMessage(message, chatRoomId, userDetails.getId());
-        return message;
+        ChatMessageDto returnMessage = chatMessageService.saveChatMessage(message, chatRoomId, userDetails.getId());
+        return returnMessage;
+    }
+
+    @MessageMapping("/chat/last-read")
+    public void updateLastRead(LastReadRequest request, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        chatMessageService.updateLastRead(request.chatRoomId(), userDetails.getId(), request.lastReadMessageId());
     }
 }

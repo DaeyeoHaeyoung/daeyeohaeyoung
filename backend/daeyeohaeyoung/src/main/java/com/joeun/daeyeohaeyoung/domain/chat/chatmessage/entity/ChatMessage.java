@@ -3,6 +3,7 @@ package com.joeun.daeyeohaeyoung.domain.chat.chatmessage.entity;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.ChatRoom;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.MessageType;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
+import com.joeun.daeyeohaeyoung.global.annotation.SnowflakeId;
 import com.joeun.daeyeohaeyoung.global.domain.BaseEntity;
 import jakarta.persistence.*;
 import lombok.Builder;
@@ -18,7 +19,7 @@ import org.hibernate.annotations.OnDeleteAction;
 public class ChatMessage extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @SnowflakeId
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)

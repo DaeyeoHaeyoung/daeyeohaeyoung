@@ -1,5 +1,7 @@
 package com.joeun.daeyeohaeyoung.domain.chat.chatmessage.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
+import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.entity.ChatMessage;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.MessageType;
 import lombok.Builder;
@@ -7,6 +9,7 @@ import lombok.Builder;
 import java.time.LocalDateTime;
 
 public record ChatMessageDto(
+    @JsonSerialize(using = ToStringSerializer.class)
     Long id,
     Long chatRoomId,
     Long userId,
