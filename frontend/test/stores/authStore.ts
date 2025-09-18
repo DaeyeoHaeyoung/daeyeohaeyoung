@@ -55,6 +55,7 @@ export const useAuthStore = create<AuthState>()(
             await postRequest('/v1/auth/logout', null, {
               headers: {
                 Authorization: `Bearer ${currentAccessToken}`,
+                refresh_token: currentRefreshToken || '', // refresh_token 헤더 추가
               },
             });
             console.log('✅ [LOGOUT] 서버 로그아웃 성공');

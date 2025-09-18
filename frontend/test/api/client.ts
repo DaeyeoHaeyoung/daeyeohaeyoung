@@ -134,9 +134,17 @@ api.interceptors.response.use(
           throw new Error('No refresh token available');
         }
 
-        // TODO: 실제 토큰 갱신 API 호출
-        // const response = await axios.post('/auth/refresh', { refreshToken });
-        // useAuthStore.getState().refreshAccessToken(response.data.accessToken);
+        // 토큰 갱신 API 호출
+        console.log('🔄 [TOKEN REFRESH] 토큰 갱신 시작');
+        const response = await api.post('/v1/auth/refresh', null, {
+          headers: {
+            refresh_token: refreshToken,
+          },
+        });
+        console.log('✅ [TOKEN REFRESH] 토큰 갱신 성공');
+
+        const { accessToken: newAccessToken } = response.data.data;
+        useAuthStore.getState().refreshAccessToken(newAccessToken);
 
         processQueue(null);
 
