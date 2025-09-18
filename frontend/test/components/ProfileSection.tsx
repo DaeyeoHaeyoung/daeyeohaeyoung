@@ -7,7 +7,7 @@ const Text = AppText;
 
 interface User {
   name: string;
-  avatar: string;
+  profileImage: string;
   location: string;
   joinDate: string;
   rating: string;
@@ -32,7 +32,7 @@ export default function ProfileSection({
         style={[styles.profileHeader, isCompact && styles.profileHeaderCompact]}
       >
         <Image
-          source={{ uri: user.avatar }}
+          source={{ uri: user.profileImage }}
           style={[styles.avatar, isCompact && styles.avatarCompact]}
         />
         <View style={styles.profileInfo}>

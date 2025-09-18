@@ -45,7 +45,7 @@ interface RentalPost {
   owner: {
     id: string;
     name: string;
-    avatar: string;
+    profileImage: string;
     rating: number;
     reviewCount: number;
   };
@@ -94,7 +94,7 @@ const SAMPLE_POST: RentalPost = {
   owner: {
     id: 'owner_kimcheolsu',
     name: '김철수',
-    avatar:
+    profileImage:
       'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
     rating: 4.8,
     reviewCount: 24,
@@ -131,7 +131,7 @@ export default function PostDetailScreen() {
             otherUser: {
               id: post.owner.id,
               name: post.owner.name,
-              avatar: post.owner.avatar,
+              profileImage: post.owner.profileImage,
             },
             lastMessage: '채팅을 시작했습니다.',
             timestamp: new Date().toLocaleTimeString('ko-KR', {
@@ -151,7 +151,7 @@ export default function PostDetailScreen() {
               postId: post.id,
               ownerId: post.owner.id,
               ownerName: post.owner.name,
-              ownerAvatar: post.owner.avatar,
+              ownerAvatar: post.owner.profileImage,
               itemTitle: post.title,
               itemImage: post.images[0],
             },
@@ -256,7 +256,7 @@ export default function PostDetailScreen() {
             variant="compact"
             user={{
               name: post.owner.name,
-              avatar: post.owner.avatar,
+              profileImage: post.owner.profileImage,
               location: post.location,
               joinDate: '2023.01',
               rating: post.owner.rating.toString(),
