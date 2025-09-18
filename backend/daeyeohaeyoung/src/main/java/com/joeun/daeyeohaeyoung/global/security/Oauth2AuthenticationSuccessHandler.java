@@ -47,7 +47,7 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
         if (oAuthIdentity.isEmpty()) {
             String tempToken = jwtProvider.provideTokens(sub, UserRole.GUEST).accessToken();
-            response.sendRedirect(REDIRECT_URL + "?temp_token=" + tempToken);
+            response.sendRedirect(REDIRECT_URL + "/signup?temp_token=" + tempToken);
             return;
         }
 
@@ -65,7 +65,7 @@ public class Oauth2AuthenticationSuccessHandler implements AuthenticationSuccess
                 REFRESH_TIME
         );
 
-        response.sendRedirect(REDIRECT_URL + "?access_token=" + token.accessToken() + "&refresh_token=" + token.refreshToken());
+        response.sendRedirect(REDIRECT_URL + "/success?access_token=" + token.accessToken() + "&refresh_token=" + token.refreshToken());
     }
 
 
