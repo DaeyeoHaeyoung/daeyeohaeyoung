@@ -32,14 +32,18 @@ public class User extends BaseEntity {
     @Column(name = "role", nullable = false)
     private UserRole role;
 
+    @Column(name = "user_key", nullable = true)
+    private String userKey;
+
     @Builder
-    public User(Long id, String name, String email, String phoneNumber, String profileImage, UserRole role) {
+    public User(Long id, String name, String email, String phoneNumber, String profileImage, UserRole role, String userKey) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.phoneNumber = phoneNumber;
         this.profileImage = profileImage;
         this.role = role;
+        this.userKey = userKey;
     }
 
     public void update(String name) {

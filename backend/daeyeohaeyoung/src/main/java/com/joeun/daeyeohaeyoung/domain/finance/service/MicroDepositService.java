@@ -12,6 +12,7 @@ import com.joeun.daeyeohaeyoung.domain.finance.dto.MicroDeposit.VerifyMicroDepos
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.ApiHeader;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.HeaderFactory;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.SsafyAccountAuthClient;
+import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.DbAccountResolver;
 import feign.FeignException;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
