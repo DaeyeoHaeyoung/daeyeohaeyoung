@@ -4,7 +4,11 @@ import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.EscrowPurpose;
 import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.EscrowTxnType;
 import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus;
 import jakarta.persistence.*;
+import java.time.Instant;
 import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 @Getter
 @Setter
@@ -12,28 +16,22 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@EntityListeners(AuditingEntityListener.class)
 @Table(
     name = "escrow_ledger",
     indexes = {
-        @Index(name = "idx_ledger_payment", columnList = "paymentId"),
-        @Index(name = "idx_ledger_tenant", columnList = "universityId, organizationId"),
-        @Index(name = "idx_ledger_external_txn", columnList = "institutionTransactionUniqueNo"),
-        @Index(name = "idx_ledger_created_at", columnList = "createdAt")
+        @Index(name = "idx_ledger_created_at", columnList = "createdAt"),
+        @Index(name = "idx_ledger_sched", columnList = "scheduledReleaseAt,status,txnType")
     }
 )
-public class EscrowLedger extends BaseTimeEntity {
+public class EscrowLedger {
 
-  @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  /** 결제/대여 흐름 연결(필요 시만 사용) */
-  private Long paymentId;
+  /** 대여 ID (연체/정산 등 흐름 연결용) */
   private Long rentalId;
-
-  /** 테넌트/행위자 */
-  private Long universityId;
-  private Long organizationId;
-  private Long actorUserId; // SYSTEM 또는 사용자 ID
 
   /** 용도(사용료/연체료 등) */
   @Enumerated(EnumType.STRING)
@@ -50,23 +48,31 @@ public class EscrowLedger extends BaseTimeEntity {
   @Column(nullable = false, length = 20)
   private LedgerStatus status;
 
-  /** 금액(원 단위, 음수 사용 안 하고 의미는 txnType으로 구분 권장) */
+  /** 금액(원 단위, 음수 사용 금지 — 의미는 txnType으로 구분) */
   @Column(nullable = false)
   private Long amountWon;
 
-  /** 감사 메모 */
+  /* -------------------- 정산 스케줄/결과 -------------------- */
+
+  /** 정산 예정 시각(결제일 + 정책 예: 3일, 컷오프 반영 후 스냅샷) */
+  @Column
+  private Instant scheduledReleaseAt;
+
+  /** 실제 정산 성공 시각(배치 송금 성공 시 세팅) */
+  @Column
+  private Instant releasedAt;
+
+  /** 실패 사유(정산/환불 등 집행 실패 시 기록) */
   @Column(length = 300)
-  private String note;
+  private String failureReason;
 
-  /** 요청 멱등키(클라이언트 헤더) */
-  @Column(length = 64)
-  private String idemKey;
+  /* -------------------- 생성/수정(감사) -------------------- */
 
-  /** 외부(SSAFY) 거래번호 */
-  @Column(length = 64)
-  private String institutionTransactionUniqueNo;
+  @CreatedDate
+  @Column(nullable = false, updatable = false)
+  private Instant createdAt;
 
-  /** 동일 워크플로우 묶기(선택) */
-  @Column(length = 64)
-  private String correlationId;
+  @LastModifiedDate
+  @Column(nullable = false)
+  private Instant updatedAt;
 }
