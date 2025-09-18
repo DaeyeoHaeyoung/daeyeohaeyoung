@@ -1,0 +1,295 @@
+import React, { useState } from 'react';
+import {
+  View,
+  StyleSheet,
+  TouchableOpacity,
+  SafeAreaView,
+  ScrollView,
+} from 'react-native';
+import { useRouter } from 'expo-router';
+import { ChevronLeft, CheckCircle } from 'lucide-react-native';
+import Colors from '@/constants/Theme';
+import Button from '@/components/Button';
+import Stepper from '@/components/Stepper';
+import Input from '@/components/Input';
+import AppText from '@/components/AppText';
+import Header from '@/components/Header';
+
+const Text = AppText;
+
+export default function SignupScreen() {
+  const router = useRouter();
+  const [currentStep, setCurrentStep] = useState(1);
+  const totalSteps = 4;
+
+  const steps = [
+    {
+      id: 1,
+      title: '이메일 등록',
+      description: '계정 생성을 위한 이메일을 입력해주세요',
+    },
+    {
+      id: 2,
+      title: '전화번호 인증',
+      description: '본인 확인을 위한 전화번호 인증',
+    },
+    { id: 3, title: '계좌 등록', description: '안전한 거래를 위한 계좌 정보' },
+    {
+      id: 4,
+      title: '1원 송금 인증',
+      description: '계좌 확인을 위한 1원 송금 인증',
+    },
+  ];
+
+  const stepNames = ['이메일', '전화번호', '계좌등록', '송금인증'];
+
+  const handleNext = () => {
+    if (currentStep < totalSteps) {
+      setCurrentStep(currentStep + 1);
+    } else {
+      // 회원가입 완료 후 로그인 페이지로
+      router.replace('/login');
+    }
+  };
+
+  const handleBack = () => {
+    if (currentStep > 1) {
+      setCurrentStep(currentStep - 1);
+    } else {
+      router.back();
+    }
+  };
+
+  const renderStepContent = () => {
+    switch (currentStep) {
+      case 1:
+        return (
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>이메일 주소를 입력해주세요</Text>
+            <Text style={styles.stepDescription}>
+              로그인 시 사용할 이메일 주소를 입력해주세요
+            </Text>
+            <Input
+              placeholder="example@email.com"
+              variant="filled"
+              keyboardType="email-address"
+            />
+            <Text style={styles.helperText}>
+              • 올바른 이메일 형식으로 입력해주세요{'\n'}• 이메일 인증 메일이
+              발송됩니다
+            </Text>
+          </View>
+        );
+      case 2:
+        return (
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>전화번호를 입력해주세요</Text>
+            <Text style={styles.stepDescription}>
+              본인 확인을 위한 휴대폰 번호를 입력해주세요
+            </Text>
+            <Input
+              placeholder="010-1234-5678"
+              variant="filled"
+              keyboardType="phone-pad"
+            />
+            <Button
+              title="인증번호 발송"
+              onPress={() => {}}
+              variant="primary"
+              size="small"
+              fullWidth
+            />
+            <Input
+              placeholder="인증번호 6자리"
+              variant="filled"
+              keyboardType="numeric"
+              maxLength={6}
+            />
+            <Text style={styles.helperText}>
+              • SMS로 인증번호가 발송됩니다{'\n'}• 3분 내에 입력해주세요
+            </Text>
+          </View>
+        );
+      case 3:
+        return (
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>계좌 정보를 입력해주세요</Text>
+            <Text style={styles.stepDescription}>
+              안전한 거래를 위한 본인 명의 계좌를 등록해주세요
+            </Text>
+            <Input
+              label="은행 선택"
+              placeholder="은행을 선택해주세요"
+              variant="filled"
+            />
+
+            <Input
+              label="계좌번호"
+              placeholder="계좌번호를 입력해주세요"
+              variant="filled"
+              keyboardType="numeric"
+            />
+
+            <Input
+              label="예금주명"
+              placeholder="예금주명을 입력해주세요"
+              variant="filled"
+            />
+            <Text style={styles.helperText}>
+              • 본인 명의 계좌만 등록 가능합니다{'\n'}• 입력한 정보는 암호화되어
+              안전하게 보관됩니다
+            </Text>
+          </View>
+        );
+      case 4:
+        return (
+          <View style={styles.stepContent}>
+            <Text style={styles.stepTitle}>1원 송금 인증</Text>
+            <Text style={styles.stepDescription}>
+              계좌 확인을 위해 1원을 송금해드렸습니다
+            </Text>
+            <View style={styles.verificationCard}>
+              <CheckCircle size={48} color={Colors.primary} />
+              <Text style={styles.verificationTitle}>송금 완료!</Text>
+              <Text style={styles.verificationText}>
+                입력하신 계좌로 1원을 송금했습니다.{'\n'}
+                입금자명을 확인해주세요.
+              </Text>
+            </View>
+            <Input
+              label="입금자명"
+              placeholder="입금자명을 입력해주세요"
+              variant="filled"
+            />
+            <Text style={styles.helperText}>
+              • 통장 또는 앱에서 입금자명을 확인해주세요{'\n'}• 인증 완료 후
+              1원은 자동 환불됩니다
+            </Text>
+          </View>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Header
+        title="회원가입"
+        left={
+          <TouchableOpacity style={styles.backButton} onPress={handleBack}>
+            <ChevronLeft size={24} color="#333333" />
+          </TouchableOpacity>
+        }
+      />
+
+      {/* 진행률 */}
+      <Stepper steps={stepNames} currentStep={currentStep - 1} />
+
+      {/* 단계 정보 */}
+      <View style={styles.stepInfo}>
+        <Text style={styles.stepNumber}>STEP {currentStep}</Text>
+        <Text style={styles.stepTitleMain}>{steps[currentStep - 1].title}</Text>
+        <Text style={styles.stepDescriptionMain}>
+          {steps[currentStep - 1].description}
+        </Text>
+      </View>
+
+      {/* 컨텐츠 */}
+      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+        {renderStepContent()}
+      </ScrollView>
+
+      {/* 하단 버튼 */}
+      <View style={styles.bottomContainer}>
+        <Button
+          title={currentStep === totalSteps ? '회원가입 완료' : '다음'}
+          onPress={handleNext}
+          variant="primary"
+          size="large"
+          fullWidth
+        />
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  backButton: {
+    padding: 8,
+  },
+  stepInfo: {
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+  },
+  stepNumber: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginBottom: 4,
+  },
+  stepTitleMain: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  stepDescriptionMain: {
+    fontSize: 16,
+    color: '#666666',
+    lineHeight: 24,
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 20,
+  },
+  stepContent: {
+    paddingBottom: 40,
+  },
+  stepTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  stepDescription: {
+    fontSize: 16,
+    color: '#666666',
+    marginBottom: 24,
+    lineHeight: 24,
+  },
+  verificationCard: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 16,
+    padding: 24,
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  verificationTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginTop: 12,
+    marginBottom: 8,
+  },
+  verificationText: {
+    fontSize: 14,
+    color: '#666666',
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+  helperText: {
+    fontSize: 14,
+    color: '#9CA3AF',
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  bottomContainer: {
+    padding: 20,
+    paddingBottom: 40,
+  },
+});
