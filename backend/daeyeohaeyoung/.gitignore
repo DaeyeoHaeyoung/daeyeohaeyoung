@@ -35,3 +35,7 @@ out/
 
 ### VS Code ###
 .vscode/
+
+# security keys
+src/main/resources/*.p12
+src/main/resources/*.jks
