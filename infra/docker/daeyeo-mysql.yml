@@ -1,7 +1,6 @@
 version: '3.8'
 
 services:
-
   daeyeo-mysql:
     image: mysql:latest
     container_name: daeyeo-mysql
@@ -23,25 +22,7 @@ services:
     networks:
       - daeyeo-network
 
-  daeyeo-adminer:
-    image: adminer:latest
-    container_name: daeyeo-adminer
-    environment:
-      ADMINER_DEFAULT_SERVER: daeyeo-mysql
-    ports:
-      - "18080:8080"
-    networks:
-      - daeyeo-network
-
-  daeyeo-redis:
-    image: redis:latest
-    container_name: daeyeo-redis
-    ports:
-      - "6379:6379"
-    networks:
-      - daeyeo-network
-    restart: unless-stopped
-
 networks:
   daeyeo-network:
     driver: bridge
+
