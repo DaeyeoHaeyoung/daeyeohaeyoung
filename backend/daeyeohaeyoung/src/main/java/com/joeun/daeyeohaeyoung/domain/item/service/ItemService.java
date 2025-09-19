@@ -36,6 +36,8 @@ public class ItemService {
                 .dailyRentAmount(req.dailyRentAmount())
                 .damageCompAmount(req.damageCompAmount())
                 .lateFeeAmt(req.lateFeeAmt())
+                .latitude(req.location().lat())
+                .longitude(req.location().lng())
                 .imageKey(req.imageKey())
                 .status(ItemStatus.AVAILABLE)
                 .build();
@@ -83,7 +85,7 @@ public class ItemService {
         Item updated = item.applyUpdate(
                 req.title(), req.name(), req.description(),
                 req.dailyRentAmount(), req.damageCompAmount(), req.lateFeeAmt(),
-                req.imageKey(), req.status()
+                req.imageKey(), req.status(),req.location().lat(), req.location().lng()
         );
 
         return ItemResponse.from(itemRepository.save(updated));

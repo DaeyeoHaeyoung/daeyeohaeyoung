@@ -4,6 +4,8 @@ import com.joeun.daeyeohaeyoung.domain.item.entity.Item;
 import com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import static com.joeun.daeyeohaeyoung.domain.item.entity.QItem.item;
+
 @Schema(description = "아이템 응답")
 public record ItemResponse(
         Long id,
@@ -17,6 +19,7 @@ public record ItemResponse(
         String imageKey,
         String imageUrl,
         ItemStatus status,
+        Location location,
         String createdAt,
         String updatedAt
 ) {
@@ -36,6 +39,7 @@ public record ItemResponse(
                 e.getImageKey(),
                 imageUrl,
                 e.getStatus(),
+                new Location(e.getLatitude(), e.getLongitude()),
                 e.getCreatedAt() == null ? null : e.getCreatedAt().toString(),
                 e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString()
         );
