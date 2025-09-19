@@ -6,6 +6,6 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserBankAccountRepository extends JpaRepository<UserBankAccount, Long> {
-  List<UserBankAccount> findByUserId(Long userId);
+  Optional<UserBankAccount> findByUserId(Long userId);
   Optional<UserBankAccount> findByAccountNo(String accountNo);
 }
