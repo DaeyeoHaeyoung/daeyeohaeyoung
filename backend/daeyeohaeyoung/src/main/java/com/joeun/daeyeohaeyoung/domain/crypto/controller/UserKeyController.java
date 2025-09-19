@@ -27,9 +27,8 @@ public class UserKeyController {
     @Operation(summary = "사용자 공개키 등록", description = "RSA-PSS(SHA-256) 공개키(SPKI PEM)를 등록합니다.")
     @PostMapping("/register")
     public ApiResponse<UserKeyRegisterResponse> register(
-            @RequestBody UserKeyRegisterRequest request) {
-//        Long userId = userDetails.getId();
-        Long userId = 1L;
+            @RequestBody UserKeyRegisterRequest request,@AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getId();
         UserKeyRegisterResponse res = service.register(userId, request);
         return ApiResponse.ok(CryptoCode.REGISTER_USER_KEY, res);
     }
