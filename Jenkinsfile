@@ -68,8 +68,7 @@ pipeline {
                   [ -f docker-compose.yml ] || { echo "docker-compose.yml not found"; exit 2; }
 
                   echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin || true
-                  IMAGE="$FULL_IMAGE" docker compose pull daeyeo-app
-                  IMAGE="$FULL_IMAGE" docker compose up -d --no-deps daeyeo-app
+                  IMAGE="$FULL_IMAGE" make up-app
 
                   for i in $(seq 1 12); do
                     status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' daeyeo-app || echo none)
