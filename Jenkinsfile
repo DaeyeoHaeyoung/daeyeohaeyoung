@@ -59,25 +59,30 @@ pipeline {
                 ? "${env.REGISTRY}/${env.IMAGE_NAME}:${TAG}"
                 : "${env.IMAGE_NAME}:${TAG}"
               withEnv(["FULL_IMAGE=${img}"]) {
-                sh '''
-                  set -eux
-                  ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" \
-                    "DOCKER_USER='$DOCKER_USER' DOCKER_PWD='$DOCKER_PWD' FULL_IMAGE='$FULL_IMAGE' bash -s" <<'EOS'
-                  set -eux
-                  cd /home/ubuntu/app
-                  [ -f docker-compose.yml ] || { echo "docker-compose.yml not found"; exit 2; }
+                  sh '''
+                    set -eux
+                    ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST" \
+                      "DOCKER_USER='$DOCKER_USER' DOCKER_PWD='$DOCKER_PWD' FULL_IMAGE='$FULL_IMAGE' bash -s" <<'EOS'
+                    set -eux
+                    cd /home/ubuntu/app
+                    [ -f Makefile ] || { echo "Makefile not found"; exit 2; }
 
-                  echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin || true
-                  IMAGE="$FULL_IMAGE" make up-app
+                    # Docker Hub 로그인
+                    echo "$DOCKER_PWD" | docker login -u "$DOCKER_USER" --password-stdin || true
 
-                  for i in $(seq 1 12); do
-                    status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' daeyeo-app || echo none)
-                    [ "$status" = "healthy" ] && { echo 'App is healthy.'; exit 0; }
-                    echo "Waiting health... ($i)"; sleep 5
-                  done
-                  echo 'Health check failed' >&2; exit 1
-    EOS
-                '''
+                    # 새 이미지로 daeyeo-app만 재시작
+                    IMAGE="$FULL_IMAGE" make up-app
+
+                    # Health Check: 최대 1분 동안 확인
+                    for i in $(seq 1 12); do
+                      status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' daeyeo-app || echo none)
+                      [ "$status" = "healthy" ] && { echo 'App is healthy.'; exit 0; }
+                      echo "Waiting health... ($i)"; sleep 5
+                    done
+
+                    echo 'Health check failed' >&2; exit 1
+              EOS
+                  '''
               }
             }
           }
