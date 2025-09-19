@@ -2,17 +2,9 @@ import React from 'react';
 import { View, StyleSheet, Image } from 'react-native';
 import { MapPin, Clock, Star } from 'lucide-react-native';
 import AppText from './AppText';
+import { User } from '@/stores/userStore';
 
 const Text = AppText;
-
-interface User {
-  name: string;
-  profileImage: string;
-  location: string;
-  joinDate: string;
-  rating: string;
-  reviewCount: number;
-}
 
 interface ProfileSectionProps {
   user: User;
@@ -48,7 +40,7 @@ export default function ProfileSection({
               <View style={styles.locationContainer}>
                 <MapPin size={14} color="#6B7280" />
                 <Text variant="body" color="secondary" style={styles.location}>
-                  {user.location}
+                  {user.location || '위치 미설정'}
                 </Text>
               </View>
               <View style={styles.joinDateContainer}>
@@ -58,7 +50,7 @@ export default function ProfileSection({
                   color="secondary"
                   style={styles.joinDate}
                 >
-                  {user.joinDate} 가입
+                  {user.joinDate || '가입일 미설정'} 가입
                 </Text>
               </View>
             </>
@@ -69,14 +61,14 @@ export default function ProfileSection({
             <View style={styles.ratingContainer}>
               <Star size={16} color="#FFD700" fill="#FFD700" />
               <Text variant="body" weight="semibold" style={styles.rating}>
-                {user.rating}
+                {user.rating || '0.0'}
               </Text>
               <Text
                 variant="caption"
                 color="secondary"
                 style={styles.reviewCount}
               >
-                ({user.reviewCount}개 후기)
+                ({user.reviewCount || 0}개 후기)
               </Text>
             </View>
           </View>
@@ -88,14 +80,14 @@ export default function ProfileSection({
           <View style={styles.ratingContainer}>
             <Star size={16} color="#FFD700" fill="#FFD700" />
             <Text variant="body" weight="semibold" style={styles.rating}>
-              {user.rating}
+              {user.rating || '0.0'}
             </Text>
             <Text
               variant="caption"
               color="secondary"
               style={styles.reviewCount}
             >
-              ({user.reviewCount}개 후기)
+              ({user.reviewCount || 0}개 후기)
             </Text>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import React, { ReactNode } from 'react';
+import { ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
@@ -62,7 +62,7 @@ export const useUserStore = create<UserState>()(
 );
 
 export function UserProvider({ children }: { children: ReactNode }) {
-  return <React.Fragment>{children}</React.Fragment>;
+  return children;
 }
 
 export function useUser() {

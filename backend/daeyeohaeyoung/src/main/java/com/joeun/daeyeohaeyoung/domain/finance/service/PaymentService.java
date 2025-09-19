@@ -6,9 +6,16 @@ import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldRequest;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldResponse;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Transfer.TransferRequest;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Transfer.TransferResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.entity.EscrowLedger;
+import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.EscrowPurpose;
+import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.EscrowTxnType;
+import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.ApiHeader;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.HeaderFactory;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.SsafyDemandDepositClient;
+import com.joeun.daeyeohaeyoung.domain.finance.repository.EscrowLedgerRepository;
+import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.AccountResolver;
+import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.UserKeyResolver;
 import feign.FeignException;
 import java.time.Instant;
 import lombok.RequiredArgsConstructor;
@@ -22,21 +29,16 @@ public class PaymentService {
   private final SsafyDemandDepositClient ssafyClient;
   private final HeaderFactory headerFactory;
 
+  private final EscrowLedgerRepository escrowLedgerRepository;
+
   // yml 직접 주입
   @Value("${ssafy.institution-code}")   private String institutionCode;
   @Value("${ssafy.fintech-app-no}")     private String fintechAppNo;
   @Value("${ssafy.api-key}")            private String apiKey;
   @Value("${ssafy.escrow.account-no}")  private String escrowAccountNo;
 
-  // --- mock resolver 대체: 간단 매핑 ---
-  private String resolveWithdrawalAccountNo(Long payerUserId) {
-    // 실제에선 DB 조회; 지금은 mock
-    return "0018494690545870";
-  }
-  private String resolveUserKey(Long payerUserId) {
-    // 실제에선 사용자별 SSAFY userKey; 지금은 고정 키 사용
-    return "62ac7f9a-e3d9-498f-9509-193c9f5ad89c";
-  }
+  private final AccountResolver accountResolver;   // 출금계좌 번호 조회용
+  private final UserKeyResolver userKeyResolver;   // SSAFY userKey 조회용
 
   public CreateHoldResponse createHold(CreateHoldRequest req) {
     // 1) 검증
@@ -45,9 +47,11 @@ public class PaymentService {
       throw new IllegalArgumentException("invalid request");
     }
 
+    final Long payerUserId = req.getPayerUserId();
+
     // 2) mock 매핑
-    String withdrawalAccountNo = resolveWithdrawalAccountNo(req.getPayerUserId());
-    String userKey = resolveUserKey(req.getPayerUserId());
+    String withdrawalAccountNo = accountResolver.resolveWithdrawalAccountNo(payerUserId);
+    String userKey = userKeyResolver.resolve(payerUserId);
 
     // 3) SSAFY Header
     ApiHeader header = headerFactory.transferHeader(userKey);
@@ -70,12 +74,24 @@ public class PaymentService {
       if (sResp != null && sResp.getHeader() != null
           && "H0000".equals(sResp.getHeader().getResponseCode())) {
 
+        EscrowLedger ledger = escrowLedgerRepository.save(
+            EscrowLedger.builder()
+                .rentalId(req.getRentalId())
+                .purpose(EscrowPurpose.RENT)
+                .txnType(EscrowTxnType.HOLD)
+                .status(LedgerStatus.POSTED)
+                .amountWon(req.getAmount())
+                .scheduledReleaseAt(null)
+                .releasedAt(null)
+                .failureReason(null)
+                .build()
+        );
+
         String nowIso = Instant.now().toString();
-        long fakeHoldLedgerId = System.currentTimeMillis();
 
         return CreateHoldResponse.builder()
             .data(new CreateHoldResponse.DataBody(
-                fakeHoldLedgerId,
+                ledger.getId(),
                 req.getRentalId(),
                 req.getPayerUserId(),
                 "RENTAL_FEE",
@@ -92,9 +108,22 @@ public class PaymentService {
             ? sResp.getHeader().getResponseMessage()
             : "Unknown error";
 
+        EscrowLedger failed = escrowLedgerRepository.save(
+            EscrowLedger.builder()
+                .rentalId(req.getRentalId())
+                .purpose(EscrowPurpose.RENT)
+                .txnType(EscrowTxnType.HOLD)
+                .status(LedgerStatus.FAILED)
+                .amountWon(req.getAmount())
+                .scheduledReleaseAt(null)
+                .releasedAt(null)
+                .failureReason(msg)
+                .build()
+        );
+
         return CreateHoldResponse.builder()
             .data(new CreateHoldResponse.DataBody(
-                null,
+                failed.getId(),
                 req.getRentalId(),
                 req.getPayerUserId(),
                 "RENTAL_FEE",
@@ -122,9 +151,22 @@ public class PaymentService {
         }
       } catch (Exception ignore) { }
 
+      EscrowLedger failed = escrowLedgerRepository.save(
+          EscrowLedger.builder()
+              .rentalId(req.getRentalId())
+              .purpose(EscrowPurpose.RENT)
+              .txnType(EscrowTxnType.HOLD)
+              .status(LedgerStatus.FAILED)
+              .amountWon(req.getAmount())
+              .scheduledReleaseAt(null)
+              .releasedAt(null)
+              .failureReason(msg)
+              .build()
+      );
+
       return CreateHoldResponse.builder()
           .data(new CreateHoldResponse.DataBody(
-              null,
+              failed.getId(),
               req.getRentalId(),
               req.getPayerUserId(),
               "RENTAL_FEE",
@@ -138,9 +180,23 @@ public class PaymentService {
           .build();
 
     } catch (RuntimeException ex) {
+
+      EscrowLedger failed = escrowLedgerRepository.save(
+          EscrowLedger.builder()
+              .rentalId(req.getRentalId())
+              .purpose(EscrowPurpose.RENT)
+              .txnType(EscrowTxnType.HOLD)
+              .status(LedgerStatus.FAILED)
+              .amountWon(req.getAmount())
+              .scheduledReleaseAt(null)
+              .releasedAt(null)
+              .failureReason(ex.getMessage())
+              .build()
+      );
+
       return CreateHoldResponse.builder()
           .data(new CreateHoldResponse.DataBody(
-              null,
+              failed.getId(),
               req.getRentalId(),
               req.getPayerUserId(),
               "RENTAL_FEE",

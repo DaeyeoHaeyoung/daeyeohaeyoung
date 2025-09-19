@@ -29,7 +29,7 @@ public class HeaderFactory {
 
   public ApiHeader checkAuthCodeHeader() {
     ApiHeader h = base("checkAuthCode", "checkAuthCode");
-    h.setUserKey(microDepositFixedUserKey); // ✅ userKey 별도 필드에 세팅
+    h.setUserKey(microDepositFixedUserKey);
     return h;
   }
 
@@ -37,6 +37,13 @@ public class HeaderFactory {
     ApiHeader h = base("updateDemandDepositAccountTransfer",
         "updateDemandDepositAccountTransfer");
     h.setUserKey(userKey);
+    return h;
+  }
+
+  public ApiHeader memberSearchHeader() {
+    // SSAFY 문서 기준: 회원 조회는 별도의 userKey가 필요 없음
+    ApiHeader h = base("memberSearch", "memberSearch");
+    // userKey는 세팅하지 않음
     return h;
   }
 
