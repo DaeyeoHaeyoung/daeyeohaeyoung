@@ -5,6 +5,7 @@ import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.EscrowTxnType;
 import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus;
 import jakarta.persistence.*;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -56,11 +57,7 @@ public class EscrowLedger {
 
   /** 정산 예정 시각(결제일 + 정책 예: 3일, 컷오프 반영 후 스냅샷) */
   @Column
-  private Instant scheduledReleaseAt;
-
-  /** 실제 정산 성공 시각(배치 송금 성공 시 세팅) */
-  @Column
-  private Instant releasedAt;
+  private LocalDateTime scheduledReleaseAt;
 
   /** 실패 사유(정산/환불 등 집행 실패 시 기록) */
   @Column(length = 300)
@@ -70,9 +67,9 @@ public class EscrowLedger {
 
   @CreatedDate
   @Column(nullable = false, updatable = false)
-  private Instant createdAt;
+  private LocalDateTime createdAt;
 
   @LastModifiedDate
   @Column(nullable = false)
-  private Instant updatedAt;
+  private LocalDateTime updatedAt;
 }

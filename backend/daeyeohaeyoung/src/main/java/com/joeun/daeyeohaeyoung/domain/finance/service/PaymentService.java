@@ -18,7 +18,13 @@ import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.AccountResolver;
 import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.UserKeyResolver;
 import feign.FeignException;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.TimeZone;
 import lombok.RequiredArgsConstructor;
+import org.apache.hc.client5.http.HttpResponseException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -44,6 +50,9 @@ public class PaymentService {
     // 1) 검증
     if (req.getRentalId() == null || req.getPayerUserId() == null ||
         req.getAmount() == null || req.getAmount() <= 0) {
+      throw new IllegalArgumentException("invalid request");
+    }
+    if (escrowLedgerRepository.existsByRentalIdAndTxnType(req.getRentalId(), EscrowTxnType.HOLD)) {
       throw new IllegalArgumentException("invalid request");
     }
 
@@ -74,6 +83,9 @@ public class PaymentService {
       if (sResp != null && sResp.getHeader() != null
           && "H0000".equals(sResp.getHeader().getResponseCode())) {
 
+        ZoneId KST = ZoneId.of("Asia/Seoul");
+        LocalDateTime scheduledReleaseAt = LocalDateTime.now(KST).plusDays(3);
+
         EscrowLedger ledger = escrowLedgerRepository.save(
             EscrowLedger.builder()
                 .rentalId(req.getRentalId())
@@ -81,8 +93,7 @@ public class PaymentService {
                 .txnType(EscrowTxnType.HOLD)
                 .status(LedgerStatus.POSTED)
                 .amountWon(req.getAmount())
-                .scheduledReleaseAt(null)
-                .releasedAt(null)
+                .scheduledReleaseAt(scheduledReleaseAt)
                 .failureReason(null)
                 .build()
         );
@@ -104,9 +115,19 @@ public class PaymentService {
             ))
             .build();
       } else {
-        String msg = sResp != null && sResp.getHeader() != null
-            ? sResp.getHeader().getResponseMessage()
-            : "Unknown error";
+
+        String msg = "Unknown error";
+        if (sResp != null) {
+          if (sResp.getHeader() != null) {
+            String code = sResp.getHeader().getResponseCode();
+            String m = sResp.getHeader().getResponseMessage();
+            if (m != null && !m.isBlank()) {
+              msg = (code != null && !code.isBlank()) ? code + " " + m : m;
+            } else if (code != null && !code.isBlank()) {
+              msg = code;
+            }
+          }
+        }
 
         EscrowLedger failed = escrowLedgerRepository.save(
             EscrowLedger.builder()
@@ -116,7 +137,6 @@ public class PaymentService {
                 .status(LedgerStatus.FAILED)
                 .amountWon(req.getAmount())
                 .scheduledReleaseAt(null)
-                .releasedAt(null)
                 .failureReason(msg)
                 .build()
         );
@@ -138,48 +158,39 @@ public class PaymentService {
       }
 
     } catch (FeignException ex) {
-      String msg = "Unknown error";
-      try {
-        String body = ex.contentUTF8();
-        ObjectMapper om = new ObjectMapper();
-        JsonNode node = om.readTree(body);
+    String msg = "Unknown error";
+    try {
+      String body = ex.contentUTF8();
+      ObjectMapper om = new ObjectMapper();
+      JsonNode node = om.readTree(body);
+      msg = node.path("responseCode").asText("") + " " +
+          node.path("responseMessage").asText("Unknown error");
+    } catch (Exception ignore) {}
 
-        if (node.has("Header")) {
-          msg = node.path("Header").path("responseMessage").asText("Unknown error");
-        } else if (node.has("message")) {
-          msg = node.path("message").asText("Unknown error");
-        }
-      } catch (Exception ignore) { }
+    EscrowLedger failed = escrowLedgerRepository.save(
+        EscrowLedger.builder()
+            .rentalId(req.getRentalId())
+            .purpose(EscrowPurpose.RENT)
+            .txnType(EscrowTxnType.HOLD)
+            .status(LedgerStatus.FAILED)
+            .amountWon(req.getAmount())
+            .failureReason(msg)
+            .build()
+    );
 
-      EscrowLedger failed = escrowLedgerRepository.save(
-          EscrowLedger.builder()
-              .rentalId(req.getRentalId())
-              .purpose(EscrowPurpose.RENT)
-              .txnType(EscrowTxnType.HOLD)
-              .status(LedgerStatus.FAILED)
-              .amountWon(req.getAmount())
-              .scheduledReleaseAt(null)
-              .releasedAt(null)
-              .failureReason(msg)
-              .build()
-      );
-
-      return CreateHoldResponse.builder()
-          .data(new CreateHoldResponse.DataBody(
-              failed.getId(),
-              req.getRentalId(),
-              req.getPayerUserId(),
-              "RENTAL_FEE",
-              req.getAmount(),
-              "FAILED",
-              null,
-              null,
-              null,
-              msg
-          ))
-          .build();
-
-    } catch (RuntimeException ex) {
+    return CreateHoldResponse.builder()
+        .data(new CreateHoldResponse.DataBody(
+            failed.getId(),
+            req.getRentalId(),
+            req.getPayerUserId(),
+            "RENTAL_FEE",
+            req.getAmount(),
+            "FAILED",
+            null, null, null,
+            msg
+        ))
+        .build();
+  }catch (RuntimeException ex) {
 
       EscrowLedger failed = escrowLedgerRepository.save(
           EscrowLedger.builder()
@@ -189,7 +200,6 @@ public class PaymentService {
               .status(LedgerStatus.FAILED)
               .amountWon(req.getAmount())
               .scheduledReleaseAt(null)
-              .releasedAt(null)
               .failureReason(ex.getMessage())
               .build()
       );

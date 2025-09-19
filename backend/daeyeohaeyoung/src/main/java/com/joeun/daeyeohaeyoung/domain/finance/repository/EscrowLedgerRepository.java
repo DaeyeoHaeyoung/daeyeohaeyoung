@@ -16,4 +16,6 @@ public interface EscrowLedgerRepository extends JpaRepository<EscrowLedger, Long
   List<EscrowLedger> findTop100ByTxnTypeAndStatusAndScheduledReleaseAtLessThanEqualOrderByScheduledReleaseAtAsc(
       EscrowTxnType txnType, LedgerStatus status, Instant now
   );
+
+  boolean existsByRentalIdAndTxnType(Long rentalId, EscrowTxnType escrowTxnType);
 }
