@@ -13,5 +13,6 @@ public record ItemCreateRequest(
         @NotNull @PositiveOrZero Long dailyRentAmount,
         @NotNull @PositiveOrZero Long damageCompAmount,
         @NotNull @PositiveOrZero Long lateFeeAmt,
-        String imageKey
+        String imageKey,
+        @NotNull Location location
 ) {}
