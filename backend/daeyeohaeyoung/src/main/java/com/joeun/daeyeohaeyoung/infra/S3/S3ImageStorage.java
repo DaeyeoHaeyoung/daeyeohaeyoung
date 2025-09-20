@@ -1,4 +1,4 @@
-package com.joeun.daeyeohaeyoung.global.adapter.S3;
+package com.joeun.daeyeohaeyoung.infra.S3;
 
 import com.joeun.daeyeohaeyoung.domain.file.exception.FileException;
 import com.joeun.daeyeohaeyoung.domain.file.web.FileErrCode;

@@ -25,6 +25,7 @@ import com.joeun.daeyeohaeyoung.domain.rental.web.RentalErrCode;
 import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
 import com.joeun.daeyeohaeyoung.global.util.TokenUtil;
+import com.joeun.daeyeohaeyoung.infra.S3.S3ImageMetaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,8 @@ public class RentalService {
     private final ServerSigner serverSigner;
     @Value("${qr.deep-link-prefix:daeyo://qr?token=}")
     private String deepLinkPrefix;
+
+    private final S3ImageMetaService s3ImageMetaService;
 
     // 1) QR 스캔 → PENDING_SIGN 생성 + 서명 업로드 presign 함께 응답
     @Transactional
@@ -306,10 +309,9 @@ public class RentalService {
     }
 
     private RentalContractPayload.ImageMeta s3QueryImageMeta(String imageKey) {
-        // S3 HEAD Object 등으로 메타 조회하여 채우세요
-        return new RentalContractPayload.ImageMeta(
-                "daeyeo-item", imageKey, "v123", "abc123...", 12345L, "image/png"
-        );
+        // bucket 은 config 또는 imageKey 파싱으로 결정
+        String bucket = "daeyo-item";
+        return s3ImageMetaService.headObject(bucket, imageKey);
     }
 
     private static byte[] hexToBytes(String hex) {
