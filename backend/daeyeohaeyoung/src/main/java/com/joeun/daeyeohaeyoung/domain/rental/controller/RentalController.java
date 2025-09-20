@@ -2,10 +2,7 @@ package com.joeun.daeyeohaeyoung.domain.rental.controller;
 
 import com.joeun.daeyeohaeyoung.domain.file.web.FileCode;
 import com.joeun.daeyeohaeyoung.domain.rental.api.RentalApi;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanRequest;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanResponse;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.RentalResponse;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.SignCommitRequest;
+import com.joeun.daeyeohaeyoung.domain.rental.dto.*;
 import com.joeun.daeyeohaeyoung.domain.rental.service.RentalService;
 import com.joeun.daeyeohaeyoung.domain.rental.web.RentalCode;
 import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
@@ -31,7 +28,7 @@ public class RentalController implements RentalApi {
     ) {
         Long userId = userDetails.getId();
         PickupScanResponse res = rentalService.scanPickup(req.token(), userId, req.filename());
-        return ApiResponse.ok(RentalCode.PICKUP_SCANNED, res);
+        return ApiResponse.ok(RentalCode.DRAFT_CREATED, res);
     }
 
     // 2) 전자서명 제출(presign으로 업로드 후 imageKey만 전달)
@@ -45,6 +42,17 @@ public class RentalController implements RentalApi {
         Long userId = userDetails.getId();
         RentalResponse res = rentalService.submitSignature(rentalId, request, userId);
         return ApiResponse.ok(RentalCode.SIGNED_ACTIVATED, res);
+    }
+
+    @PostMapping("/draft")
+    @Override
+    public ApiResponse<SellerDraftResponse> createDraft(
+            @RequestBody SellerDraftRequest request
+    ) {
+//        Long sellerId = userDetails.getId();
+        Long sellerId = 1L;
+        SellerDraftResponse res = rentalService.createDraft(request, sellerId);
+        return ApiResponse.ok(RentalCode.DRAFT_CREATED, res);
     }
 
 }

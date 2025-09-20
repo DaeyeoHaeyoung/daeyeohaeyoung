@@ -12,12 +12,11 @@ import com.joeun.daeyeohaeyoung.domain.qr.entity.QrToken;
 import com.joeun.daeyeohaeyoung.domain.qr.repository.QrTokenRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.contract.ContractSnapshotService;
 import com.joeun.daeyeohaeyoung.domain.rental.contract.RentalContractPayload;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanResponse;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.RentalResponse;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.SignCommitRequest;
+import com.joeun.daeyeohaeyoung.domain.rental.dto.*;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.Rental;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalContractSignature;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus;
+import com.joeun.daeyeohaeyoung.domain.rental.entity.Signature;
 import com.joeun.daeyeohaeyoung.domain.rental.exception.RentalException;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalContractSignatureRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalRepository;
@@ -27,6 +26,7 @@ import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
 import com.joeun.daeyeohaeyoung.global.util.TokenUtil;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,7 +53,8 @@ public class RentalService {
     private final ContractSnapshotService contractSnapshotService;
     private final UserPublicKeyService userPublicKeyService;
     private final ServerSigner serverSigner;
-
+    @Value("${qr.deep-link-prefix:daeyo://qr?token=}")
+    private String deepLinkPrefix;
 
     // 1) QR 스캔 → PENDING_SIGN 생성 + 서명 업로드 presign 함께 응답
     @Transactional
@@ -223,7 +224,68 @@ public class RentalService {
         return RentalResponse.from(rental, item);
     }
 
-    // ── helpers (실제 구현체로 바꿔서 둡니다)
+    @Transactional
+    public SellerDraftResponse createDraft(SellerDraftRequest req, Long sellerId) {
+        // 1. 아이템 확인 및 잠금
+        Item item = itemRepository.findByIdForUpdate(req.itemId())
+                .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
+        if (item.getStatus() != ItemStatus.AVAILABLE) {
+            throw new RentalException(RentalErrCode.ITEM_NOT_AVAILABLE);
+        }
+
+        // 2. Rental 엔티티 생성 (PENDING_SIGN)
+        Rental rental = Rental.builder()
+                .itemId(item.getId())
+                .sellerId(sellerId)
+                .renterId(null)
+                .dueAt(req.dueAt())
+                .dailyRentAmount(req.dailyRentAmount())
+                .lateFeeAmt(req.lateFeeAmt())
+                .damageCompAmount(req.damageCompAmount())
+                .totalRentAmount(0L)
+                .status(RentalStatus.PENDING_SIGN)
+                .build();
+        rentalRepository.save(rental);
+
+        // 3. 판매자 서명 기록 (전자서명 + 손서명 이미지)
+        if (req.userSigB64u() != null && !req.userSigB64u().isBlank()) {
+            // 공개키 확인 후 전자서명 저장
+            // userPublicKeyService.getActiveKey(sellerId, req.kid()) ...
+        }
+        if (req.imageKey() != null && !req.imageKey().isBlank()) {
+            Signature sign = Signature.builder()
+                    .rentalId(rental.getId())
+                    .signerUserId(sellerId)
+                    .imageKey(req.imageKey())
+                    .build();
+            signatureRepository.save(sign);
+        }
+
+        // 4. QR 발급
+        String jti = UUID.randomUUID().toString();
+        String qrUrl = deepLinkPrefix + jti;
+        LocalDateTime expiresAt = LocalDateTime.now().plusSeconds(180);
+
+        QrToken qr = QrToken.builder()
+                .jti(jti)
+                .act(QrAct.PICKUP)
+                .tokenHash(TokenUtil.sha256(jti))
+                .itemId(item.getId())
+                .proposedDueAt(req.dueAt())
+                .ttlSeconds(180)
+                .expiresAt(expiresAt)
+                .issuedByUserId(sellerId)
+                .issuedAt(LocalDateTime.now())
+                .rentalId(rental.getId())
+                .build();
+        qrTokenRepository.save(qr);
+
+        return new SellerDraftResponse(rental.getId(), qrUrl, expiresAt);
+    }
+
+
+
+
     private RentalContractPayload.ImageMeta s3QueryImageMeta(String imageKey) {
         // S3 HEAD Object 등으로 메타 조회하여 채우세요
         return new RentalContractPayload.ImageMeta(

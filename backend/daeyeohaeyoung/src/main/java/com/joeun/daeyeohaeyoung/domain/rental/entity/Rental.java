@@ -35,7 +35,7 @@ public class Rental {
     @Column(name = "seller_id", nullable = false)
     private Long sellerId;
 
-    @Column(name = "renter_id", nullable = false)
+    @Column(name = "renter_id", nullable = true)
     private Long renterId;
 
     @Column(name = "start_at")

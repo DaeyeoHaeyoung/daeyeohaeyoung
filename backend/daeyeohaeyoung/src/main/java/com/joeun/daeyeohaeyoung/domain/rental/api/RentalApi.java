@@ -1,15 +1,13 @@
 package com.joeun.daeyeohaeyoung.domain.rental.api;
 
-import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanRequest;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanResponse;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.RentalResponse;
-import com.joeun.daeyeohaeyoung.domain.rental.dto.SignCommitRequest;
+import com.joeun.daeyeohaeyoung.domain.rental.dto.*;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -126,5 +124,31 @@ public interface RentalApi {
             @Parameter(description = "대여 ID", example = "42") Long rentalId,
             SignCommitRequest request,
             @Parameter(hidden = true) CustomUserDetails userDetails
+    );
+
+    @Operation(
+            summary = "판매자 초안 제출",
+            description = "판매자가 계약 조건을 작성하고 전자서명을 제출하면 PENDING_SIGN 상태의 렌탈을 생성하고 QR을 발급합니다."
+    )
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.
+                    ApiResponse(responseCode = "200", description = "초안 생성 성공", content = @Content(
+                    mediaType = "application/json",
+                    examples = @ExampleObject(value = """
+                    {
+                      "code": "RENTAL-000",
+                      "message": "계약 초안이 생성되었습니다.",
+                      "data": {
+                        "rentalId": 42,
+                        "qrUrl": "https://app.daeyeo.com/q/abc123",
+                        "expiresAt": "2025-09-20T03:00:00Z"
+                      }
+                    }
+                    """)
+            ))
+    })
+    ApiResponse<SellerDraftResponse> createDraft(
+            @RequestBody SellerDraftRequest request
+//            @Parameter(hidden = true) CustomUserDetails userDetails
     );
 }
