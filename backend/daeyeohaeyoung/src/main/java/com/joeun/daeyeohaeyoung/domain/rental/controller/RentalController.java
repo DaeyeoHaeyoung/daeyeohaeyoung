@@ -2,6 +2,7 @@ package com.joeun.daeyeohaeyoung.domain.rental.controller;
 
 import com.joeun.daeyeohaeyoung.domain.file.web.FileCode;
 import com.joeun.daeyeohaeyoung.domain.rental.api.RentalApi;
+import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanRequest;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanResponse;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.RentalResponse;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.SignCommitRequest;
@@ -25,11 +26,11 @@ public class RentalController implements RentalApi {
     @Override
     @PostMapping("/pickup/scan")
     public ApiResponse<PickupScanResponse> scanPickup(
-            @RequestParam("token") String token,
+            @RequestBody PickupScanRequest req,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         Long userId = userDetails.getId();
-        PickupScanResponse res = rentalService.scanPickup(token, userId);
+        PickupScanResponse res = rentalService.scanPickup(req.token(), userId, req.filename());
         return ApiResponse.ok(RentalCode.PICKUP_SCANNED, res);
     }
 
@@ -38,11 +39,11 @@ public class RentalController implements RentalApi {
     @PostMapping("/{rentalId}/sign")
     public ApiResponse<RentalResponse> submitSignature(
             @PathVariable Long rentalId,
-            @RequestBody SignCommitRequest req,
+            @RequestBody SignCommitRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         Long userId = userDetails.getId();
-        RentalResponse res = rentalService.submitSignature(rentalId, userId, req.imageKey());
+        RentalResponse res = rentalService.submitSignature(rentalId, request, userId);
         return ApiResponse.ok(RentalCode.SIGNED_ACTIVATED, res);
     }
 

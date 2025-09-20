@@ -1,17 +1,25 @@
 package com.joeun.daeyeohaeyoung.domain.rental.service;
 
+import com.joeun.daeyeohaeyoung.domain.crypto.entity.SignatureStatus;
+import com.joeun.daeyeohaeyoung.domain.crypto.service.UserPublicKeyService;
+import com.joeun.daeyeohaeyoung.domain.crypto.sign.ServerSigner;
+import com.joeun.daeyeohaeyoung.domain.crypto.verify.CryptoVerifier;
 import com.joeun.daeyeohaeyoung.domain.item.entity.Item;
 import com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
 import com.joeun.daeyeohaeyoung.domain.qr.entity.QrAct;
 import com.joeun.daeyeohaeyoung.domain.qr.entity.QrToken;
 import com.joeun.daeyeohaeyoung.domain.qr.repository.QrTokenRepository;
+import com.joeun.daeyeohaeyoung.domain.rental.contract.ContractSnapshotService;
+import com.joeun.daeyeohaeyoung.domain.rental.contract.RentalContractPayload;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanResponse;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.RentalResponse;
+import com.joeun.daeyeohaeyoung.domain.rental.dto.SignCommitRequest;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.Rental;
+import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalContractSignature;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus;
-import com.joeun.daeyeohaeyoung.domain.rental.entity.Signature;
 import com.joeun.daeyeohaeyoung.domain.rental.exception.RentalException;
+import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalContractSignatureRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.SignatureRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.web.RentalErrCode;
@@ -22,12 +30,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
-import java.util.HexFormat;
+import java.util.Base64;
+import java.util.Map;
+import java.util.UUID;
+
+import static java.time.LocalTime.now;
 
 
 @Service
@@ -38,12 +47,19 @@ public class RentalService {
     private final QrTokenRepository qrTokenRepository;
     private final ImageStoragePort imageStoragePort;
     private final SignatureRepository signatureRepository;
+    private final RentalContractSignatureRepository rentalContractSignatureRepository;
+
+    private final CryptoVerifier cryptoVerifier;
+    private final ContractSnapshotService contractSnapshotService;
+    private final UserPublicKeyService userPublicKeyService;
+    private final ServerSigner serverSigner;
+
 
     // 1) QR 스캔 → PENDING_SIGN 생성 + 서명 업로드 presign 함께 응답
     @Transactional
-    public PickupScanResponse scanPickup(String rawToken, Long renterId){
+    public PickupScanResponse scanPickup(String rawToken, Long renterId, String filename) {
         //토큰 해시화, (발급 때 저장해둔 token_hash와 매칭)
-        String tokenHash =TokenUtil.sha256(rawToken);
+        String tokenHash = TokenUtil.sha256(rawToken);
 
         //토큰 잠금 조회
         QrToken qr = qrTokenRepository.findByHashForUpdate(tokenHash)
@@ -64,8 +80,8 @@ public class RentalService {
         }
         // 금액 스냅샷 준비
         Long daily = item.getDailyRentAmount();
-        Long late  = item.getLateFeeAmt();
-        Long comp  = item.getDamageCompAmount();
+        Long late = item.getLateFeeAmt();
+        Long comp = item.getDamageCompAmount();
 
         // 렌탈 생성 (PENDING_SIGN)
         Rental rental = Rental.builder()
@@ -79,6 +95,7 @@ public class RentalService {
                 .damageCompAmount(comp)
                 .totalRentAmount(0L) // 서명 확정 시 계산
                 .status(RentalStatus.PENDING_SIGN)
+                .qrJti(qr.getJti())
                 .build();
         rentalRepository.save(rental);
 
@@ -87,8 +104,11 @@ public class RentalService {
         qr.setConsumedByUserId(renterId);
         qr.setRentalId(rental.getId());
 
-        String filename = "signature.png"; // 프론트가 파일명 전달하면 그걸 쓰기
-        PresignResponse presign = imageStoragePort.getUploadPresignedUrl(renterId, filename);
+        String safeFilename = (filename == null || filename.isBlank())
+                ? "signature.png"
+                : filename;
+
+        PresignResponse presign = imageStoragePort.getUploadPresignedUrl(renterId, safeFilename);
 
         return new PickupScanResponse(
                 rental.getId(),
@@ -104,12 +124,19 @@ public class RentalService {
 
     // 2) 전자서명 제출 → ACTIVE 전환 + item RENTED
     @Transactional
-    public RentalResponse submitSignature(Long rentalId, Long renterId, String imageKey) {
-        if (imageKey == null || imageKey.isBlank()) {
+    public RentalResponse submitSignature(Long rentalId, SignCommitRequest req, Long renterId) {
+
+        // ── 0) 기본 검증
+        if (req.imageKey() == null || req.imageKey().isBlank()) {
             throw new RentalException(RentalErrCode.SIGN_IMAGE_MISSING);
         }
+        if (req.kid() == null || req.kid().isBlank() ||
+                req.userSigB64u() == null || req.userSigB64u().isBlank()) {
+            throw new RentalException(RentalErrCode.SIGNATURE_REQUIRED);
+        }
 
-        Rental rental = rentalRepository.findById(rentalId)
+        // ── 1) 대여/아이템 락 & 상태 검증
+        Rental rental = rentalRepository.findByIdForUpdate(rentalId)
                 .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
         if (rental.getStatus() != RentalStatus.PENDING_SIGN) {
             throw new RentalException(RentalErrCode.RENTAL_STATE_INVALID);
@@ -117,38 +144,108 @@ public class RentalService {
         if (!rental.getRenterId().equals(renterId)) {
             throw new RentalException(RentalErrCode.RENTAL_STATE_INVALID);
         }
-
-        // 아이템 잠금 + 상태 재확인
         Item item = itemRepository.findByIdForUpdate(rental.getItemId())
                 .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
         if (item.getStatus() != ItemStatus.AVAILABLE) {
             throw new RentalException(RentalErrCode.ITEM_NOT_AVAILABLE);
         }
 
-        // 서명 저장
-        Signature sign = Signature.builder()
+        // ── 2) S3 무결성 메타 조회 (버전/체크섬/사이즈/타입) — 구현체에 맞게 교체
+        var img = s3QueryImageMeta(req.imageKey());  // ImageMeta {bucket,key,versionId,checksumSHA256,size,contentType}
+
+        // ── 3) 계약 스냅샷 DTO → JCS 정규화 → SHA-256 해시
+        var payload = contractSnapshotService.buildPayload(
+                rental.getId(),
+                rental.getItemId(),
+                rental.getSellerId(),
+                rental.getRenterId(),
+                "PENDING_SIGN",                  // 서명 시점 상태
+                null,                            // startAt은 활성화 직후 확정
+                rental.getDueAt().toLocalDate().atTime(now()),
+                rental.getDailyRentAmount(),
+                null,                            // totalRentAmount는 아래에서 계산
+                rental.getLateFeeAmt(),
+                rental.getDamageCompAmount(),
+                "v2025-09",
+                img,
+                Map.of("qrJti", rental.getQrJti()) // 필요시 메타 보강
+        );
+
+        String canonicalJson = contractSnapshotService.toCanonicalJson(payload);
+        String serverHash = contractSnapshotService.toPayloadHash(canonicalJson);
+
+        // (선택) 프론트가 보낸 payloadHash와 비교 — 불일치 시 거부
+        if (req.payloadHash() != null && !req.payloadHash().isBlank()
+                && !serverHash.equalsIgnoreCase(req.payloadHash())) {
+            throw new RentalException(RentalErrCode.PAYLOAD_HASH_MISMATCH);
+        }
+
+        // ── 4) 사용자 서명 검증 (RSA-PSS / SHA-256 / saltLen=32)
+        var userKey = userPublicKeyService.getActiveKey(renterId, req.kid()); // kid로 공개키 로드
+        byte[] sigRaw = base64UrlDecode(req.userSigB64u());
+        byte[] hashBytes = hexToBytes(serverHash);
+        boolean ok = cryptoVerifier.verifyRsaPssSha256(userKey.getPublicKeyPem(), hashBytes, sigRaw);
+        if (!ok) throw new RentalException(RentalErrCode.USER_SIGNATURE_INVALID);
+
+        // ── 5) 서버 카운터서명 (옵션)
+        String serverSigB64u = serverSigner.signHashBase64Url(serverHash); // 내부적으로 RSA-PSS/256 + saltLen=32
+        String serverKeyId = serverSigner.getKeyId();
+
+        // ── 6) append-only 저장 (rental_contract_signature)
+        var rcs = RentalContractSignature.builder()
                 .rentalId(rentalId)
-                .signerUserId(renterId)
-                .imageKey(imageKey)
+                .payloadJson(canonicalJson)
+                .payloadHashSha256(serverHash)
+                .challenge(randomChallenge())           // 필요 시
+                .userKeyId(req.kid())
+                .userSigB64u(req.userSigB64u())
+                .serverKeyId(serverKeyId)
+                .serverSigB64u(serverSigB64u)
+                .status(SignatureStatus.COUNTERSIGNED)
+                .signedAt(Instant.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
                 .build();
-        signatureRepository.save(sign);
-        LocalDateTime start = LocalDateTime.now();   // 로컬 시간
-        rental.setStartAt(start);
+        rentalContractSignatureRepository.save(rcs);
 
-        // 총 대여료 계산
-        LocalDateTime now = LocalDateTime.now();
-        LocalDate startDate = now.toLocalDate();
-        LocalDate dueDate   = rental.getDueAt().toLocalDate();
-
-        //같은 날이면 1, 16→18 이면 3일
+        // ── 7) 총 대여료 계산 및 상태 전이
+        //     - 하루 최소 1일 과금: [startDate..dueDate] 포함 일수
+        LocalDate startDate = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        LocalDate dueDate = rental.getDueAt().toLocalDate(); // DB타입에 맞게 보정
         long days = Math.max(1, ChronoUnit.DAYS.between(startDate, dueDate) + 1);
         long total = days * rental.getDailyRentAmount();
+
+        rental.setStartAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
         rental.setTotalRentAmount(total);
         rental.setStatus(RentalStatus.ACTIVE);
-
-        // 아이템 상태 업데이트
         item.changeStatus(ItemStatus.RENTED);
 
         return RentalResponse.from(rental, item);
     }
+
+    // ── helpers (실제 구현체로 바꿔서 둡니다)
+    private RentalContractPayload.ImageMeta s3QueryImageMeta(String imageKey) {
+        // S3 HEAD Object 등으로 메타 조회하여 채우세요
+        return new RentalContractPayload.ImageMeta(
+                "daeyo-bucket", imageKey, "v123", "abc123...", 12345L, "image/png"
+        );
+    }
+
+    private static byte[] hexToBytes(String hex) {
+        int len = hex.length();
+        byte[] out = new byte[len / 2];
+        for (int i = 0; i < len; i += 2) out[i / 2] = (byte) Integer.parseInt(hex.substring(i, i + 2), 16);
+        return out;
+    }
+
+    private static byte[] base64UrlDecode(String s) {
+        String p = s.replace('-', '+').replace('_', '/');
+        int pad = (4 - p.length() % 4) % 4;
+        return Base64.getDecoder().decode(p + "====".substring(0, pad));
+    }
+
+    private static String randomChallenge() {
+        return UUID.randomUUID().toString().replace("-", "");
+    }
+
 }

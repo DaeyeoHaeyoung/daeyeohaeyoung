@@ -1,5 +1,6 @@
 package com.joeun.daeyeohaeyoung.domain.rental.api;
 
+import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanRequest;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.PickupScanResponse;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.RentalResponse;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.SignCommitRequest;
@@ -71,7 +72,7 @@ public interface RentalApi {
     })
     ApiResponse<PickupScanResponse> scanPickup(
             @Parameter(description = "픽업 QR 토큰 원문", example = "pONOUHdLBW...NxrAQ8")
-            String token,
+            PickupScanRequest req,
             @Parameter(hidden = true) CustomUserDetails userDetails
     );
 
