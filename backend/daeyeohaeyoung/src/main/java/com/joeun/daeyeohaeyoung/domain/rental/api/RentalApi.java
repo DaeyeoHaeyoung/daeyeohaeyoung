@@ -148,7 +148,53 @@ public interface RentalApi {
             ))
     })
     ApiResponse<SellerDraftResponse> createDraft(
-            @RequestBody SellerDraftRequest request
-//            @Parameter(hidden = true) CustomUserDetails userDetails
+            @RequestBody SellerDraftRequest request,
+            @Parameter(hidden = true) CustomUserDetails userDetails
     );
+    @Operation(
+            summary = "계약 JSON 조회",
+            description = "대여 ID에 해당하는 계약 스냅샷을 정규화(JSON Canonicalization Scheme, RFC8785)된 JSON과 해시값으로 반환합니다. " +
+                    "프론트는 이를 해시 → 사용자 개인키로 전자서명해야 합니다."
+    )
+    @ApiResponses(value = {
+            @io.swagger.v3.oas.annotations.responses.
+                    ApiResponse(responseCode = "200", description = "계약 JSON 반환",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+                {
+                  "code": "RENTAL-003",
+                  "message": "계약 스냅샷이 조회되었습니다.",
+                  "data": {
+                    "canonicalJson": "{\\"dailyRentAmount\\":15000,\\"dueAt\\":\\"2025-09-22T00:00:00Z\\", ...}",
+                    "payloadHashSha256": "e3b0c44298fc1c149afbf4c8996fb924...",
+                    "payload": {
+                      "rentalId": 42,
+                      "itemId": 10,
+                      "sellerId": 7,
+                      "renterId": 11,
+                      "status": "PENDING_SIGN",
+                      "dueAt": "2025-09-22T00:00:00Z",
+                      "dailyRentAmount": 15000,
+                      "lateFeeAmt": 3000,
+                      "damageCompAmount": 400000,
+                      "signImage": {
+                        "bucket": "daeyo-bucket",
+                        "key": "uploads/signatures/2025/09/20/seller-sign.png",
+                        "versionId": "v123",
+                        "checksumSHA256": "abc123...",
+                        "size": 12345,
+                        "contentType": "image/png"
+                      }
+                    }
+                  }
+                }
+                """))
+            )
+    })
+    ApiResponse<ContractPayloadResponse> getContractPayload(
+            @Parameter(description = "대여 ID", example = "42")
+            Long rentalId,
+            @Parameter(hidden = true) CustomUserDetails userDetails
+    );
+
 }

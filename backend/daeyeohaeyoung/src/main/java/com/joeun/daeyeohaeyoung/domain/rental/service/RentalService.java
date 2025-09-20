@@ -30,6 +30,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.Base64;
@@ -123,121 +124,20 @@ public class RentalService {
         );
     }
 
-    // 2) 전자서명 제출 → ACTIVE 전환 + item RENTED
-    @Transactional
-    public RentalResponse submitSignature(Long rentalId, SignCommitRequest req, Long renterId) {
-
-        // ── 0) 기본 검증
-        if (req.imageKey() == null || req.imageKey().isBlank()) {
-            throw new RentalException(RentalErrCode.SIGN_IMAGE_MISSING);
-        }
-        if (req.kid() == null || req.kid().isBlank() ||
-                req.userSigB64u() == null || req.userSigB64u().isBlank()) {
-            throw new RentalException(RentalErrCode.SIGNATURE_REQUIRED);
-        }
-
-        // ── 1) 대여/아이템 락 & 상태 검증
-        Rental rental = rentalRepository.findByIdForUpdate(rentalId)
-                .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
-        if (rental.getStatus() != RentalStatus.PENDING_SIGN) {
-            throw new RentalException(RentalErrCode.RENTAL_STATE_INVALID);
-        }
-        if (!rental.getRenterId().equals(renterId)) {
-            throw new RentalException(RentalErrCode.RENTAL_STATE_INVALID);
-        }
-        Item item = itemRepository.findByIdForUpdate(rental.getItemId())
-                .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
-        if (item.getStatus() != ItemStatus.AVAILABLE) {
-            throw new RentalException(RentalErrCode.ITEM_NOT_AVAILABLE);
-        }
-
-        // ── 2) S3 무결성 메타 조회 (버전/체크섬/사이즈/타입) — 구현체에 맞게 교체
-        var img = s3QueryImageMeta(req.imageKey());  // ImageMeta {bucket,key,versionId,checksumSHA256,size,contentType}
-
-        // ── 3) 계약 스냅샷 DTO → JCS 정규화 → SHA-256 해시
-        var payload = contractSnapshotService.buildPayload(
-                rental.getId(),
-                rental.getItemId(),
-                rental.getSellerId(),
-                rental.getRenterId(),
-                "PENDING_SIGN",                  // 서명 시점 상태
-                null,                            // startAt은 활성화 직후 확정
-                rental.getDueAt().toLocalDate().atTime(now()),
-                rental.getDailyRentAmount(),
-                null,                            // totalRentAmount는 아래에서 계산
-                rental.getLateFeeAmt(),
-                rental.getDamageCompAmount(),
-                "v2025-09",
-                img,
-                Map.of("qrJti", rental.getQrJti()) // 필요시 메타 보강
-        );
-
-        String canonicalJson = contractSnapshotService.toCanonicalJson(payload);
-        String serverHash = contractSnapshotService.toPayloadHash(canonicalJson);
-
-        // (선택) 프론트가 보낸 payloadHash와 비교 — 불일치 시 거부
-        if (req.payloadHash() != null && !req.payloadHash().isBlank()
-                && !serverHash.equalsIgnoreCase(req.payloadHash())) {
-            throw new RentalException(RentalErrCode.PAYLOAD_HASH_MISMATCH);
-        }
-
-        // ── 4) 사용자 서명 검증 (RSA-PSS / SHA-256 / saltLen=32)
-        var userKey = userPublicKeyService.getActiveKey(renterId, req.kid()); // kid로 공개키 로드
-        byte[] sigRaw = base64UrlDecode(req.userSigB64u());
-        byte[] hashBytes = hexToBytes(serverHash);
-        boolean ok = cryptoVerifier.verifyRsaPssSha256(userKey.getPublicKeyPem(), hashBytes, sigRaw);
-        if (!ok) throw new RentalException(RentalErrCode.USER_SIGNATURE_INVALID);
-
-        // ── 5) 서버 카운터서명 (옵션)
-        String serverSigB64u = serverSigner.signHashBase64Url(serverHash); // 내부적으로 RSA-PSS/256 + saltLen=32
-        String serverKeyId = serverSigner.getKeyId();
-
-        // ── 6) append-only 저장 (rental_contract_signature)
-        var rcs = RentalContractSignature.builder()
-                .rentalId(rentalId)
-                .payloadJson(canonicalJson)
-                .payloadHashSha256(serverHash)
-                .challenge(randomChallenge())           // 필요 시
-                .userKeyId(req.kid())
-                .userSigB64u(req.userSigB64u())
-                .serverKeyId(serverKeyId)
-                .serverSigB64u(serverSigB64u)
-                .status(SignatureStatus.COUNTERSIGNED)
-                .signedAt(Instant.now())
-                .createdAt(Instant.now())
-                .updatedAt(Instant.now())
-                .build();
-        rentalContractSignatureRepository.save(rcs);
-
-        // ── 7) 총 대여료 계산 및 상태 전이
-        //     - 하루 최소 1일 과금: [startDate..dueDate] 포함 일수
-        LocalDate startDate = LocalDate.now(ZoneId.of("Asia/Seoul"));
-        LocalDate dueDate = rental.getDueAt().toLocalDate(); // DB타입에 맞게 보정
-        long days = Math.max(1, ChronoUnit.DAYS.between(startDate, dueDate) + 1);
-        long total = days * rental.getDailyRentAmount();
-
-        rental.setStartAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
-        rental.setTotalRentAmount(total);
-        rental.setStatus(RentalStatus.ACTIVE);
-        item.changeStatus(ItemStatus.RENTED);
-
-        return RentalResponse.from(rental, item);
-    }
-
     @Transactional
     public SellerDraftResponse createDraft(SellerDraftRequest req, Long sellerId) {
-        // 1. 아이템 확인 및 잠금
+        // 1) 아이템 잠금 및 상태 체크
         Item item = itemRepository.findByIdForUpdate(req.itemId())
                 .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
         if (item.getStatus() != ItemStatus.AVAILABLE) {
             throw new RentalException(RentalErrCode.ITEM_NOT_AVAILABLE);
         }
 
-        // 2. Rental 엔티티 생성 (PENDING_SIGN)
+        // 2) 렌탈 생성(PENDING_SIGN) — 초안 단계라 renterId는 아직 없음(null 허용 필수)
         Rental rental = Rental.builder()
                 .itemId(item.getId())
                 .sellerId(sellerId)
-                .renterId(null)
+                .renterId(null) // QR 스캔하는 순간 확정됨
                 .dueAt(req.dueAt())
                 .dailyRentAmount(req.dailyRentAmount())
                 .lateFeeAmt(req.lateFeeAmt())
@@ -247,23 +147,21 @@ public class RentalService {
                 .build();
         rentalRepository.save(rental);
 
-        // 3. 판매자 서명 기록 (전자서명 + 손서명 이미지)
-        if (req.userSigB64u() != null && !req.userSigB64u().isBlank()) {
-            // 공개키 확인 후 전자서명 저장
-            // userPublicKeyService.getActiveKey(sellerId, req.kid()) ...
-        }
+        // 3) 판매자 손서명 이미지가 있으면 저장 (선택)
         if (req.imageKey() != null && !req.imageKey().isBlank()) {
-            Signature sign = Signature.builder()
+            Signature sellerSign = Signature.builder()
                     .rentalId(rental.getId())
                     .signerUserId(sellerId)
                     .imageKey(req.imageKey())
                     .build();
-            signatureRepository.save(sign);
+            signatureRepository.save(sellerSign);
         }
 
-        // 4. QR 발급
+        // (선택) 판매자 전자서명(req.kid, payloadHash, userSigB64u) 검증 및 저장은 이후 확장
+
+        // 4) QR 발급 (rentalId + jti 고정)
         String jti = UUID.randomUUID().toString();
-        String qrUrl = deepLinkPrefix + jti;
+        String qrUrl = deepLinkPrefix + jti; // 실제 앱 프로토콜/딥링크로 교체
         LocalDateTime expiresAt = LocalDateTime.now().plusSeconds(180);
 
         QrToken qr = QrToken.builder()
@@ -284,12 +182,133 @@ public class RentalService {
     }
 
 
+    // 1) 계약 JSON(payload) 조회 — 프론트가 이걸 정규화/해시/서명에 사용
+    @Transactional(readOnly = true)
+    public ContractPayloadResponse getContractPayload(Long rentalId, Long userId) {
+        Rental rental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
 
+        // 권한: 판매자 또는 대여자여야 함(대여자는 나중에 스캔 후 renterId가 세팅됨)
+        if (rental.getSellerId() != null && !rental.getSellerId().equals(userId)
+                && rental.getRenterId() != null && !rental.getRenterId().equals(userId)) {
+            throw new RentalException(RentalErrCode.RENTAL_STATE_INVALID);
+        }
+
+        // (옵션) 판매자/대여자 손서명 이미지 메타 조회 — 지금은 생략
+        RentalContractPayload.ImageMeta img = null;
+
+        var payload = contractSnapshotService.buildPayload(
+                rental.getId(),
+                rental.getItemId(),
+                rental.getSellerId(),
+                rental.getRenterId(),
+                rental.getStatus().name(),
+                rental.getStartAt() != null ? rental.getStartAt() : null,
+                rental.getDueAt() != null ? rental.getDueAt() : null,
+                rental.getDailyRentAmount(),
+                rental.getTotalRentAmount(),
+                rental.getLateFeeAmt(),
+                rental.getDamageCompAmount(),
+                "v2025-09",
+                img,
+                Map.of("source", "payload-api") // 필요시 메타
+        );
+
+        String canonicalJson = contractSnapshotService.toCanonicalJson(payload);
+        String payloadHash = contractSnapshotService.toPayloadHash(canonicalJson);
+
+        return new ContractPayloadResponse(canonicalJson, payloadHash, payload);
+    }
+    //2) 전자서명 제출 → (양측 완료 시) 서버 카운터서명 & ACTIVE
+    @Transactional
+    public RentalResponse submitSignature(Long rentalId, SignCommitRequest req, Long userId) {
+
+        if (req.imageKey() == null || req.imageKey().isBlank()) {
+            throw new RentalException(RentalErrCode.SIGN_IMAGE_MISSING);
+        }
+        if (req.kid() == null || req.kid().isBlank()
+                || req.userSigB64u() == null || req.userSigB64u().isBlank()) {
+            throw new RentalException(RentalErrCode.SIGNATURE_REQUIRED);
+        }
+
+        // 1) 렌탈 락
+        Rental rental = rentalRepository.findById(rentalId)
+                .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
+        if (rental.getStatus() != RentalStatus.PENDING_SIGN) {
+            throw new RentalException(RentalErrCode.RENTAL_STATE_INVALID);
+        }
+
+        // 2) (중요) QR 스캔 단계에서 renterId를 세팅해야 함 (현재 null이면 여기서 세팅)
+        if (rental.getRenterId() == null) {
+            rental.setRenterId(userId); // 스캔 없이 바로 서명하는 흐름이라면 여기서 확정
+        }
+
+        // 3) 계약 payload 재구성 → 정규화 → 해시
+        var payloadRes = getContractPayload(rentalId, userId);
+        String canonicalJson = payloadRes.canonicalJson();
+        String serverHash = payloadRes.payloadHashSha256();
+
+        // 4) (선택) 클라가 보낸 해시와 비교
+        if (req.payloadHash() != null && !req.payloadHash().isBlank()
+                && !serverHash.equalsIgnoreCase(req.payloadHash())) {
+            throw new RentalException(RentalErrCode.PAYLOAD_HASH_MISMATCH);
+        }
+
+        // 5) 사용자 서명 검증 (주석: 실제 구현체로 교체)
+         var userKey = userPublicKeyService.getActiveKey(userId, req.kid());
+        boolean ok = cryptoVerifier.verifyRsaPssSha256(userKey.getPublicKeyPem(),
+                canonicalJson.getBytes(StandardCharsets.UTF_8),
+                base64UrlDecode(req.userSigB64u()));
+         if (!ok) throw new RentalException(RentalErrCode.USER_SIGNATURE_INVALID);
+
+        // 6) 손서명 이미지 저장
+        Signature sign = Signature.builder()
+                .rentalId(rentalId)
+                .signerUserId(userId)
+                .imageKey(req.imageKey())
+                .build();
+        signatureRepository.save(sign);
+
+        // 7) 서버 카운터서명 & 서명 메타 저장 (주석: 실제 구현체로 교체)
+         String serverSigB64u = serverSigner.signHashBase64Url(serverHash);
+         String serverKeyId   = serverSigner.getKeyId();
+
+        // 8) 총액 계산 + 상태 전환
+        LocalDate startDate = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        LocalDate dueDate   = rental.getDueAt().toLocalDate();
+        long days = Math.max(1, ChronoUnit.DAYS.between(startDate, dueDate) + 1);
+        long total = days * rental.getDailyRentAmount();
+
+        rental.setStartAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
+        rental.setTotalRentAmount(total);
+        rental.setStatus(RentalStatus.ACTIVE);
+
+        var rcs = RentalContractSignature.builder()
+                .rentalId(rentalId)
+                .payloadJson(canonicalJson)
+                .payloadHashSha256(serverHash)
+                .userKeyId(req.kid())
+                .userSigB64u(req.userSigB64u())
+                .serverKeyId(serverKeyId)
+                .serverSigB64u(serverSigB64u)
+                .status(SignatureStatus.COUNTERSIGNED) // or "FINALIZED"
+                .challenge(randomChallenge())
+                .signedAt(Instant.now())
+                .createdAt(Instant.now())
+                .updatedAt(Instant.now())
+                .build();
+
+        rentalContractSignatureRepository.save(rcs);
+        // 응답 DTO
+        Item item = itemRepository.findById(rental.getItemId())
+                .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
+        return RentalResponse.from(rental, item);
+    }
 
     private RentalContractPayload.ImageMeta s3QueryImageMeta(String imageKey) {
         // S3 HEAD Object 등으로 메타 조회하여 채우세요
         return new RentalContractPayload.ImageMeta(
-                "daeyo-bucket", imageKey, "v123", "abc123...", 12345L, "image/png"
+                "daeyeo-item", imageKey, "v123", "abc123...", 12345L, "image/png"
         );
     }
 

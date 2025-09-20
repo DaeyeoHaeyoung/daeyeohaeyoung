@@ -107,4 +107,8 @@ public class Rental {
     public void setStatus(RentalStatus status) {
         this.status = status;
     }
+
+    public void setRenterId(Long userId) {
+        this.renterId = userId;
+    }
 }

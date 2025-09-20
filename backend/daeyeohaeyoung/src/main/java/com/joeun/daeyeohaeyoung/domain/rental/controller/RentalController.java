@@ -12,6 +12,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import static com.joeun.daeyeohaeyoung.domain.rental.web.RentalCode.GET_JSON_SNAPSHOT;
+
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/rentals")
@@ -25,6 +27,7 @@ public class RentalController implements RentalApi {
     public ApiResponse<PickupScanResponse> scanPickup(
             @RequestBody PickupScanRequest req,
             @AuthenticationPrincipal CustomUserDetails userDetails
+
     ) {
         Long userId = userDetails.getId();
         PickupScanResponse res = rentalService.scanPickup(req.token(), userId, req.filename());
@@ -39,7 +42,8 @@ public class RentalController implements RentalApi {
             @RequestBody SignCommitRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        Long userId = userDetails.getId();
+//        Long userId = userDetails.getId();
+        Long userId = 1L;
         RentalResponse res = rentalService.submitSignature(rentalId, request, userId);
         return ApiResponse.ok(RentalCode.SIGNED_ACTIVATED, res);
     }
@@ -47,12 +51,23 @@ public class RentalController implements RentalApi {
     @PostMapping("/draft")
     @Override
     public ApiResponse<SellerDraftResponse> createDraft(
-            @RequestBody SellerDraftRequest request
+            @RequestBody SellerDraftRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+
     ) {
-//        Long sellerId = userDetails.getId();
-        Long sellerId = 1L;
+        Long sellerId = userDetails.getId();
         SellerDraftResponse res = rentalService.createDraft(request, sellerId);
         return ApiResponse.ok(RentalCode.DRAFT_CREATED, res);
+    }
+    @GetMapping("/{rentalId}/contract/payload")
+    @Override
+    public ApiResponse<ContractPayloadResponse> getContractPayload(
+            @PathVariable Long rentalId,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        Long userId = userDetails.getId();
+        ContractPayloadResponse res = rentalService.getContractPayload(rentalId, userId);
+        return ApiResponse.ok(GET_JSON_SNAPSHOT, res);
     }
 
 }
