@@ -14,10 +14,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Send, QrCode } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
+import { useAuth } from '@/stores/authStore';
 import { ComponentColors } from '@/constants/Theme';
 import Header from '@/components/Header';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
+import { getChatMessages, ChatMessage, MessageType } from '@/api/chatApi';
+import { useWebSocket } from '@/hooks/useWebSocket';
 
 const Text = AppText;
 
@@ -136,18 +139,46 @@ export default function ChatRoomScreen() {
     params;
   const router = useRouter();
   const { currentUser } = useUser();
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { accessToken } = useAuth();
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [chatRoom, setChatRoom] = useState<ChatRoomData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const flatListRef = useRef<FlatList>(null);
 
-  useEffect(() => {
-    const chatId = id as string;
+  const chatRoomId = parseInt(id as string);
 
+  // 웹소켓 연결
+  const { isConnected, connectionError, sendMessage, updateLastRead } = useWebSocket({
+    chatRoomId,
+    userId: currentUser.id ? parseInt(currentUser.id) : 0,
+    userName: currentUser.name || '사용자',
+    token: accessToken || '',
+    onMessageReceived: (message: ChatMessage) => {
+      setMessages(prev => [...prev, message]);
+      // 새 메시지가 도착하면 하단으로 스크롤
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    }
+  });
+
+  // 디버깅: 웹소켓 연결 상태 및 사용자 정보 로그
+  useEffect(() => {
+    console.log('🔍 [CHAT DEBUG] 웹소켓 연결 상태:', isConnected);
+    console.log('🔍 [CHAT DEBUG] 사용자 ID:', currentUser.id);
+    console.log('🔍 [CHAT DEBUG] 토큰 존재:', !!accessToken);
+    console.log('🔍 [CHAT DEBUG] 채팅방 ID:', chatRoomId);
+  }, [isConnected, currentUser.id, accessToken, chatRoomId]);
+
+  useEffect(() => {
+    fetchChatMessages();
+    
     // 파라미터가 있으면 새로운 채팅방 정보로 설정
     if (ownerName && ownerAvatar && itemTitle && itemImage) {
       setChatRoom({
-        id: chatId,
+        id: id as string,
         otherUser: {
           name: ownerName as string,
           avatar: ownerAvatar as string,
@@ -156,42 +187,78 @@ export default function ChatRoomScreen() {
         itemImage: itemImage as string,
         isRenting: false,
       });
-
-      // 새로운 채팅방이면 빈 메시지 목록으로 시작
-      setMessages([]);
     } else {
-      // 기존 채팅방 데이터 로드
-      const existingChatRoom = CHAT_ROOM_DATA[chatId];
-      const existingMessages = CHAT_MESSAGES[chatId] || [];
-
+      // 기존 채팅방 데이터 로드 (임시)
+      const existingChatRoom = CHAT_ROOM_DATA[id as string];
       if (existingChatRoom) {
         setChatRoom(existingChatRoom);
-        setMessages(existingMessages);
+      } else {
+        // 기본 채팅방 정보 설정 (채팅방이 없어도 화면이 보이도록)
+        setChatRoom({
+          id: id as string,
+          otherUser: {
+            name: '사용자',
+            avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+          },
+          itemTitle: '채팅방',
+          itemImage: 'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+          isRenting: false,
+        });
       }
     }
   }, [id, ownerName, ownerAvatar, itemTitle, itemImage]);
 
+  const fetchChatMessages = async () => {
+    if (!chatRoomId) {
+      setLoading(false); // 채팅방 ID가 없어도 로딩 해제
+      return;
+    }
+    
+    // 채팅방 정보가 설정되면 바로 로딩 해제 (메시지는 백그라운드에서 로드)
+    setLoading(false);
+    
+    try {
+      const response = await getChatMessages(chatRoomId);
+      setMessages(response.messages);
+      console.log('📨 [CHAT] 메시지 목록 조회 성공:', response.messages.length, '개');
+    } catch (error) {
+      console.error('❌ [CHAT] 메시지 목록 조회 실패:', error);
+      // 메시지 로드 실패해도 채팅방은 보여줌 (빈 메시지 리스트로)
+      setMessages([]);
+    }
+  };
+
   const handleSendMessage = () => {
-    if (inputText.trim() === '') return;
+    console.log('🔍 [CHAT DEBUG] 메시지 전송 시도:', {
+      inputText: inputText.trim(),
+      isConnected,
+      chatRoomId,
+      userId: currentUser.id ? parseInt(currentUser.id) : 0
+    });
 
-    const newMessage: Message = {
-      id: Date.now().toString(),
-      text: inputText.trim(),
-      isMe: true,
-      timestamp: new Date().toLocaleTimeString('ko-KR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }),
-    };
+    if (inputText.trim() === '') {
+      console.log('❌ [CHAT DEBUG] 빈 메시지');
+      return;
+    }
 
-    setMessages((prevMessages) => [...prevMessages, newMessage]);
-    setInputText('');
+    if (!isConnected) {
+      console.log('❌ [CHAT DEBUG] 웹소켓 연결되지 않음');
+      Alert.alert('오류', '채팅 서버에 연결되지 않았습니다.');
+      return;
+    }
 
-    // 메시지 전송 후 하단으로 스크롤
-    setTimeout(() => {
-      flatListRef.current?.scrollToEnd({ animated: true });
-    }, 100);
+    const success = sendMessage(inputText.trim(), MessageType.TEXT);
+    console.log('🔍 [CHAT DEBUG] 메시지 전송 결과:', success);
+    
+    if (success) {
+      setInputText('');
+      // 메시지 전송 후 하단으로 스크롤
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    } else {
+      Alert.alert('오류', '메시지 전송에 실패했습니다. 연결을 확인해주세요.');
+    }
   };
 
   const handleQRPayment = () => {
@@ -222,49 +289,77 @@ export default function ChatRoomScreen() {
     }
   };
 
-  const renderMessage = ({ item }: { item: Message }) => {
+  const renderMessage = ({ item }: { item: ChatMessage }) => {
+    const isMe = item.userId === (currentUser.id ? parseInt(currentUser.id) : 0);
+    
     return (
       <View
         style={[
           styles.messageContainer,
-          item.isMe ? styles.myMessage : styles.otherMessage,
+          isMe ? styles.myMessage : styles.otherMessage,
         ]}
       >
-        {!item.isMe && (
-          <Image
-            source={{ uri: item.avatar || chatRoom?.otherUser.avatar }}
-            style={styles.messageAvatar}
-          />
+        {!isMe && (
+          <View style={styles.otherUserAvatar}>
+            <Text style={styles.avatarText}>
+              {item.userName.charAt(0).toUpperCase()}
+            </Text>
+          </View>
         )}
         <View
           style={[
             styles.messageBubble,
-            item.isMe ? styles.myBubble : styles.otherBubble,
+            isMe ? styles.myBubble : styles.otherBubble,
           ]}
         >
           <Text
             style={[
               styles.messageText,
-              item.isMe ? styles.myMessageText : styles.otherMessageText,
+              isMe ? styles.myMessageText : styles.otherMessageText,
             ]}
           >
-            {item.text}
+            {item.content}
           </Text>
           <Text
             style={[
               styles.messageTime,
-              item.isMe ? styles.myMessageTime : styles.otherMessageTime,
+              isMe ? styles.myMessageTime : styles.otherMessageTime,
             ]}
           >
-            {item.timestamp}
+            {new Date(item.createdAt).toLocaleTimeString('ko-KR', {
+              hour: '2-digit',
+              minute: '2-digit',
+            })}
           </Text>
         </View>
       </View>
     );
   };
 
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <Header showBack />
+        <View style={styles.loadingContainer}>
+          <Text>채팅방을 불러오는 중...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        <Header showBack />
+        <View style={styles.errorContainer}>
+          <Text color="error">{error}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   if (!chatRoom) {
-    return null; // 로딩 중
+    return null;
   }
 
   return (
@@ -272,10 +367,14 @@ export default function ChatRoomScreen() {
       <Header
         title={
           <View style={styles.headerInfo}>
-            <Image
-              source={{ uri: chatRoom.itemImage }}
-              style={styles.headerItemImage}
-            />
+            {chatRoom.itemImage ? (
+              <Image
+                source={{ uri: chatRoom.itemImage }}
+                style={styles.headerItemImage}
+              />
+            ) : (
+              <View style={[styles.headerItemImage, { backgroundColor: '#F3F4F6' }]} />
+            )}
             {chatRoom.isRenting && (
               <View style={styles.rentingBadge}>
                 <Text style={styles.rentingText}>대여중</Text>
@@ -284,14 +383,25 @@ export default function ChatRoomScreen() {
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>{chatRoom.otherUser.name}</Text>
               <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text>
+              {!isConnected && (
+                <Text style={styles.connectionStatus}>연결 중...</Text>
+              )}
             </View>
           </View>
         }
         right={
-          <Image
-            source={{ uri: chatRoom.otherUser.avatar }}
-            style={styles.headerAvatar}
-          />
+          chatRoom.otherUser.avatar ? (
+            <Image
+              source={{ uri: chatRoom.otherUser.avatar }}
+              style={styles.headerAvatar}
+            />
+          ) : (
+            <View style={styles.headerAvatarPlaceholder}>
+              <Text style={styles.headerAvatarText}>
+                {chatRoom.otherUser.name.charAt(0).toUpperCase()}
+              </Text>
+            </View>
+          )
         }
         showBack
       />
@@ -308,7 +418,17 @@ export default function ChatRoomScreen() {
           keyExtractor={(item) => item.id}
           renderItem={renderMessage}
           style={styles.messagesList}
-          contentContainerStyle={styles.messagesContent}
+          contentContainerStyle={[
+            styles.messagesContent,
+            messages.length === 0 && styles.emptyMessagesContent
+          ]}
+          ListEmptyComponent={
+            <View style={styles.emptyMessageContainer}>
+              <Text style={styles.emptyMessageText}>
+                첫 메시지를 보내보세요! 👋
+              </Text>
+            </View>
+          }
           onContentSizeChange={() =>
             flatListRef.current?.scrollToEnd({ animated: true })
           }
@@ -415,6 +535,20 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 8,
   },
+  emptyMessagesContent: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyMessageContainer: {
+    alignItems: 'center',
+    paddingVertical: 40,
+  },
+  emptyMessageText: {
+    fontSize: 16,
+    color: '#9CA3AF',
+    textAlign: 'center',
+  },
   messageContainer: {
     flexDirection: 'row',
     marginBottom: 12,
@@ -425,12 +559,51 @@ const styles = StyleSheet.create({
   otherMessage: {
     justifyContent: 'flex-start',
   },
-  messageAvatar: {
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  connectionStatus: {
+    fontSize: 10,
+    color: '#EF4444',
+    marginTop: 2,
+  },
+  headerAvatarPlaceholder: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: ComponentColors.button.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 8,
+  },
+  headerAvatarText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+  otherUserAvatar: {
     width: 32,
     height: 32,
     borderRadius: 16,
+    backgroundColor: ComponentColors.button.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginRight: 8,
     marginTop: 4,
+  },
+  avatarText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   messageBubble: {
     maxWidth: '70%',

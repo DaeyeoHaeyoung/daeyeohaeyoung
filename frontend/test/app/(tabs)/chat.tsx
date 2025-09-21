@@ -1,34 +1,73 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   Image,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
-import { useChat } from '@/stores/chatStore';
+import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import { getChatRooms, ChatRoomResponse } from '@/api/chatApi';
 const Text = AppText;
 
 export default function ChatScreen() {
-  const { chatRooms: chats, markAsRead } = useChat();
+  const { currentUser } = useUser();
   const router = useRouter();
+  const [chatRooms, setChatRooms] = useState<ChatRoomResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const handleChatPress = (chatId: string) => {
-    markAsRead(chatId);
-    router.push(`/chat-room/${chatId}`);
+  useEffect(() => {
+    fetchChatRooms();
+  }, []);
+
+  const fetchChatRooms = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // TODO: 사용자의 아이템 목록을 먼저 가져와서 각 아이템별 채팅방 조회
+      // 현재는 임시로 빈 배열 반환
+      console.log('📝 [CHAT] 채팅방 목록 조회 (구현 예정)');
+      setChatRooms([]);
+    } catch (error) {
+      console.error('❌ [CHAT] 채팅방 목록 조회 실패:', error);
+      setError(error instanceof Error ? error.message : '채팅방 목록 조회 실패');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchChatRooms();
+    setRefreshing(false);
+  };
+
+  const handleChatPress = (chatRoomId: number) => {
+    router.push(`/chat-room/${chatRoomId}`);
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header title="채팅" />
 
-      {chats.length === 0 ? (
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <Text>채팅방 목록을 불러오는 중...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.errorContainer}>
+          <Text color="error">{error}</Text>
+        </View>
+      ) : chatRooms.length === 0 ? (
         <View style={styles.emptyContainer}>
           <MessageCircle size={64} color="#D1D5DB" />
           <Text variant="subtitle" weight="medium" style={styles.emptyTitle}>
@@ -44,21 +83,23 @@ export default function ChatScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView style={styles.chatList}>
-          {chats.map((chat) => (
+        <ScrollView 
+          style={styles.chatList}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
+          {chatRooms.map((chat) => (
             <TouchableOpacity
-              key={chat.id}
+              key={chat.chatRoomId}
               style={styles.chatItem}
-              onPress={() => handleChatPress(chat.id)}
+              onPress={() => handleChatPress(chat.chatRoomId)}
             >
-              <Image
-                source={{ uri: chat.itemImage }}
-                style={styles.itemImage}
-              />
-              <Image
-                source={{ uri: chat.otherUser.avatar }}
-                style={styles.avatar}
-              />
+              <View style={styles.avatarContainer}>
+                <Text style={styles.avatarText}>
+                  {chat.otherUserName.charAt(0).toUpperCase()}
+                </Text>
+              </View>
               <View style={styles.chatContent}>
                 <View style={styles.chatHeader}>
                   <Text
@@ -66,14 +107,17 @@ export default function ChatScreen() {
                     weight="semibold"
                     style={styles.userName}
                   >
-                    {chat.otherUser.name}
+                    {chat.otherUserName}
                   </Text>
                   <Text
                     variant="caption"
                     color="tertiary"
                     style={styles.timestamp}
                   >
-                    {chat.timestamp}
+                    {new Date(chat.lastMessageTime).toLocaleTimeString('ko-KR', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
                   </Text>
                 </View>
                 <Text
@@ -82,7 +126,7 @@ export default function ChatScreen() {
                   style={styles.itemTitle}
                   numberOfLines={1}
                 >
-                  {chat.itemTitle}
+                  {chat.chatRoomName}
                 </Text>
                 <Text
                   variant="body"
@@ -141,17 +185,31 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
-  itemImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 6,
-    marginRight: 8,
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
-  avatar: {
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  avatarContainer: {
     width: 48,
     height: 48,
     borderRadius: 24,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
     marginRight: 12,
+  },
+  avatarText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: 'bold',
   },
   chatContent: {
     flex: 1,
