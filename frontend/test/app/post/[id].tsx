@@ -25,6 +25,7 @@ import Header from '@/components/Header';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
 import ProfileSection from '@/components/ProfileSection';
+import { getItem, ItemResponse } from '@/api/itemApi';
 
 const Text = AppText;
 
@@ -107,8 +108,57 @@ export default function PostDetailScreen() {
   const { currentUser } = useUser();
   const { addChatRoom } = useChat();
   const [post, setPost] = useState<RentalPost>(SAMPLE_POST);
+  const [item, setItem] = useState<ItemResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
+
+  useEffect(() => {
+    if (id && typeof id === 'string') {
+      fetchItem(parseInt(id));
+    }
+  }, [id]);
+
+  const fetchItem = async (itemId: number) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const itemData = await getItem(itemId);
+      setItem(itemData);
+      
+      // ItemResponse를 RentalPost 형식으로 변환
+      const convertedPost: RentalPost = {
+        id: itemData.id.toString(),
+        title: itemData.title,
+        price: `${itemData.dailyRentAmount.toLocaleString()}원/일`,
+        period: '1일~7일', // 기본값
+        location: '서울시 강남구', // 기본값, 실제로는 위치 정보 변환 필요
+        distance: '0.3km', // 기본값
+        images: itemData.imageUrl ? [itemData.imageUrl] : [
+          'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800'
+        ],
+        views: 0, // 기본값
+        timeAgo: '방금 전', // 기본값, 실제로는 시간 계산 필요
+        description: itemData.description || '상세 설명이 없습니다.',
+        category: '일반', // 기본값
+        owner: {
+          id: itemData.ownerId.toString(),
+          name: '사용자', // 기본값, 실제로는 사용자 정보 조회 필요
+          profileImage: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+          rating: 4.5, // 기본값
+          reviewCount: 10, // 기본값
+        },
+      };
+      
+      setPost(convertedPost);
+    } catch (error) {
+      console.error('❌ [POST DETAIL] 아이템 조회 실패:', error);
+      setError(error instanceof Error ? error.message : '아이템 조회 실패');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleChat = () => {
     // 자신의 게시물인지 확인
@@ -168,6 +218,34 @@ export default function PostDetailScreen() {
   const handleLike = () => {
     setIsLiked(!isLiked);
   };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <Header showBack />
+        <View style={styles.loadingContainer}>
+          <Text>로딩 중...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <Header showBack />
+        <View style={styles.errorContainer}>
+          <Text color="error">{error}</Text>
+          <Button
+            title="다시 시도"
+            onPress={() => id && typeof id === 'string' && fetchItem(parseInt(id))}
+            variant="primary"
+            size="small"
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -432,5 +510,18 @@ const styles = StyleSheet.create({
   bottomPeriod: {
     fontSize: 12,
     color: '#6B7280',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    gap: 16,
   },
 });
