@@ -9,14 +9,21 @@ import com.joeun.daeyeohaeyoung.domain.item.dto.ItemUpdateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.entity.Item;
 import com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus;
 import com.joeun.daeyeohaeyoung.domain.item.exception.ItemException;
+import com.joeun.daeyeohaeyoung.domain.item.repository.CustomItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.web.ItemErrCode;
+import com.joeun.daeyeohaeyoung.domain.user.entity.ActionType;
 import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
+import com.joeun.daeyeohaeyoung.global.common.event.UserActionEvent;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +31,8 @@ public class ItemService {
 
     private final ItemRepository itemRepository;
     private final ImageStoragePort imageStorage;
+    private final ApplicationEventPublisher publisher;
+    private final CustomItemRepository customItemRepository;
 
     @Transactional
     public ItemResponse create(Long ownerId, ItemCreateRequest req) {
@@ -45,9 +54,16 @@ public class ItemService {
     }
 
     @Transactional(readOnly = true)
-    public ItemResponse get(Long id) {
+    public ItemResponse get(Long id, Long userId) {
         Item item = itemRepository.findById(id)
                 .orElseThrow(() -> new ItemException(ItemErrCode.ITEM_NOT_FOUND, HttpStatus.NOT_FOUND));
+
+        publisher.publishEvent(
+                UserActionEvent.builder()
+                        .itemId(item.getId())
+                        .userId(userId)
+                        .actionType(ActionType.CLICK)
+        );
 
         String key = item.getImageKey();
         if (key == null || key.isBlank()) {
@@ -63,6 +79,37 @@ public class ItemService {
         } catch (RuntimeException e) {
             throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<ItemResponse> getItemList(Long userId, Long cursor, Integer size) {
+        List<Item> items = customItemRepository.findItems(cursor, size != null ? size : 20);
+        List<ItemResponse> responses = new ArrayList<>();
+
+        for (Item item : items) {
+            publisher.publishEvent(
+                    UserActionEvent.builder()
+                            .itemId(item.getId())
+                            .userId(userId)
+                            .actionType(ActionType.VIEW)
+            );
+            String key = item.getImageKey();
+            if (key == null || key.isBlank()) {
+                responses.add(ItemResponse.from(item, null));
+                continue;
+            }
+
+            try {
+                String url = imageStorage.getDownloadPresignedUrl(key);
+                responses.add(ItemResponse.from(item, url));
+            } catch (FileException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
+            }
+        }
+
+        return responses;
     }
 
     @Transactional
