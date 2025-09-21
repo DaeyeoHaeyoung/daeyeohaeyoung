@@ -5,7 +5,10 @@ import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.EscrowTxnType;
 import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface EscrowLedgerRepository extends JpaRepository<EscrowLedger, Long> {
 
@@ -18,4 +21,18 @@ public interface EscrowLedgerRepository extends JpaRepository<EscrowLedger, Long
   );
 
   boolean existsByRentalIdAndTxnType(Long rentalId, EscrowTxnType escrowTxnType);
-}
+
+  boolean existsByRentalIdAndTxnTypeAndStatus(Long rentalId, EscrowTxnType escrowTxnType, LedgerStatus ledgerStatus);
+
+  @Query("""
+      select sum(
+        case
+          when e.txnType in ('HOLD','LATE') and e.status='POSTED' then e.amountWon
+          when e.txnType in ('RELEASE','REFUND') and e.status='POSTED' then -e.amountWon
+          else 0
+        end
+      )
+      from EscrowLedger e
+      where e.rentalId = :rentalId
+    """)
+  Optional<Long> calcPostedBalance(@Param("rentalId") Long rentalId);}
