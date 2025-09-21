@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { ReactNode } from 'react';
 
 export interface ChatRoom {
   id: string;
@@ -130,4 +131,8 @@ export function useChat() {
     updateLastMessage,
     markAsRead,
   };
+}
+
+export function ChatProvider({ children }: { children: ReactNode }) {
+  return React.createElement(React.Fragment, null, children);
 }
