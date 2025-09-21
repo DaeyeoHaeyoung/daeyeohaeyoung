@@ -82,6 +82,8 @@ dependencies {
 	// AWS SDK v2 +S3 + Presigner
 	implementation platform("software.amazon.awssdk:bom:2.25.60")
 	implementation "software.amazon.awssdk:s3"
+	// Kafka
+	implementation "org.springframework.kafka:spring-kafka"
 	// test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
