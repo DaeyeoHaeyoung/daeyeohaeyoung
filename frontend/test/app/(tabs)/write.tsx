@@ -14,17 +14,24 @@ import Button from '@/components/Button';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import { createItem, ItemCreateRequest } from '@/api/itemApi';
+import { useRouter } from 'expo-router';
 
 const Text = AppText;
 
 interface RentalForm {
   title: string;
+  name: string;
   description: string;
-  price: string;
-  period: string;
-  lateFee: string;
+  dailyRentAmount: string;
+  damageCompAmount: string;
+  lateFeeAmt: string;
   category: string;
   images: string[];
+  location: {
+    lat: number;
+    lng: number;
+  };
 }
 
 const CATEGORIES = [
@@ -37,18 +44,25 @@ const CATEGORIES = [
 ];
 
 export default function WriteScreen() {
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
   const [form, setForm] = useState<RentalForm>({
     title: '',
+    name: '',
     description: '',
-    price: '',
-    period: '',
-    lateFee: '',
+    dailyRentAmount: '',
+    damageCompAmount: '',
+    lateFeeAmt: '',
     category: '',
     images: [],
+    location: {
+      lat: 37.5665, // 서울시 기본 위치
+      lng: 126.9780,
+    },
   });
 
-  const handleSubmit = () => {
-    if (!form.title || !form.price || !form.period || !form.lateFee) {
+  const handleSubmit = async () => {
+    if (!form.title || !form.name || !form.dailyRentAmount || !form.damageCompAmount || !form.lateFeeAmt) {
       Alert.alert('알림', '필수 항목을 모두 입력해주세요.');
       return;
     }
@@ -57,19 +71,32 @@ export default function WriteScreen() {
       { text: '취소', style: 'cancel' },
       {
         text: '등록',
-        onPress: () => {
-          // 실제로는 API 호출
-          Alert.alert('완료', '대여 글이 등록되었습니다.');
-          // 폼 초기화
-          setForm({
-            title: '',
-            description: '',
-            price: '',
-            period: '',
-            lateFee: '',
-            category: '',
-            images: [],
-          });
+        onPress: async () => {
+          setLoading(true);
+          try {
+            await createItem({
+              title: form.title,
+              name: form.name,
+              description: form.description,
+              dailyRentAmount: parseInt(form.dailyRentAmount),
+              damageCompAmount: parseInt(form.damageCompAmount),
+              lateFeeAmt: parseInt(form.lateFeeAmt),
+              imageKey: form.images[0] ? `items/${Date.now()}-${form.name.replace(/\s+/g, '-').toLowerCase()}.jpg` : null,
+              location: form.location,
+            });
+            
+            Alert.alert('완료', '대여 글이 등록되었습니다.', [
+              {
+                text: '확인',
+                onPress: () => router.back(),
+              },
+            ]);
+          } catch (error) {
+            Alert.alert('오류', '게시글 등록에 실패했습니다.');
+            console.error('게시글 등록 실패:', error);
+          } finally {
+            setLoading(false);
+          }
         },
       },
     ]);
@@ -107,10 +134,11 @@ export default function WriteScreen() {
         title="대여 글쓰기"
         right={
           <Button
-            title="완료"
+            title={loading ? "등록 중..." : "완료"}
             onPress={handleSubmit}
             variant="primary"
             size="small"
+            disabled={loading}
           />
         }
       />
@@ -165,6 +193,20 @@ export default function WriteScreen() {
           />
         </View>
 
+        {/* 제품명 */}
+        <View style={styles.section}>
+          <Input
+            label="제품명"
+            placeholder="대여할 물건의 제품명을 입력하세요"
+            value={form.name}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, name: text }))
+            }
+            maxLength={50}
+            required
+          />
+        </View>
+
         {/* 카테고리 */}
         <View style={styles.section}>
           <Text variant="body" weight="semibold" style={styles.sectionTitle}>
@@ -186,14 +228,14 @@ export default function WriteScreen() {
           </ScrollView>
         </View>
 
-        {/* 대여료 */}
+        {/* 일일 대여료 */}
         <View style={styles.section}>
           <Input
-            label="대여료"
+            label="일일 대여료"
             placeholder="0"
-            value={form.price}
+            value={form.dailyRentAmount}
             onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, price: text }))
+              setForm((prev) => ({ ...prev, dailyRentAmount: text }))
             }
             keyboardType="numeric"
             variant="price"
@@ -202,15 +244,18 @@ export default function WriteScreen() {
           />
         </View>
 
-        {/* 대여 기간 */}
+        {/* 손해배상금 */}
         <View style={styles.section}>
           <Input
-            label="대여 기간"
-            placeholder="예: 1일~7일"
-            value={form.period}
+            label="손해배상금"
+            placeholder="0"
+            value={form.damageCompAmount}
             onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, period: text }))
+              setForm((prev) => ({ ...prev, damageCompAmount: text }))
             }
+            keyboardType="numeric"
+            variant="price"
+            suffix="원"
             required
           />
         </View>
@@ -220,9 +265,9 @@ export default function WriteScreen() {
           <Input
             label="연체료"
             placeholder="0"
-            value={form.lateFee}
+            value={form.lateFeeAmt}
             onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, lateFee: text }))
+              setForm((prev) => ({ ...prev, lateFeeAmt: text }))
             }
             keyboardType="numeric"
             variant="price"

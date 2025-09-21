@@ -8,6 +8,7 @@ import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import RentalPostCard, { RentalPostCardData } from '@/components/RentalPostCard';
+import { ItemResponse } from '@/api/itemApi';
 
 const Text = AppText;
 
@@ -72,6 +73,9 @@ const SAMPLE_POSTS: RentalPost[] = [
 
 export default function HomeScreen() {
   const [posts, setPosts] = useState<RentalPost[]>(SAMPLE_POSTS);
+  const [items, setItems] = useState<ItemResponse[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
@@ -80,7 +84,23 @@ export default function HomeScreen() {
 
   useEffect(() => {
     getLocation();
+    fetchItems();
   }, []);
+
+  const fetchItems = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // TODO: 백엔드에 아이템 목록 조회 API가 추가되면 구현
+      console.log('📝 [HOME] 아이템 목록 조회 (구현 예정)');
+      setItems([]);
+    } catch (error) {
+      console.error('❌ [HOME] 아이템 목록 조회 실패:', error);
+      setError(error instanceof Error ? error.message : '아이템 목록 조회 실패');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getLocation = async () => {
     try {
@@ -97,12 +117,10 @@ export default function HomeScreen() {
     }
   };
 
-  const onRefresh = React.useCallback(() => {
+  const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
-    // 실제 API 호출 시뮬레이션
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 1000);
+    await fetchItems();
+    setRefreshing(false);
   }, []);
 
   const formatNumber = (num: number) => {
