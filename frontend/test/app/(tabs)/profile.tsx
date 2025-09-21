@@ -25,6 +25,7 @@ import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import AccountHighlight from '@/components/AccountHighlight';
 import ProfileSection from '@/components/ProfileSection';
+import { deleteCurrentUser, getCurrentUser } from '@/api/requests';
 
 const Text = AppText;
 
@@ -60,6 +61,12 @@ const MENU_ITEMS = [
     color: '#6B7280',
   },
   {
+    id: 'delete-account',
+    title: '회원 탈퇴',
+    icon: LogOut,
+    color: '#DC2626',
+  },
+  {
     id: 'logout',
     title: '로그아웃',
     icon: LogOut,
@@ -71,6 +78,12 @@ export default function ProfileScreen() {
   const { currentUser: user } = useUser();
   const { logout } = useAuth();
   const router = useRouter();
+
+  // 사용자 데이터 확인을 위한 로그
+  console.log(
+    '👤 [PROFILE] 현재 사용자 데이터:',
+    JSON.stringify(user, null, 2)
+  );
 
   const handleMenuPress = (menuId: string) => {
     switch (menuId) {
@@ -88,6 +101,9 @@ export default function ProfileScreen() {
         break;
       case 'help':
         Alert.alert('고객센터', '고객센터 화면으로 이동합니다.');
+        break;
+      case 'delete-account':
+        handleDeleteAccount();
         break;
       case 'logout':
         handleLogout();
@@ -118,6 +134,131 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const handleTestUserAPI = async () => {
+    try {
+      console.log('🧪 [API TEST] 유저 정보 조회 API 테스트 시작');
+      const userData = await getCurrentUser();
+      console.log(
+        '✅ [API TEST] 유저 정보 조회 성공:',
+        JSON.stringify(userData, null, 2)
+      );
+
+      Alert.alert(
+        'API 테스트 성공',
+        `유저 정보 조회가 성공했습니다!\n\n응답 데이터:\n${JSON.stringify(
+          userData,
+          null,
+          2
+        )}`,
+        [{ text: '확인' }]
+      );
+    } catch (error) {
+      console.error('❌ [API TEST] 유저 정보 조회 실패:', error);
+
+      let errorMessage = 'API 호출 중 오류가 발생했습니다.';
+      if (error?.response?.status === 500) {
+        errorMessage =
+          '서버 내부 오류 (500)\n서버가 실행되지 않았거나 문제가 있습니다.';
+      } else if (error?.response?.status === 401) {
+        errorMessage = '인증 오류 (401)\n토큰이 유효하지 않습니다.';
+      } else if (error?.response?.status === 404) {
+        errorMessage =
+          'API를 찾을 수 없음 (404)\n엔드포인트가 존재하지 않습니다.';
+      }
+
+      Alert.alert(
+        'API 테스트 실패',
+        `${errorMessage}\n\n에러 코드: ${
+          error?.response?.status || 'Unknown'
+        }\n에러 메시지: ${error?.message || 'Unknown error'}`,
+        [{ text: '확인' }]
+      );
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    Alert.alert(
+      '회원 탈퇴',
+      '정말로 회원 탈퇴를 하시겠습니까?\n\n탈퇴 시 모든 데이터가 삭제되며 복구할 수 없습니다.',
+      [
+        {
+          text: '취소',
+          style: 'cancel',
+        },
+        {
+          text: '탈퇴하기',
+          style: 'destructive',
+          onPress: () => {
+            // 2차 확인
+            Alert.alert(
+              '최종 확인',
+              '회원 탈퇴를 진행하시겠습니까?\n\n이 작업은 되돌릴 수 없습니다.',
+              [
+                {
+                  text: '취소',
+                  style: 'cancel',
+                },
+                {
+                  text: '탈퇴',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      console.log('🗑️ [DELETE ACCOUNT] 회원 탈퇴 시작');
+                      await deleteCurrentUser();
+                      console.log('✅ [DELETE ACCOUNT] 회원 탈퇴 성공');
+
+                      // 로그아웃 처리
+                      await logout();
+                      console.log('✅ [DELETE ACCOUNT] 로그아웃 완료');
+
+                      // 로그인 페이지로 이동
+                      router.replace('/login');
+
+                      Alert.alert(
+                        '탈퇴 완료',
+                        '회원 탈퇴가 완료되었습니다.\n이용해 주셔서 감사합니다.',
+                        [{ text: '확인' }]
+                      );
+                    } catch (error) {
+                      console.error(
+                        '❌ [DELETE ACCOUNT] 회원 탈퇴 실패:',
+                        error
+                      );
+
+                      // 에러 타입에 따른 다른 메시지 표시
+                      let errorMessage = '회원 탈퇴 중 오류가 발생했습니다.';
+
+                      if (error?.response?.status === 500) {
+                        errorMessage =
+                          '서버 내부 오류가 발생했습니다.\n관리자에게 문의해 주세요.';
+                      } else if (error?.response?.status === 401) {
+                        errorMessage =
+                          '인증이 필요합니다.\n다시 로그인해 주세요.';
+                      } else if (error?.response?.status === 403) {
+                        errorMessage =
+                          '권한이 없습니다.\n관리자에게 문의해 주세요.';
+                      } else if (error?.response?.status === 404) {
+                        errorMessage = '사용자를 찾을 수 없습니다.';
+                      }
+
+                      Alert.alert(
+                        '탈퇴 실패',
+                        `${errorMessage}\n\n에러 코드: ${
+                          error?.response?.status || 'Unknown'
+                        }\n에러 메시지: ${error?.message || 'Unknown error'}`,
+                        [{ text: '확인' }]
+                      );
+                    }
+                  },
+                },
+              ]
+            );
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header title="마이페이지" />
@@ -125,6 +266,31 @@ export default function ProfileScreen() {
       <ScrollView style={styles.content}>
         {/* 프로필 섹션 */}
         <ProfileSection user={user} />
+
+        {/* 디버깅: 유저 정보 표시 */}
+        <View style={styles.debugSection}>
+          <Text style={styles.debugTitle}>
+            🔍 현재 유저 정보 (API에서 조회됨)
+          </Text>
+          <View style={styles.debugContent}>
+            <Text style={styles.debugText}>ID: {user.id}</Text>
+            <Text style={styles.debugText}>이름: {user.name}</Text>
+            <Text style={styles.debugText}>이메일: {user.email}</Text>
+            <Text style={styles.debugText}>역할: {user.role}</Text>
+            <Text style={styles.debugText}>위치: {user.location}</Text>
+            <Text style={styles.debugText}>가입일: {user.joinDate}</Text>
+            <Text style={styles.debugText}>평점: {user.rating}</Text>
+            <Text style={styles.debugText}>리뷰 수: {user.reviewCount}</Text>
+            <Text style={styles.debugText}>계좌: {user.accountNumber}</Text>
+          </View>
+
+          {/* API 테스트 버튼 */}
+          <Button
+            title="🔄 유저 정보 API 테스트"
+            onPress={handleTestUserAPI}
+            style={styles.testButton}
+          />
+        </View>
 
         {/* 계좌 정보 하이라이트 */}
         <AccountHighlight accountNumber={user.accountNumber || ''} />
@@ -136,7 +302,8 @@ export default function ProfileScreen() {
               key={item.id}
               style={[
                 styles.menuItem,
-                item.id === 'logout' && styles.logoutMenuItem,
+                (item.id === 'logout' || item.id === 'delete-account') &&
+                  styles.dangerMenuItem,
               ]}
               onPress={() => handleMenuPress(item.id)}
             >
@@ -147,13 +314,14 @@ export default function ProfileScreen() {
                   weight="medium"
                   style={[
                     styles.menuTitle,
-                    item.id === 'logout' && styles.logoutMenuTitle,
+                    (item.id === 'logout' || item.id === 'delete-account') &&
+                      styles.dangerMenuTitle,
                   ]}
                 >
                   {item.title}
                 </Text>
               </View>
-              {item.id !== 'logout' && (
+              {item.id !== 'logout' && item.id !== 'delete-account' && (
                 <ChevronRight size={16} color="#9CA3AF" />
               )}
             </TouchableOpacity>
@@ -211,14 +379,14 @@ const styles = StyleSheet.create({
   menuTitle: {
     marginLeft: 12,
   },
-  logoutMenuItem: {
+  dangerMenuItem: {
     marginTop: 8,
     borderTopWidth: 1,
     borderTopColor: '#FEE2E2',
     backgroundColor: '#FEF2F2',
   },
-  logoutMenuTitle: {
-    color: '#EF4444',
+  dangerMenuTitle: {
+    color: '#DC2626',
   },
   statsSection: {
     padding: 16,
@@ -250,5 +418,31 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  debugSection: {
+    backgroundColor: '#F8F9FA',
+    margin: 16,
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E9ECEF',
+  },
+  debugTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#495057',
+    marginBottom: 12,
+  },
+  debugContent: {
+    gap: 4,
+  },
+  debugText: {
+    fontSize: 12,
+    color: '#6C757D',
+    fontFamily: 'monospace',
+  },
+  testButton: {
+    marginTop: 12,
+    backgroundColor: '#007AFF',
   },
 });

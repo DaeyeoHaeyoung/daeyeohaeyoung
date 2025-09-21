@@ -1,14 +1,17 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
 import AppText from '@/components/AppText';
+import { useAuth } from '@/stores/authStore';
 
 const Text = AppText;
 
 export default function SplashScreen() {
   const router = useRouter();
+  const { isAuthenticated, accessToken } = useAuth();
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const fadeAnim = new Animated.Value(0);
   const scaleAnim = new Animated.Value(0.8);
 
@@ -28,13 +31,37 @@ export default function SplashScreen() {
       }),
     ]).start();
 
-    // 3초 후 로그인 화면으로 이동
-    const timer = setTimeout(() => {
-      router.replace('/login');
-    }, 3000);
+    // 로그인 상태 확인 및 라우팅
+    const checkAuthAndNavigate = async () => {
+      try {
+        console.log('🔍 [SPLASH] 로그인 상태 확인 시작');
+        console.log('🔑 [SPLASH] isAuthenticated:', isAuthenticated);
+        console.log('🔑 [SPLASH] accessToken 존재:', !!accessToken);
 
-    return () => clearTimeout(timer);
-  }, []);
+        // 최소 2초는 스플래시 화면을 보여주기
+        const minSplashTime = new Promise((resolve) =>
+          setTimeout(resolve, 2000)
+        );
+
+        await minSplashTime;
+
+        if (isAuthenticated && accessToken) {
+          console.log('✅ [SPLASH] 로그인 상태 확인됨 - 메인 화면으로 이동');
+          router.replace('/(tabs)');
+        } else {
+          console.log('❌ [SPLASH] 로그인되지 않음 - 로그인 화면으로 이동');
+          router.replace('/login');
+        }
+      } catch (error) {
+        console.error('❌ [SPLASH] 로그인 상태 확인 실패:', error);
+        router.replace('/login');
+      } finally {
+        setIsCheckingAuth(false);
+      }
+    };
+
+    checkAuthAndNavigate();
+  }, [isAuthenticated, accessToken, router]);
 
   return (
     <View style={styles.container}>

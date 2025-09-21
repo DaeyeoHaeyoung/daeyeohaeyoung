@@ -10,14 +10,33 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
 import { useChat } from '@/stores/chatStore';
+import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 const Text = AppText;
 
 export default function ChatScreen() {
-  const { chatRooms: chats, markAsRead } = useChat();
+  const { getChatRoomsForUser, markAsRead } = useChat();
+  const { currentUser } = useUser();
   const router = useRouter();
+
+  // 현재 사용자 ID에 따른 채팅방 가져오기
+  const chats = getChatRoomsForUser(currentUser.id);
+
+  console.log(
+    '💬 [CHAT] 현재 사용자:',
+    currentUser.name,
+    '(ID:',
+    currentUser.id,
+    ')'
+  );
+  console.log('💬 [CHAT] 표시할 채팅방 수:', chats.length);
+
+  if (chats.length > 0) {
+    console.log('💬 [CHAT] 채팅 상대:', chats[0].otherUser.name);
+    console.log('💬 [CHAT] 마지막 메시지:', chats[0].lastMessage);
+  }
 
   const handleChatPress = (chatId: string) => {
     markAsRead(chatId);

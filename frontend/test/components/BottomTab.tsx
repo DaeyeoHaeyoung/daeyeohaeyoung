@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import {
   Chrome as Home,
@@ -8,10 +8,24 @@ import {
 } from 'lucide-react-native';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { ComponentColors } from '@/constants/Theme';
+import { useAuth } from '@/stores/authStore';
 
 export default function BottomTab() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { isAuthenticated, accessToken } = useAuth();
+
+  // 로그인 상태 확인
+  useEffect(() => {
+    if (!isAuthenticated || !accessToken) {
+      console.log(
+        '❌ [BOTTOM TAB] 로그인되지 않음 - 로그인 화면으로 리다이렉트'
+      );
+      router.replace('/login');
+    }
+  }, [isAuthenticated, accessToken, router]);
 
   return (
     <Tabs

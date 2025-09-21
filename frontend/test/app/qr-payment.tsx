@@ -7,7 +7,9 @@ import {
   Alert,
   Modal,
   ScrollView,
+  Platform,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -19,6 +21,7 @@ import {
   Clock,
 } from 'lucide-react-native';
 import SignatureCapture from 'react-native-signature-canvas';
+import QRCode from 'react-native-qrcode-svg';
 import Colors from '@/constants/Theme';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
@@ -47,12 +50,19 @@ export default function QRPaymentScreen() {
   // 판매자인지 구매자인지 구분 (실제로는 사용자 정보로 판단)
   const [userRole, setUserRole] = useState<'seller' | 'buyer'>('seller');
   const [step, setStep] = useState<
-    'qr-generate' | 'qr-display' | 'qr-scan' | 'signature' | 'complete'
-  >('qr-generate');
+    | 'signature'
+    | 'qr-generate'
+    | 'qr-display'
+    | 'qr-scan'
+    | 'contract-complete'
+    | 'complete'
+  >('signature');
   const [showSignature, setShowSignature] = useState(false);
   const [signatureSvg, setSignatureSvg] = useState<string>('');
   const [qrToken, setQrToken] = useState<string>('');
   const [tokenExpiry, setTokenExpiry] = useState<number>(0);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(new Date());
   const [rentalData, setRentalData] = useState<RentalQRData>({
     itemId: (postId as string) || '1',
     itemTitle: (itemTitle as string) || '캠핑 텐트 대여 (4인용)',
@@ -66,13 +76,28 @@ export default function QRPaymentScreen() {
 
   const signatureRef = useRef<any>(null);
 
-  // 1단계: QR 생성 조건 입력 (판매자)
-  const handleGenerateQR = () => {
-    if (!rentalData.returnDate) {
-      Alert.alert('알림', '반납 예정일을 입력해주세요.');
-      return;
+  // 날짜 선택기 핸들러
+  const handleDateChange = (event: any, selectedDate?: Date) => {
+    setShowDatePicker(Platform.OS === 'ios');
+    if (selectedDate) {
+      setSelectedDate(selectedDate);
+      const formattedDate = selectedDate.toISOString().split('T')[0]; // YYYY-MM-DD 형식
+      setRentalData((prev) => ({ ...prev, returnDate: formattedDate }));
     }
+  };
 
+  // 날짜 포맷팅 함수
+  const formatDate = (date: Date) => {
+    return date.toLocaleDateString('ko-KR', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      weekday: 'long',
+    });
+  };
+
+  // 2단계: QR 생성 (자동으로 QR 표시)
+  const generateQR = () => {
     // JWT 토큰 생성 시뮬레이션 (실제로는 서버 API 호출)
     const mockJWTPayload = {
       act: 'PICKUP',
@@ -103,24 +128,37 @@ export default function QRPaymentScreen() {
         return prev - 1;
       });
     }, 1000);
-
-    setStep('qr-display');
   };
 
   // 2단계: QR 스캔 (구매자)
   const handleQRScan = () => {
-    // QR 스캔 시뮬레이션 - 바로 전자서명 단계로 이동
-    setUserRole('buyer');
-    setStep('signature');
+    // QR 스캔 시뮬레이션 - 구매자용 페이지로 이동
+    router.push({
+      pathname: '/qr-rental',
+      params: {
+        postId: rentalData.itemId,
+        itemTitle: rentalData.itemTitle,
+        itemImage: rentalData.itemImage,
+        ownerName: rentalData.ownerName,
+        chatRoomId: chatRoomId,
+      },
+    });
   };
 
-  // 3단계: 전자서명 완료
+  // 1단계: 전자서명 완료
   const handleSignature = (signature: string) => {
     setSignatureSvg(signature);
     setShowSignature(false);
-    // 바로 완료 페이지로 이동
+
+    // 반납 예정일이 선택되지 않았으면 알림
+    if (!rentalData.returnDate) {
+      Alert.alert('알림', '반납 예정일을 선택해주세요.');
+      return;
+    }
+
+    // QR 생성 단계로 이동
     setTimeout(() => {
-      setStep('complete');
+      setStep('qr-generate');
     }, 100);
   };
 
@@ -130,55 +168,80 @@ export default function QRPaymentScreen() {
     router.push('/(tabs)');
   };
 
-  // QR 생성 조건 입력 단계 (판매자)
-  const renderQRGenerateStep = () => (
-    <ScrollView
-      style={styles.scrollContainer}
-      contentContainerStyle={styles.stepContainer}
-    >
-      <Text
-        variant="title"
-        weight="bold"
-        align="center"
-        style={styles.stepTitle}
+  // QR 생성 단계 (바로 QR 표시)
+  const renderQRGenerateStep = () => {
+    // QR이 생성되지 않았으면 자동으로 생성
+    if (!qrToken) {
+      generateQR();
+    }
+
+    return (
+      <ScrollView
+        style={styles.scrollContainer}
+        contentContainerStyle={styles.stepContainer}
       >
-        대여 조건 설정
-      </Text>
-      <Text style={styles.stepSubtitle}>
-        QR 코드 생성을 위한 대여 조건을 입력하세요
-      </Text>
+        <Text style={styles.stepTitle}>QR 코드 생성 완료</Text>
+        <Text style={styles.stepSubtitle}>
+          대여자가 이 QR 코드를 스캔하면 대여가 시작됩니다
+        </Text>
 
-      <View style={styles.infoCard}>
-        <Text style={styles.itemTitle}>{rentalData.itemTitle}</Text>
-        <Text style={styles.ownerInfo}>대여자: {rentalData.ownerName}</Text>
-      </View>
+        <View style={styles.qrContainer}>
+          <View style={styles.qrCodeBox}>
+            {qrToken ? (
+              <QRCode
+                value={qrToken}
+                size={200}
+                color={Colors.primary}
+                backgroundColor="white"
+                logoSize={30}
+                logoMargin={2}
+                logoBackgroundColor="transparent"
+              />
+            ) : (
+              <QrCode size={120} color={Colors.primary} />
+            )}
+            <Text style={styles.qrToken}>Token: {qrToken.slice(-8)}</Text>
+          </View>
 
-      <View style={styles.form}>
-        <View style={styles.inputGroup}>
-          <Input
-            label="반납 예정일"
-            placeholder="예: 2024-01-20"
-            value={rentalData.returnDate}
-            onChangeText={(text) =>
-              setRentalData((prev) => ({ ...prev, returnDate: text }))
-            }
-            leftIcon={<Calendar size={16} color={Colors.primary} />}
-            required
+          <View style={styles.timerContainer}>
+            <Clock size={16} color={Colors.warning} />
+            <Text style={styles.timerText}>
+              유효시간: {Math.floor(tokenExpiry / 60)}분 {tokenExpiry % 60}초
+            </Text>
+          </View>
+        </View>
+
+        <Button
+          title="계약 완료"
+          onPress={() => setStep('contract-complete')}
+          variant="primary"
+          size="large"
+          icon={Check}
+          iconSize={20}
+          fullWidth
+          style={styles.completeButton}
+        />
+
+        <View style={styles.buttonGroup}>
+          <Button
+            title="QR 스캔 시뮬레이션"
+            onPress={handleQRScan}
+            variant="secondary"
+            size="medium"
+            fullWidth
           />
         </View>
-      </View>
 
-      <Button
-        title="QR 코드 생성"
-        onPress={handleGenerateQR}
-        variant="primary"
-        size="large"
-        icon={QrCode}
-        iconSize={20}
-        fullWidth
-      />
-    </ScrollView>
-  );
+        <View style={styles.qrInstructions}>
+          <Text style={styles.instructionsTitle}>📱 QR 코드 사용법</Text>
+          <Text style={styles.instructionsText}>
+            • 대여자가 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
+            코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
+          </Text>
+        </View>
+      </ScrollView>
+    );
+  };
 
   // QR 코드 표시 단계 (판매자)
   const renderQRDisplayStep = () => (
@@ -193,7 +256,19 @@ export default function QRPaymentScreen() {
 
       <View style={styles.qrContainer}>
         <View style={styles.qrCodeBox}>
-          <QrCode size={120} color={Colors.primary} />
+          {qrToken ? (
+            <QRCode
+              value={qrToken}
+              size={200}
+              color={Colors.primary}
+              backgroundColor="white"
+              logoSize={30}
+              logoMargin={2}
+              logoBackgroundColor="transparent"
+            />
+          ) : (
+            <QrCode size={120} color={Colors.primary} />
+          )}
           <Text style={styles.qrToken}>Token: {qrToken.slice(-8)}</Text>
         </View>
 
@@ -228,18 +303,51 @@ export default function QRPaymentScreen() {
           style={styles.halfButton}
         />
       </View>
+
+      <View style={styles.qrInstructions}>
+        <Text style={styles.instructionsTitle}>📱 QR 코드 사용법</Text>
+        <Text style={styles.instructionsText}>
+          • 대여자가 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
+          코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
+        </Text>
+      </View>
+
+      <Button
+        title="계약 완료"
+        onPress={() => setStep('complete')}
+        variant="primary"
+        size="large"
+        icon={Check}
+        iconSize={20}
+        fullWidth
+        style={styles.completeButton}
+      />
     </ScrollView>
   );
 
   // 전자서명 단계 (양쪽 모두)
   const renderSignatureStep = () => (
     <View style={styles.signatureStepContainer}>
-      <Text style={styles.stepTitle}>전자서명</Text>
-      <Text style={styles.stepSubtitle}>대여 계약서에 서명해주세요</Text>
-
       <ScrollView style={styles.contractScrollView}>
         <View style={styles.contractSummary}>
           <Text style={styles.contractTitle}>📋 대여 계약서</Text>
+
+          {/* 반납 예정일 선택 섹션 */}
+          <View style={styles.dateSelectionSection}>
+            <Text style={styles.dateSelectionTitle}>반납 예정일 선택</Text>
+            <TouchableOpacity
+              style={styles.dateInput}
+              onPress={() => setShowDatePicker(true)}
+            >
+              <Calendar size={16} color={Colors.primary} />
+              <Text style={styles.dateInputText}>
+                {rentalData.returnDate
+                  ? formatDate(selectedDate)
+                  : '반납 예정일을 선택하세요'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           <View style={styles.contractDetails}>
             <Text style={styles.contractItem}>
               • 대여 물품: {rentalData.itemTitle}
@@ -248,7 +356,7 @@ export default function QRPaymentScreen() {
               • 대여자: {rentalData.ownerName}
             </Text>
             <Text style={styles.contractItem}>
-              • 반납 예정일: {rentalData.returnDate}
+              • 반납 예정일: {rentalData.returnDate || '미선택'}
             </Text>
             <Text style={styles.contractItem}>• 총 대여료: 15,000원/일</Text>
           </View>
@@ -296,16 +404,6 @@ export default function QRPaymentScreen() {
         ) : null}
       </View>
 
-      {signatureSvg && (
-        <Button
-          title="계약 완료"
-          onPress={() => setStep('complete')}
-          variant="primary"
-          size="large"
-          fullWidth
-        />
-      )}
-
       <Modal visible={showSignature} animationType="slide">
         <SafeAreaView style={styles.signatureModal} edges={['top', 'bottom']}>
           <View style={styles.signatureHeader}>
@@ -352,26 +450,39 @@ export default function QRPaymentScreen() {
             />
           </View>
 
-          <Button
-            title="서명 완료"
-            onPress={() => {
-              setShowSignature(false);
-              setTimeout(() => {
-                setStep('complete');
-              }, 100);
-            }}
-            variant="primary"
-            size="large"
-            fullWidth
-            style={styles.confirmSignatureButton}
-          />
+          <View style={styles.signatureButtonContainer}>
+            <Button
+              title="서명 완료"
+              onPress={() => {
+                setShowSignature(false);
+                setTimeout(() => {
+                  setStep('qr-generate');
+                }, 100);
+              }}
+              variant="primary"
+              size="medium"
+              fullWidth
+            />
+          </View>
         </SafeAreaView>
       </Modal>
+
+      {/* 날짜 선택기 모달 */}
+      {showDatePicker && (
+        <DateTimePicker
+          value={selectedDate}
+          mode="date"
+          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+          onChange={handleDateChange}
+          minimumDate={new Date()} // 오늘 이후만 선택 가능
+          maximumDate={new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)} // 30일 후까지
+        />
+      )}
     </View>
   );
 
-  // 완료 단계
-  const renderCompleteStep = () => (
+  // 계약완료 단계
+  const renderContractCompleteStep = () => (
     <ScrollView
       style={styles.scrollContainer}
       contentContainerStyle={styles.stepContainer}
@@ -382,7 +493,59 @@ export default function QRPaymentScreen() {
         </View>
         <Text style={styles.successTitle}>계약 체결 완료!</Text>
         <Text style={styles.successSubtitle}>
-          전자서명이 완료되어 대여 계약이 성공적으로 체결되었습니다
+          QR 코드가 생성되어 대여 계약이 성공적으로 체결되었습니다
+        </Text>
+      </View>
+
+      <View style={styles.completeSummary}>
+        <Text style={styles.summaryTitle}>✅ 계약 정보</Text>
+        <View style={styles.summaryDetails}>
+          <Text style={styles.summaryItem}>물건: {rentalData.itemTitle}</Text>
+          <Text style={styles.summaryItem}>
+            반납일:{' '}
+            {rentalData.returnDate ? formatDate(selectedDate) : '미선택'}
+          </Text>
+          <Text style={styles.summaryItem}>총 대여료: 15,000원/일</Text>
+        </View>
+
+        <View style={styles.paymentInfo}>
+          <Text style={styles.paymentTitle}>💳 안전거래 홀딩</Text>
+          <Text style={styles.paymentText}>
+            • 대여료가 안전거래로 홀딩되었습니다
+          </Text>
+          <Text style={styles.paymentText}>• 반납 완료 시 자동 정산됩니다</Text>
+          <Text style={styles.paymentText}>
+            • 연체료는 반납 시 추가 정산됩니다
+          </Text>
+        </View>
+      </View>
+
+      <Button
+        title="완료"
+        onPress={handleComplete}
+        variant="primary"
+        size="large"
+        icon={Check}
+        iconSize={20}
+        fullWidth
+      />
+    </ScrollView>
+  );
+
+  // 최종 완료 단계 (기존)
+  const renderCompleteStep = () => (
+    <ScrollView
+      style={styles.scrollContainer}
+      contentContainerStyle={styles.stepContainer}
+    >
+      <View style={styles.successContainer}>
+        <View style={styles.successIcon}>
+          <Check size={40} color="white" />
+        </View>
+        <Text style={styles.successTitle}>대여 계약 완료!</Text>
+        <Text style={styles.successSubtitle}>
+          전자서명과 QR 코드 생성이 완료되어 대여 계약이 성공적으로
+          체결되었습니다
         </Text>
       </View>
 
@@ -420,25 +583,27 @@ export default function QRPaymentScreen() {
 
   const getCurrentStepContent = () => {
     switch (step) {
+      case 'signature':
+        return renderSignatureStep();
       case 'qr-generate':
         return renderQRGenerateStep();
       case 'qr-display':
         return renderQRDisplayStep();
-      case 'signature':
-        return renderSignatureStep();
+      case 'contract-complete':
+        return renderContractCompleteStep();
       case 'complete':
         return renderCompleteStep();
       default:
-        return renderQRGenerateStep();
+        return renderSignatureStep();
     }
   };
 
   const getStepIndex = () => {
-    const steps = ['qr-generate', 'qr-display', 'signature', 'complete'];
+    const steps = ['signature', 'qr-generate', 'contract-complete'];
     return steps.indexOf(step);
   };
 
-  const stepNames = ['조건설정', 'QR생성', '전자서명', '완료'];
+  const stepNames = ['전자서명', 'QR표시', '계약완료'];
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
@@ -506,7 +671,22 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
     color: '#374151',
-    marginLeft: 6,
+    marginBottom: 8,
+  },
+  dateInput: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+    borderRadius: 8,
+    padding: 12,
+    backgroundColor: '#FFFFFF',
+  },
+  dateInputText: {
+    fontSize: 16,
+    color: '#111827',
+    marginLeft: 8,
+    flex: 1,
   },
   input: {
     borderWidth: 1,
@@ -579,6 +759,28 @@ const styles = StyleSheet.create({
   halfButton: {
     flex: 1,
   },
+  qrInstructions: {
+    backgroundColor: '#F0F9FF',
+    padding: 16,
+    borderRadius: 12,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  instructionsTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0369A1',
+    marginBottom: 8,
+  },
+  instructionsText: {
+    fontSize: 12,
+    color: '#6B7280',
+    lineHeight: 18,
+  },
+  completeButton: {
+    marginTop: 16,
+  },
   signatureStepContainer: {
     flex: 1,
     padding: 16,
@@ -598,6 +800,20 @@ const styles = StyleSheet.create({
     color: '#111827',
     textAlign: 'center',
     marginBottom: 20,
+  },
+  dateSelectionSection: {
+    backgroundColor: '#F0F9FF',
+    padding: 16,
+    borderRadius: 8,
+    marginBottom: 20,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+  },
+  dateSelectionTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0369A1',
+    marginBottom: 8,
   },
   contractDetails: {
     gap: 12,
@@ -704,6 +920,13 @@ const styles = StyleSheet.create({
   },
   confirmSignatureButton: {
     margin: 16,
+  },
+  signatureButtonContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
   },
   successContainer: {
     flex: 1,

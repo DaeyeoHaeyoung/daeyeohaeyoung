@@ -47,12 +47,32 @@ export const useUserStore = create<UserState>()(
   persist(
     (set) => ({
       currentUser: DEFAULT_CURRENT_USER,
-      setUser: (user) => set({ currentUser: user }),
-      updateUser: (userData) =>
-        set((state) => ({
-          currentUser: { ...state.currentUser, ...userData },
-        })),
-      clearUser: () => set({ currentUser: DEFAULT_CURRENT_USER }),
+      setUser: (user) => {
+        console.log(
+          '👤 [USER STORE] setUser 호출됨:',
+          JSON.stringify(user, null, 2)
+        );
+        set({ currentUser: user });
+        console.log('✅ [USER STORE] 사용자 데이터 저장 완료');
+      },
+      updateUser: (userData) => {
+        console.log(
+          '👤 [USER STORE] updateUser 호출됨:',
+          JSON.stringify(userData, null, 2)
+        );
+        set((state) => {
+          const updatedUser = { ...state.currentUser, ...userData };
+          console.log(
+            '👤 [USER STORE] 업데이트된 사용자 데이터:',
+            JSON.stringify(updatedUser, null, 2)
+          );
+          return { currentUser: updatedUser };
+        });
+      },
+      clearUser: () => {
+        console.log('👤 [USER STORE] clearUser 호출됨 - 기본 사용자로 리셋');
+        set({ currentUser: DEFAULT_CURRENT_USER });
+      },
     }),
     {
       name: 'user-store',

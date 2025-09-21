@@ -42,6 +42,69 @@ interface ChatRoomData {
 
 // 채팅방별 메시지 데이터
 const CHAT_MESSAGES: { [key: string]: Message[] } = {
+  // 철수 → 영희 채팅방 (철수 관점)
+  chat_chulsoo_younghee: [
+    {
+      id: '1',
+      text: '캠핑 텐트 언제 빌려주실 수 있나요?',
+      isMe: false, // 영희가 보낸 메시지
+      timestamp: '오후 2:30',
+      avatar:
+        'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    {
+      id: '2',
+      text: '네, 언제든지 가능합니다! 언제 사용하실 예정이신가요?',
+      isMe: true, // 철수가 보낸 메시지
+      timestamp: '오후 2:32',
+    },
+    {
+      id: '3',
+      text: '이번 주말 1박2일로 사용하고 싶습니다.',
+      isMe: false, // 영희가 보낸 메시지
+      timestamp: '오후 2:33',
+      avatar:
+        'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    {
+      id: '4',
+      text: '네, 가능합니다! 내일 오후 3시에 만날까요?',
+      isMe: true, // 철수가 보낸 메시지
+      timestamp: '오후 2:35',
+    },
+  ],
+  // 영희 → 철수 채팅방 (영희 관점)
+  chat_younghee_chulsoo: [
+    {
+      id: '1',
+      text: '캠핑 텐트 언제 빌려주실 수 있나요?',
+      isMe: true, // 영희가 보낸 메시지
+      timestamp: '오후 2:30',
+    },
+    {
+      id: '2',
+      text: '네, 언제든지 가능합니다! 언제 사용하실 예정이신가요?',
+      isMe: false, // 철수가 보낸 메시지
+      timestamp: '오후 2:32',
+      avatar:
+        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    {
+      id: '3',
+      text: '이번 주말 1박2일로 사용하고 싶습니다.',
+      isMe: true, // 영희가 보낸 메시지
+      timestamp: '오후 2:33',
+    },
+    {
+      id: '4',
+      text: '네, 가능합니다! 내일 오후 3시에 만날까요?',
+      isMe: false, // 철수가 보낸 메시지
+      timestamp: '오후 2:35',
+      avatar:
+        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+  ],
+  // 기존 샘플 채팅방들 (호환성 유지)
   sample_chat_1: [
     {
       id: '1',
@@ -104,6 +167,33 @@ const CHAT_MESSAGES: { [key: string]: Message[] } = {
 
 // 채팅방별 데이터
 const CHAT_ROOM_DATA: { [key: string]: ChatRoomData } = {
+  // 철수 → 영희 채팅방
+  chat_chulsoo_younghee: {
+    id: 'chat_chulsoo_younghee',
+    otherUser: {
+      name: '이영희',
+      avatar:
+        'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    itemTitle: '캠핑 텐트 대여',
+    itemImage:
+      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
+    isRenting: false,
+  },
+  // 영희 → 철수 채팅방
+  chat_younghee_chulsoo: {
+    id: 'chat_younghee_chulsoo',
+    otherUser: {
+      name: '김철수',
+      avatar:
+        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    itemTitle: '캠핑 텐트 대여',
+    itemImage:
+      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
+    isRenting: false,
+  },
+  // 기존 샘플 채팅방들 (호환성 유지)
   sample_chat_1: {
     id: 'sample_chat_1',
     otherUser: {
@@ -174,15 +264,21 @@ export default function ChatRoomScreen() {
   const handleSendMessage = () => {
     if (inputText.trim() === '') return;
 
+    const now = new Date();
+    const hour = now.getHours();
+    const minute = now.getMinutes();
+
+    // 당근마켓 스타일 시간 형식 (오전/오후)
+    const timeString =
+      hour < 12
+        ? `오전 ${hour}:${minute.toString().padStart(2, '0')}`
+        : `오후 ${hour - 12}:${minute.toString().padStart(2, '0')}`;
+
     const newMessage: Message = {
       id: Date.now().toString(),
       text: inputText.trim(),
       isMe: true,
-      timestamp: new Date().toLocaleTimeString('ko-KR', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      }),
+      timestamp: timeString,
     };
 
     setMessages((prevMessages) => [...prevMessages, newMessage]);
@@ -220,6 +316,21 @@ export default function ChatRoomScreen() {
         },
       });
     }
+  };
+
+  // QR 스캔 핸들러 (구매자용)
+  const handleQRScan = () => {
+    // QR 스캔 시뮬레이션 - 구매자용 페이지로 이동
+    router.push({
+      pathname: '/qr-rental',
+      params: {
+        postId: postId,
+        itemTitle: chatRoom?.itemTitle || itemTitle,
+        itemImage: chatRoom?.itemImage || itemImage,
+        ownerName: chatRoom?.otherUser.name || ownerName,
+        chatRoomId: id,
+      },
+    });
   };
 
   const renderMessage = ({ item }: { item: Message }) => {
@@ -316,14 +427,28 @@ export default function ChatRoomScreen() {
 
         {/* 입력창 */}
         <View style={styles.inputContainer}>
-          <TouchableOpacity style={styles.qrButton} onPress={handleQRPayment}>
-            <QrCode
-              size={20}
-              color={
-                chatRoom.isRenting ? '#EF4444' : ComponentColors.button.primary
-              }
-            />
-          </TouchableOpacity>
+          {/* 사용자 ID에 따라 다른 버튼 표시 */}
+          {currentUser.id === 1 ? (
+            // 철수(판매자) - QR 생성 버튼
+            <TouchableOpacity style={styles.qrButton} onPress={handleQRPayment}>
+              <QrCode
+                size={20}
+                color={
+                  chatRoom.isRenting
+                    ? '#EF4444'
+                    : ComponentColors.button.primary
+                }
+              />
+            </TouchableOpacity>
+          ) : (
+            // 영희(구매자) - QR 스캔 버튼
+            <TouchableOpacity
+              style={styles.qrScanButton}
+              onPress={handleQRScan}
+            >
+              <QrCode size={20} color={ComponentColors.button.secondary} />
+            </TouchableOpacity>
+          )}
           <Input
             placeholder="메시지를 입력하세요..."
             value={inputText}
@@ -459,34 +584,49 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   messageTime: {
-    fontSize: 11,
-    marginTop: 4,
+    fontSize: 12,
+    marginTop: 6,
+    fontWeight: '500',
   },
   myMessageTime: {
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: 'rgba(255, 255, 255, 0.7)',
     textAlign: 'right',
   },
   otherMessageTime: {
-    color: '#9CA3AF',
+    color: '#8B8B8B',
   },
   inputContainer: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    paddingBottom: Platform.OS === 'android' ? 16 : 12,
+    paddingVertical: 16,
+    paddingBottom: Platform.OS === 'android' ? 20 : 16,
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
     borderTopColor: '#E5E7EB',
+    minHeight: 60,
   },
   qrButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6',
+    backgroundColor: '#F8F9FA',
     marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#E9ECEF',
+  },
+  qrScanButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F0F9FF',
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
   },
   textInput: {
     flex: 1,
@@ -501,11 +641,12 @@ const styles = StyleSheet.create({
     color: '#111827',
   },
   sendButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
+    marginLeft: 8,
   },
   sendButtonActive: {
     backgroundColor: ComponentColors.chat.myBubble,
@@ -516,10 +657,17 @@ const styles = StyleSheet.create({
   chatInputContainer: {
     flex: 1,
     marginBottom: 0,
-    marginRight: 8,
+    marginRight: 0,
   },
   chatInputStyle: {
-    fontSize: 14,
+    fontSize: 15,
     maxHeight: 100,
+    minHeight: 36,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    backgroundColor: '#F8F9FA',
+    borderWidth: 1,
+    borderColor: '#E9ECEF',
+    borderRadius: 18,
   },
 });
