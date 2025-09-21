@@ -15,5 +15,6 @@ public record ItemUpdateRequest(
         @PositiveOrZero Long damageCompAmount,
         @PositiveOrZero Long lateFeeAmt,
         String imageKey,
-        ItemStatus status // AVAILABLE/HIDDEN/DELETED 등
+        ItemStatus status, // AVAILABLE/HIDDEN/DELETED 등
+        Location location
 ) {}

@@ -13,6 +13,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 
 @RestController
 @RequestMapping("/api/items")
@@ -30,10 +32,22 @@ public class ItemController implements ItemApi {
         return ApiResponse.ok(ItemCode.CREATE_ITEM, data);
     }
 
-    @Override
+//    @Override
+//    @GetMapping("/{id}")
+//    public ApiResponse<ItemResponse> getItem(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+//        return ApiResponse.ok(ItemCode.DETAIL_ITEM,itemService.get(id, userDetails.getId()));
+//    }
+
     @GetMapping("/{id}")
-    public ApiResponse<ItemResponse> getItem(@PathVariable Long id) {
-        return ApiResponse.ok(ItemCode.DETAIL_ITEM,itemService.get(id));
+    public ApiResponse<ItemResponse> getItem(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        return ApiResponse.ok(ItemCode.DETAIL_ITEM,itemService.get(id, userDetails.getId()));
+    }
+
+    @GetMapping
+    public ApiResponse<List<ItemResponse>> getItems(@AuthenticationPrincipal CustomUserDetails userDetails,
+                                                    @RequestParam(required = false) Long cursorId,
+                                                   @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.ok(ItemCode.LIST_ITEM, itemService.getItemList(userDetails.getId(), cursorId, size));
     }
 
     @Override

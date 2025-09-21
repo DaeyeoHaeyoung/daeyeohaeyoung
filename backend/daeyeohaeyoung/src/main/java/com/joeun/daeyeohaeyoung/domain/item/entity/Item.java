@@ -48,6 +48,12 @@ public class Item {
     @Column(name = "image_key", length = 1024)
     private String imageKey;
 
+    @Column(name = "latitude", nullable = false)
+    private Double latitude;
+
+    @Column(name = "longitude", nullable = false)
+    private Double longitude;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
     private ItemStatus status;
@@ -95,7 +101,7 @@ public class Item {
     /** 부분 수정 (null 값은 유지) — in-place 업데이트 */
     public Item applyUpdate(String title, String name, String description,
                             Long dailyRentAmount, Long damageCompAmount, Long lateFeeAmt,
-                            String imageKey, ItemStatus status) {
+                            String imageKey, ItemStatus status, Double latitude, Double longitude) {
 
         if (title != null) this.title = title;
         if (name != null) this.name = name;
@@ -105,6 +111,8 @@ public class Item {
         if (lateFeeAmt != null) this.lateFeeAmt = lateFeeAmt;
         if (imageKey != null) this.imageKey = imageKey;     // ← presigned 업로드 후 받은 key 저장
         if (status != null) this.status = status;
+        if (latitude != null) this.latitude = latitude;
+        if (longitude != null) this.longitude = longitude;
 
         return this;
     }

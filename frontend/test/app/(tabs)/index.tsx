@@ -1,33 +1,17 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-  RefreshControl,
-  Platform,
-} from 'react-native';
+﻿import React, { useState, useEffect } from 'react';
+import { View, ScrollView, StyleSheet, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { MapPin, Clock, Eye } from 'lucide-react-native';
+import { MapPin } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import RentalPostCard, { RentalPostCardData } from '@/components/RentalPostCard';
 
 const Text = AppText;
 
-interface RentalPost {
-  id: string;
-  title: string;
-  price: string;
-  period: string;
-  location: string;
-  distance: string;
-  image: string;
-  views: number;
-  timeAgo: string;
+interface RentalPost extends Omit<RentalPostCardData, 'userId'> {
   userId: string;
 }
 
@@ -466,75 +450,11 @@ export default function HomeScreen() {
         }
       >
         {posts.map((post) => (
-          <TouchableOpacity
+          <RentalPostCard
             key={post.id}
-            style={styles.postCard}
+            post={post}
             onPress={() => handlePostPress(post.id)}
-          >
-            <Image source={{ uri: post.image }} style={styles.postImage} />
-            <View style={styles.postContent}>
-              <Text
-                variant="body"
-                weight="semibold"
-                style={styles.postTitle}
-                numberOfLines={2}
-              >
-                {post.title}
-              </Text>
-              <View style={styles.postInfo}>
-                <Text
-                  variant="body"
-                  weight="semibold"
-                  color="brand"
-                  style={styles.price}
-                >
-                  {post.price}
-                </Text>
-                <Text variant="label" color="secondary" style={styles.period}>
-                  • {post.period}
-                </Text>
-              </View>
-              <View style={styles.postMeta}>
-                <View style={styles.locationInfo}>
-                  <Text
-                    variant="label"
-                    color="secondary"
-                    style={styles.locationText}
-                  >
-                    {post.location}
-                  </Text>
-                  <Text
-                    variant="caption"
-                    color="tertiary"
-                    style={styles.distance}
-                  >
-                    {' '}
-                    • {post.distance}
-                  </Text>
-                </View>
-                <View style={styles.postStats}>
-                  <View style={styles.viewCount}>
-                    <Eye size={12} color="#6B7280" />
-                    <Text
-                      variant="caption"
-                      color="secondary"
-                      style={styles.viewText}
-                    >
-                      {post.views}
-                    </Text>
-                  </View>
-                  <Text
-                    variant="caption"
-                    color="tertiary"
-                    style={styles.timeAgo}
-                  >
-                    {' '}
-                    • {post.timeAgo}
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </TouchableOpacity>
+          />
         ))}
       </ScrollView>
     </SafeAreaView>
@@ -570,53 +490,4 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
-  postCard: {
-    flexDirection: 'row',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6',
-  },
-  postImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    marginRight: 12,
-  },
-  postContent: {
-    flex: 1,
-  },
-  postTitle: {
-    lineHeight: 22,
-    marginBottom: 4,
-  },
-  postInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  price: {},
-  period: {
-    marginLeft: 4,
-  },
-  postMeta: {
-    justifyContent: 'space-between',
-  },
-  locationInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  distance: {},
-  postStats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  viewCount: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  viewText: {
-    marginLeft: 2,
-  },
-  timeAgo: {},
 });
