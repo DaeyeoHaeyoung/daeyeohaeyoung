@@ -8,6 +8,7 @@ import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import RentalPostCard, { RentalPostCardData } from '@/components/RentalPostCard';
+import { getItem, ItemResponse } from '@/api/itemApi';
 
 const Text = AppText;
 
@@ -71,7 +72,10 @@ const SAMPLE_POSTS: RentalPost[] = [
 ];
 
 export default function HomeScreen() {
-  const [posts, setPosts] = useState<RentalPost[]>(SAMPLE_POSTS);
+  const [posts, setPosts] = useState<RentalPost[]>([]);
+  const [items, setItems] = useState<ItemResponse[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
@@ -80,7 +84,40 @@ export default function HomeScreen() {
 
   useEffect(() => {
     getLocation();
+    fetchItems();
   }, []);
+
+  const fetchItems = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // ID 7번 아이템을 가져와서 표시
+      const item7 = await getItem(7);
+      setItems([item7]);
+      
+      // ItemResponse를 RentalPost 형식으로 변환
+      const convertedPost: RentalPost = {
+        id: item7.id.toString(),
+        title: item7.title,
+        price: `${item7.dailyRentAmount.toLocaleString()}원/일`,
+        period: '1일~7일',
+        location: '서울시 강남구',
+        distance: '0.3km',
+        image: item7.imageUrl || 'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+        views: 0,
+        timeAgo: '방금 전',
+        userId: item7.ownerId.toString(),
+      };
+      
+      setPosts([convertedPost]);
+      console.log('📝 [HOME] 아이템 목록 조회 성공:', [item7]);
+    } catch (error) {
+      console.error('❌ [HOME] 아이템 목록 조회 실패:', error);
+      setError(error instanceof Error ? error.message : '아이템 목록 조회 실패');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getLocation = async () => {
     try {
@@ -97,12 +134,10 @@ export default function HomeScreen() {
     }
   };
 
-  const onRefresh = React.useCallback(() => {
+  const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
-    // 실제 API 호출 시뮬레이션
-    setTimeout(() => {
-      setRefreshing(false);
-    }, 1000);
+    await fetchItems();
+    setRefreshing(false);
   }, []);
 
   const formatNumber = (num: number) => {
@@ -135,20 +170,30 @@ export default function HomeScreen() {
         }
       />
 
-      <ScrollView
-        style={styles.scrollView}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {posts.map((post) => (
-          <RentalPostCard
-            key={post.id}
-            post={post}
-            onPress={() => handlePostPress(post.id)}
-          />
-        ))}
-      </ScrollView>
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <Text>아이템을 불러오는 중...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.errorContainer}>
+          <Text color="error">{error}</Text>
+        </View>
+      ) : (
+        <ScrollView
+          style={styles.scrollView}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
+          {posts.map((post) => (
+            <RentalPostCard
+              key={post.id}
+              post={post}
+              onPress={() => handlePostPress(post.id)}
+            />
+          ))}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
@@ -177,5 +222,17 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
 });
