@@ -72,7 +72,7 @@ export const getChatRooms = async (
 // 사용자의 모든 채팅방 목록 조회
 export const getAllUserChatRooms = async (): Promise<ChatRoomResponse[]> => {
   const response = await getRequest<ApiResponse<ChatRoomResponse[]>>(
-    `/v1/chat/rooms`
+    `/v1/items/chat/rooms`
   );
   return response.data;
 };

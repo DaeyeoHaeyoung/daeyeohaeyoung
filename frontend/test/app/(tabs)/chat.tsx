@@ -40,7 +40,7 @@ export default function ChatScreen() {
       console.log('📝 [CHAT] 채팅방 목록 조회 시작');
 
       // 실제 API 호출 시도
-      console.log('🌐 [CHAT] API 호출 시도: /v1/chat/rooms');
+      console.log('🌐 [CHAT] API 호출 시도: /v1/items/chat/rooms');
       const chatRoomsData = await getAllUserChatRooms();
       console.log('✅ [CHAT] API 응답 성공:', chatRoomsData);
 
