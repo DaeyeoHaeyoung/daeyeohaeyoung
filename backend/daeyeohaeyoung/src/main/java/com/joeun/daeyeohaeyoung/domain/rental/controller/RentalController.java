@@ -42,8 +42,7 @@ public class RentalController implements RentalApi {
             @RequestBody SignCommitRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-//        Long userId = userDetails.getId();
-        Long userId = 1L;
+        Long userId = userDetails.getId();
         RentalResponse res = rentalService.submitSignature(rentalId, request, userId);
         return ApiResponse.ok(RentalCode.SIGNED_ACTIVATED, res);
     }
