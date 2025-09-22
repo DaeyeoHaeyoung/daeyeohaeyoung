@@ -4,7 +4,7 @@ import { getRequest, postRequest, deleteRequest } from './requests';
 export enum MessageType {
   TEXT = 'TEXT',
   IMAGE = 'IMAGE',
-  EMOJI = 'EMOJI'
+  EMOJI = 'EMOJI',
 }
 
 // 채팅 메시지 인터페이스
@@ -49,19 +49,31 @@ interface ApiResponse<T> {
 
 // 채팅방 생성
 export const createChatRoom = async (
-  itemId: number, 
-  targetUserId: number, 
+  itemId: number,
+  targetUserId: number,
   chatRoomRequest: ChatRoomRequest
 ): Promise<void> => {
   await postRequest<ApiResponse<void>, ChatRoomRequest>(
-    `/v1/items/${itemId}/chat?targetUserId=${targetUserId}`, 
+    `/v1/items/${itemId}/chat?targetUserId=${targetUserId}`,
     chatRoomRequest
   );
 };
 
-// 채팅방 목록 조회
-export const getChatRooms = async (itemId: number): Promise<ChatRoomResponse[]> => {
-  const response = await getRequest<ApiResponse<ChatRoomResponse[]>>(`/v1/items/${itemId}/chat/rooms`);
+// 특정 아이템의 채팅방 목록 조회
+export const getChatRooms = async (
+  itemId: number
+): Promise<ChatRoomResponse[]> => {
+  const response = await getRequest<ApiResponse<ChatRoomResponse[]>>(
+    `/v1/items/${itemId}/chat/rooms`
+  );
+  return response.data;
+};
+
+// 사용자의 모든 채팅방 목록 조회
+export const getAllUserChatRooms = async (): Promise<ChatRoomResponse[]> => {
+  const response = await getRequest<ApiResponse<ChatRoomResponse[]>>(
+    `/v1/chat/rooms`
+  );
   return response.data;
 };
 
@@ -72,15 +84,15 @@ export const deleteChatRoom = async (chatRoomId: number): Promise<void> => {
 
 // 채팅 메시지 목록 조회 (페이지네이션)
 export const getChatMessages = async (
-  chatRoomId: number, 
-  cursorId?: string, 
+  chatRoomId: number,
+  cursorId?: string,
   size: number = 20
 ): Promise<ChatMessageSliceResponse> => {
   const params = new URLSearchParams({ size: size.toString() });
   if (cursorId) {
     params.append('cursorId', cursorId);
   }
-  
+
   const response = await getRequest<ApiResponse<ChatMessageSliceResponse>>(
     `/v1/chat/rooms/${chatRoomId}/messages?${params.toString()}`
   );

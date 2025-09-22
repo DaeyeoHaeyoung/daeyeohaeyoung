@@ -25,7 +25,7 @@ import Button from '@/components/Button';
 import AppText from '@/components/AppText';
 import ProfileSection from '@/components/ProfileSection';
 import { getItem, ItemResponse } from '@/api/itemApi';
-import { createChatRoom } from '@/api/chatApi';
+import { createChatRoom, getChatRooms } from '@/api/chatApi';
 
 const Text = AppText;
 
@@ -125,7 +125,7 @@ export default function PostDetailScreen() {
     try {
       const itemData = await getItem(itemId);
       setItem(itemData);
-      
+
       // ItemResponse를 RentalPost 형식으로 변환
       const convertedPost: RentalPost = {
         id: itemData.id.toString(),
@@ -134,9 +134,11 @@ export default function PostDetailScreen() {
         period: '1일~7일', // 기본값
         location: '서울시 강남구', // 기본값, 실제로는 위치 정보 변환 필요
         distance: '0.3km', // 기본값
-        images: itemData.imageUrl ? [itemData.imageUrl] : [
-          'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800'
-        ],
+        images: itemData.imageUrl
+          ? [itemData.imageUrl]
+          : [
+              'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800',
+            ],
         views: 0, // 기본값
         timeAgo: '방금 전', // 기본값, 실제로는 시간 계산 필요
         description: itemData.description || '상세 설명이 없습니다.',
@@ -144,12 +146,13 @@ export default function PostDetailScreen() {
         owner: {
           id: itemData.ownerId.toString(),
           name: `사용자 ${itemData.ownerId}`, // ownerId 기반으로 이름 생성
-          profileImage: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+          profileImage:
+            'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
           rating: 4.5, // 기본값
           reviewCount: 10, // 기본값
         },
       };
-      
+
       setPost(convertedPost);
     } catch (error) {
       console.error('❌ [POST DETAIL] 아이템 조회 실패:', error);
@@ -165,32 +168,53 @@ export default function PostDetailScreen() {
       return;
     }
 
-    // 자신의 게시물인지 확인
-    if (item.ownerId.toString() === currentUser.id) {
-      Alert.alert('알림', '본인의 게시물에는 채팅을 보낼 수 없습니다.');
-      return;
-    }
-
+    // 모든 사용자가 채팅을 보낼 수 있도록 제한 제거
     Alert.alert('채팅하기', '채팅을 시작하시겠습니까?', [
       { text: '취소', style: 'cancel' },
       {
         text: '채팅하기',
         onPress: async () => {
           try {
-            // 채팅방 생성 API 호출
-            await createChatRoom(
-              item.id,
-              item.ownerId,
-              { name: `${item.title} 채팅방` }
+            console.log('📝 [POST DETAIL] 채팅방 확인 시작');
+
+            // 1. 먼저 기존 채팅방이 있는지 확인
+            const existingChatRooms = await getChatRooms(item.id);
+            console.log(
+              '🔍 [POST DETAIL] 기존 채팅방 조회 결과:',
+              existingChatRooms
             );
 
-            // 생성된 채팅방으로 이동 (임시 ID 사용)
-            const tempChatRoomId = `${currentUser.id}_${item.ownerId}_${item.id}`;
-            
+            let chatRoomId: number;
+
+            if (existingChatRooms && existingChatRooms.length > 0) {
+              // 기존 채팅방이 있으면 첫 번째 채팅방 사용
+              chatRoomId = existingChatRooms[0].chatRoomId;
+              console.log('✅ [POST DETAIL] 기존 채팅방 사용:', chatRoomId);
+            } else {
+              // 기존 채팅방이 없으면 새로 생성
+              console.log('🆕 [POST DETAIL] 새 채팅방 생성 시도');
+              await createChatRoom(item.id, item.ownerId, {
+                name: `${item.title} 채팅방`,
+              });
+
+              // 생성 후 다시 조회하여 실제 채팅방 ID 획득
+              const newChatRooms = await getChatRooms(item.id);
+              if (newChatRooms && newChatRooms.length > 0) {
+                chatRoomId = newChatRooms[0].chatRoomId;
+                console.log(
+                  '✅ [POST DETAIL] 새 채팅방 생성 완료:',
+                  chatRoomId
+                );
+              } else {
+                throw new Error('채팅방 생성 후 조회 실패');
+              }
+            }
+
+            // 2. 실제 채팅방 ID로 이동
             router.push({
               pathname: `/chat-room/[id]`,
               params: {
-                id: tempChatRoomId,
+                id: chatRoomId.toString(), // 실제 채팅방 ID 사용
                 postId: item.id.toString(),
                 ownerId: item.ownerId.toString(),
                 ownerName: '사용자', // 실제로는 사용자 정보 API에서 가져와야 함
@@ -200,8 +224,8 @@ export default function PostDetailScreen() {
               },
             });
           } catch (error) {
-            console.error('❌ [POST DETAIL] 채팅방 생성 실패:', error);
-            Alert.alert('오류', '채팅방 생성에 실패했습니다.');
+            console.error('❌ [POST DETAIL] 채팅방 처리 실패:', error);
+            Alert.alert('오류', '채팅방을 불러오는데 실패했습니다.');
           }
         },
       },
@@ -327,13 +351,16 @@ export default function PostDetailScreen() {
               id: item?.ownerId || 0,
               name: `사용자 ${item?.ownerId}`,
               email: `user${item?.ownerId}@example.com`,
-              profileImage: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+              profileImage:
+                'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
               role: 'USER',
               location: post.location,
-              joinDate: new Date(item?.createdAt || '').toLocaleDateString('ko-KR', { 
-                year: 'numeric', 
-                month: '2-digit' 
-              }).replace(/\//g, '.'),
+              joinDate: new Date(item?.createdAt || '')
+                .toLocaleDateString('ko-KR', {
+                  year: 'numeric',
+                  month: '2-digit',
+                })
+                .replace(/\//g, '.'),
               rating: 4.5,
               reviewCount: 10,
             }}

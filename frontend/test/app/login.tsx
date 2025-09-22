@@ -23,6 +23,7 @@ import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import Input from '@/components/Input';
 import { useAuth } from '@/stores/authStore';
+import { useUser } from '@/stores/userStore';
 import config from '@/config/environment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { postRequest } from '@/api/requests';
@@ -32,6 +33,7 @@ const Text = AppText;
 export default function LoginScreen() {
   const router = useRouter();
   const { login } = useAuth();
+  const { updateUser } = useUser();
   const [showWebView, setShowWebView] = useState(false);
   const [userId, setUserId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -175,6 +177,23 @@ export default function LoginScreen() {
       console.log('💾 [DEV LOGIN] 토큰 저장 시작');
       login(response.data.accessToken, response.data.refreshToken);
       console.log('✅ [DEV LOGIN] 토큰 저장 완료');
+
+      // 사용자 정보 업데이트 (개발자 로그인용)
+      console.log('👤 [DEV LOGIN] 사용자 정보 업데이트 시작');
+      updateUser({
+        id: userIdNumber,
+        name: `사용자 ${userIdNumber}`,
+        email: `user${userIdNumber}@example.com`,
+        profileImage:
+          'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+        role: 'USER',
+        location: '서울시 강남구',
+        joinDate: '2023.03',
+        rating: 4.5,
+        reviewCount: 10,
+        accountNumber: `${userIdNumber}234-56-789012 (국민은행)`,
+      });
+      console.log('✅ [DEV LOGIN] 사용자 정보 업데이트 완료');
 
       // 메인 화면으로 이동
       console.log('🏠 [DEV LOGIN] 메인 화면으로 이동');

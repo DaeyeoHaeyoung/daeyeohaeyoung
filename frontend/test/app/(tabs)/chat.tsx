@@ -14,7 +14,11 @@ import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
-import { getChatRooms, ChatRoomResponse } from '@/api/chatApi';
+import {
+  getChatRooms,
+  getAllUserChatRooms,
+  ChatRoomResponse,
+} from '@/api/chatApi';
 const Text = AppText;
 
 export default function ChatScreen() {
@@ -33,13 +37,56 @@ export default function ChatScreen() {
     setLoading(true);
     setError(null);
     try {
-      // TODO: 사용자의 아이템 목록을 먼저 가져와서 각 아이템별 채팅방 조회
-      // 현재는 임시로 빈 배열 반환
-      console.log('📝 [CHAT] 채팅방 목록 조회 (구현 예정)');
-      setChatRooms([]);
-    } catch (error) {
+      console.log('📝 [CHAT] 채팅방 목록 조회 시작');
+
+      // 실제 API 호출 시도
+      console.log('🌐 [CHAT] API 호출 시도: /v1/chat/rooms');
+      const chatRoomsData = await getAllUserChatRooms();
+      console.log('✅ [CHAT] API 응답 성공:', chatRoomsData);
+
+      if (chatRoomsData && Array.isArray(chatRoomsData)) {
+        setChatRooms(chatRoomsData);
+        console.log(
+          '✅ [CHAT] 채팅방 목록 조회 성공:',
+          chatRoomsData.length,
+          '개'
+        );
+      } else {
+        console.log('⚠️ [CHAT] 빈 채팅방 목록 또는 잘못된 형식');
+        setChatRooms([]);
+      }
+    } catch (error: any) {
       console.error('❌ [CHAT] 채팅방 목록 조회 실패:', error);
-      setError(error instanceof Error ? error.message : '채팅방 목록 조회 실패');
+      console.error('❌ [CHAT] 에러 메시지:', error.message);
+      console.error('❌ [CHAT] 에러 응답:', error.response?.data);
+
+      // API 실패 시 샘플 데이터로 폴백
+      console.log('🔄 [CHAT] API 실패로 샘플 데이터 로드');
+      const sampleChatRooms: ChatRoomResponse[] = [
+        {
+          chatRoomId: 1,
+          chatRoomName: '캠핑 텐트 대여',
+          lastMessage: '내일 오후 3시에 만날까요?',
+          otherUserId: 2,
+          otherUserName: '민수님',
+          lastMessageTime: new Date().toISOString(),
+          unreadCount: 2,
+        },
+        {
+          chatRoomId: 2,
+          chatRoomName: '전동드릴 대여',
+          lastMessage: '전동드릴 사용법 알려주세요',
+          otherUserId: 3,
+          otherUserName: '영희님',
+          lastMessageTime: new Date(Date.now() - 3600000).toISOString(),
+          unreadCount: 0,
+        },
+      ];
+
+      setChatRooms(sampleChatRooms);
+      setError(
+        error instanceof Error ? error.message : '채팅방 목록 조회 실패'
+      );
     } finally {
       setLoading(false);
     }
@@ -83,7 +130,7 @@ export default function ChatScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView 
+        <ScrollView
           style={styles.chatList}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -114,10 +161,13 @@ export default function ChatScreen() {
                     color="tertiary"
                     style={styles.timestamp}
                   >
-                    {new Date(chat.lastMessageTime).toLocaleTimeString('ko-KR', {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    {new Date(chat.lastMessageTime).toLocaleTimeString(
+                      'ko-KR',
+                      {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }
+                    )}
                   </Text>
                 </View>
                 <Text

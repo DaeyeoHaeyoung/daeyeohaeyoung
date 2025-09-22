@@ -43,8 +43,67 @@ interface ChatRoomData {
   isRenting?: boolean;
 }
 
-// 채팅방별 메시지 데이터
+// 채팅방별 메시지 데이터 (채팅방 ID별로 매핑)
 const CHAT_MESSAGES: { [key: string]: Message[] } = {
+  '1': [
+    {
+      id: '1',
+      text: '안녕하세요! 캠핑 텐트 대여 문의드립니다.',
+      isMe: true,
+      timestamp: '14:30',
+    },
+    {
+      id: '2',
+      text: '안녕하세요! 언제 사용하실 예정이신가요?',
+      isMe: false,
+      timestamp: '14:32',
+      avatar:
+        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    {
+      id: '3',
+      text: '이번 주말 1박2일로 사용하고 싶습니다.',
+      isMe: true,
+      timestamp: '14:33',
+    },
+    {
+      id: '4',
+      text: '네, 가능합니다! 내일 오후 3시에 만날까요?',
+      isMe: false,
+      timestamp: '14:35',
+      avatar:
+        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+  ],
+  '2': [
+    {
+      id: '1',
+      text: '전동드릴 대여 가능한가요?',
+      isMe: true,
+      timestamp: '11:15',
+    },
+    {
+      id: '2',
+      text: '네, 가능합니다! 언제 필요하신가요?',
+      isMe: false,
+      timestamp: '11:18',
+      avatar:
+        'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    {
+      id: '3',
+      text: '내일부터 3일간 사용하고 싶어요.',
+      isMe: true,
+      timestamp: '11:20',
+    },
+    {
+      id: '4',
+      text: '전동드릴 사용법 알려주세요',
+      isMe: true,
+      timestamp: '11:22',
+    },
+  ],
+  // 기존 키도 유지 (호환성)
   sample_chat_1: [
     {
       id: '1',
@@ -105,8 +164,33 @@ const CHAT_MESSAGES: { [key: string]: Message[] } = {
   ],
 };
 
-// 채팅방별 데이터
+// 채팅방별 데이터 (채팅방 ID별로 매핑)
 const CHAT_ROOM_DATA: { [key: string]: ChatRoomData } = {
+  '1': {
+    id: '1',
+    otherUser: {
+      name: '민수님',
+      avatar:
+        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    itemTitle: '캠핑 텐트 대여',
+    itemImage:
+      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
+    isRenting: false,
+  },
+  '2': {
+    id: '2',
+    otherUser: {
+      name: '영희님',
+      avatar:
+        'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=100',
+    },
+    itemTitle: '전동드릴 대여',
+    itemImage:
+      'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=100',
+    isRenting: true,
+  },
+  // 기존 키도 유지 (호환성)
   sample_chat_1: {
     id: 'sample_chat_1',
     otherUser: {
@@ -150,33 +234,109 @@ export default function ChatRoomScreen() {
   const chatRoomId = parseInt(id as string);
 
   // 웹소켓 연결
-  const { isConnected, connectionError, sendMessage, updateLastRead } = useWebSocket({
-    chatRoomId,
-    userId: currentUser.id ? parseInt(currentUser.id) : 0,
-    userName: currentUser.name || '사용자',
-    token: accessToken || '',
-    onMessageReceived: (message: ChatMessage) => {
-      setMessages(prev => [...prev, message]);
-      // 새 메시지가 도착하면 하단으로 스크롤
-      setTimeout(() => {
-        flatListRef.current?.scrollToEnd({ animated: true });
-      }, 100);
-    }
-  });
+  const { isConnected, connectionError, sendMessage, updateLastRead } =
+    useWebSocket({
+      chatRoomId,
+      userId: currentUser.id ? parseInt(currentUser.id) : 0,
+      userName: currentUser.name || '사용자',
+      token: accessToken || '',
+      onMessageReceived: (message: ChatMessage) => {
+        console.log('📨 [CHAT] WebSocket으로 메시지 수신:', message);
+        console.log('📨 [CHAT] 현재 메시지 수:', messages.length);
+
+        setMessages((prev) => {
+          console.log('📨 [CHAT] 이전 메시지 수:', prev.length);
+          console.log(
+            '📨 [CHAT] 이전 메시지 목록:',
+            prev.map((m) => ({ id: m.id, content: m.content.substring(0, 20) }))
+          );
+
+          // 동일한 메시지가 이미 있는지 확인 (중복 방지)
+          const isDuplicate = prev.some((m) => m.id === message.id);
+          if (isDuplicate) {
+            console.log('📨 [CHAT] 중복 메시지 무시:', message.id);
+            return prev;
+          }
+
+          // 같은 내용의 임시 메시지가 있으면 제거
+          const currentUserId = parseInt(message.userId.toString());
+          const filteredPrev = prev.filter((m) => {
+            const isTemp = m.id.startsWith('temp-');
+            const isSameUser = parseInt(m.userId.toString()) === currentUserId;
+            const isSameContent = m.content === message.content;
+
+            if (isTemp && isSameUser && isSameContent) {
+              console.log('📨 [CHAT] 임시 메시지 제거:', m.id);
+              return false;
+            }
+            return true;
+          });
+
+          const newMessages = [...filteredPrev, message];
+
+          console.log(
+            '📨 [CHAT] 임시 메시지 제거 후:',
+            filteredPrev.length,
+            '개'
+          );
+          console.log('📨 [CHAT] 새 메시지 수:', newMessages.length);
+          console.log(
+            '📨 [CHAT] 새 메시지 목록:',
+            newMessages.map((m) => ({
+              id: m.id,
+              content: m.content.substring(0, 20),
+              isTemp: m.id.startsWith('temp-'),
+            }))
+          );
+          return newMessages;
+        });
+
+        // 새 메시지가 도착하면 하단으로 스크롤
+        setTimeout(() => {
+          console.log('📨 [CHAT] 메시지 추가 후 스크롤 시도');
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 100);
+      },
+    });
 
   // 디버깅: 웹소켓 연결 상태 및 사용자 정보 로그
   useEffect(() => {
     console.log('🔍 [CHAT DEBUG] 웹소켓 연결 상태:', isConnected);
     console.log('🔍 [CHAT DEBUG] 사용자 ID:', currentUser.id);
+    console.log('🔍 [CHAT DEBUG] 사용자 이름:', currentUser.name);
     console.log('🔍 [CHAT DEBUG] 토큰 존재:', !!accessToken);
+    console.log('🔍 [CHAT DEBUG] 토큰 길이:', accessToken?.length);
     console.log('🔍 [CHAT DEBUG] 채팅방 ID:', chatRoomId);
-  }, [isConnected, currentUser.id, accessToken, chatRoomId]);
+    console.log('🔍 [CHAT DEBUG] 연결 에러:', connectionError);
+  }, [
+    isConnected,
+    currentUser.id,
+    currentUser.name,
+    accessToken,
+    chatRoomId,
+    connectionError,
+  ]);
+
+  // 메시지 배열 변경 모니터링
+  useEffect(() => {
+    console.log('📋 [CHAT] 메시지 배열 변경됨:', messages.length, '개');
+    console.log(
+      '📋 [CHAT] 메시지 목록:',
+      messages.map((m) => ({
+        id: m.id,
+        userId: m.userId,
+        content: m.content.substring(0, 20) + '...',
+        createdAt: m.createdAt,
+      }))
+    );
+  }, [messages]);
 
   useEffect(() => {
-    fetchChatMessages();
-    
+    console.log('🔄 [CHAT] useEffect 실행 - 채팅방 ID:', id);
+
     // 파라미터가 있으면 새로운 채팅방 정보로 설정
     if (ownerName && ownerAvatar && itemTitle && itemImage) {
+      console.log('📝 [CHAT] 새로운 채팅방 정보 설정');
       setChatRoom({
         id: id as string,
         otherUser: {
@@ -191,73 +351,236 @@ export default function ChatRoomScreen() {
       // 기존 채팅방 데이터 로드 (임시)
       const existingChatRoom = CHAT_ROOM_DATA[id as string];
       if (existingChatRoom) {
+        console.log('📋 [CHAT] 기존 채팅방 데이터 로드');
         setChatRoom(existingChatRoom);
       } else {
         // 기본 채팅방 정보 설정 (채팅방이 없어도 화면이 보이도록)
+        console.log('🆕 [CHAT] 기본 채팅방 정보 설정');
         setChatRoom({
           id: id as string,
           otherUser: {
             name: '사용자',
-            avatar: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+            avatar:
+              'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
           },
           itemTitle: '채팅방',
-          itemImage: 'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+          itemImage:
+            'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
           isRenting: false,
         });
       }
     }
-  }, [id, ownerName, ownerAvatar, itemTitle, itemImage]);
+
+    // 채팅방 정보 설정 후 메시지 로드
+    if (chatRoomId && !isNaN(chatRoomId)) {
+      fetchChatMessages();
+    }
+  }, [id, ownerName, ownerAvatar, itemTitle, itemImage, chatRoomId]);
 
   const fetchChatMessages = async () => {
-    if (!chatRoomId) {
-      setLoading(false); // 채팅방 ID가 없어도 로딩 해제
+    console.log('📨 [CHAT] 메시지 로드 시작 - chatRoomId:', chatRoomId);
+
+    if (!chatRoomId || isNaN(chatRoomId)) {
+      console.log('❌ [CHAT] 유효하지 않은 채팅방 ID:', chatRoomId);
+      setLoading(false);
       return;
     }
-    
-    // 채팅방 정보가 설정되면 바로 로딩 해제 (메시지는 백그라운드에서 로드)
-    setLoading(false);
-    
+
+    setLoading(true);
+    console.log('⏳ [CHAT] 메시지 로딩 시작');
+
     try {
+      console.log('🌐 [CHAT] API 호출 - getChatMessages');
+
+      // 실제 API 호출 시도
       const response = await getChatMessages(chatRoomId);
-      setMessages(response.messages);
-      console.log('📨 [CHAT] 메시지 목록 조회 성공:', response.messages.length, '개');
-    } catch (error) {
+      console.log('✅ [CHAT] API 응답 성공:', response);
+
+      if (response && response.messages && Array.isArray(response.messages)) {
+        console.log(
+          '📨 [CHAT] 받은 메시지들 (백엔드 원본 순서):',
+          response.messages.map((m) => ({
+            id: m.id,
+            content: m.content.substring(0, 20),
+            userId: m.userId,
+            createdAt: m.createdAt,
+          }))
+        );
+
+        // 백엔드에서 내림차순(최신순)으로 받은 메시지를 오름차순(시간순)으로 정렬
+        const sortedMessages = [...response.messages].sort((a, b) => {
+          // createdAt 또는 id로 정렬 (오래된 메시지가 먼저 오도록)
+          const timeA = new Date(a.createdAt).getTime();
+          const timeB = new Date(b.createdAt).getTime();
+          return timeA - timeB;
+        });
+
+        console.log(
+          '📨 [CHAT] 정렬된 메시지들 (시간순):',
+          sortedMessages.map((m) => ({
+            id: m.id,
+            content: m.content.substring(0, 20),
+            createdAt: m.createdAt,
+          }))
+        );
+
+        setMessages(sortedMessages);
+        console.log(
+          '📨 [CHAT] 메시지 목록 설정 완료:',
+          sortedMessages.length,
+          '개'
+        );
+      } else {
+        console.log('⚠️ [CHAT] 메시지 데이터가 없거나 잘못된 형식:', response);
+        // 빈 응답이면 샘플 메시지 로드
+        loadSampleMessages();
+      }
+    } catch (error: any) {
       console.error('❌ [CHAT] 메시지 목록 조회 실패:', error);
-      // 메시지 로드 실패해도 채팅방은 보여줌 (빈 메시지 리스트로)
+      console.error('❌ [CHAT] 에러 메시지:', error.message);
+      console.error('❌ [CHAT] 에러 응답:', error.response?.data);
+
+      // API 실패시 샘플 메시지 로드 (개발/테스트용)
+      console.log('🔄 [CHAT] API 실패로 샘플 메시지 로드');
+      loadSampleMessages();
+    } finally {
+      setLoading(false);
+      console.log('🏁 [CHAT] 메시지 로딩 완료');
+    }
+  };
+
+  // 샘플 메시지 로드 함수
+  const loadSampleMessages = () => {
+    const chatRoomIdStr = chatRoomId.toString();
+    let sampleMessages = CHAT_MESSAGES[chatRoomIdStr];
+
+    // 채팅방 ID로 찾을 수 없으면 기본값 사용
+    if (!sampleMessages) {
+      sampleMessages = CHAT_MESSAGES['1']; // 기본적으로 첫 번째 채팅방 메시지 사용
+    }
+
+    if (sampleMessages && sampleMessages.length > 0) {
+      // 샘플 메시지를 ChatMessage 형태로 변환 (시간순으로 정렬되도록)
+      const currentUserId = currentUser.id ? parseInt(currentUser.id) : 1;
+      const otherUserId = currentUserId === 1 ? 2 : 1; // 현재 사용자가 1번이면 상대방은 2번, 아니면 1번
+
+      const convertedMessages: ChatMessage[] = sampleMessages.map(
+        (msg, index) => ({
+          id: `${chatRoomId}-${index + 1}`,
+          chatRoomId: chatRoomId,
+          userId: msg.isMe ? currentUserId : otherUserId,
+          userName: msg.isMe
+            ? currentUser.name || '나'
+            : chatRoom?.otherUser.name || '상대방',
+          content: msg.text,
+          messageType: MessageType.TEXT,
+          // 오래된 메시지가 먼저 오도록 시간 계산 (index가 작을수록 더 오래된 시간)
+          createdAt: new Date(
+            Date.now() - (sampleMessages.length - index - 1) * 60000
+          ).toISOString(),
+        })
+      );
+
+      setMessages(convertedMessages);
+      console.log(
+        '📨 [CHAT] 샘플 메시지 로드 완료:',
+        convertedMessages.length,
+        '개'
+      );
+      console.log('📨 [CHAT] 현재 사용자 ID:', currentUserId);
+      console.log('📨 [CHAT] 상대방 사용자 ID:', otherUserId);
+      console.log(
+        '📨 [CHAT] 로드된 메시지들:',
+        convertedMessages.map((m) => ({
+          id: m.id,
+          content: m.content.substring(0, 30),
+          userId: m.userId,
+          isMe: m.userId === currentUserId,
+          originalIsMe: sampleMessages[convertedMessages.indexOf(m)]?.isMe,
+        }))
+      );
+
+      // 메시지 로드 후 하단으로 스크롤
+      setTimeout(() => {
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    } else {
+      console.log('📨 [CHAT] 샘플 메시지가 없어서 빈 배열 설정');
       setMessages([]);
     }
   };
 
   const handleSendMessage = () => {
+    const messageContent = inputText.trim();
+
     console.log('🔍 [CHAT DEBUG] 메시지 전송 시도:', {
-      inputText: inputText.trim(),
+      messageContent,
       isConnected,
       chatRoomId,
-      userId: currentUser.id ? parseInt(currentUser.id) : 0
+      userId: currentUser.id ? parseInt(currentUser.id) : 0,
+      userName: currentUser.name || '사용자',
+      accessToken: accessToken ? 'exists' : 'missing',
     });
+    console.log('🔍 [CHAT DEBUG] 채팅방 ID:', chatRoomId);
 
-    if (inputText.trim() === '') {
+    if (messageContent === '') {
       console.log('❌ [CHAT DEBUG] 빈 메시지');
       return;
     }
 
     if (!isConnected) {
       console.log('❌ [CHAT DEBUG] 웹소켓 연결되지 않음');
-      Alert.alert('오류', '채팅 서버에 연결되지 않았습니다.');
+      Alert.alert(
+        '연결 오류',
+        connectionError ||
+          '채팅 서버에 연결되지 않았습니다. 잠시 후 다시 시도해주세요.'
+      );
       return;
     }
 
-    const success = sendMessage(inputText.trim(), MessageType.TEXT);
+    // 입력창 먼저 비우기 (사용자 경험 개선)
+    setInputText('');
+
+    // 임시 메시지 생성 (즉시 UI에 표시)
+    const tempMessage: ChatMessage = {
+      id: `temp-${Date.now()}`,
+      chatRoomId: chatRoomId,
+      userId: currentUser.id ? parseInt(currentUser.id) : 0,
+      userName: currentUser.name || '사용자',
+      content: messageContent,
+      messageType: MessageType.TEXT,
+      createdAt: new Date().toISOString(),
+    };
+
+    // 임시 메시지를 먼저 추가
+    setMessages((prev) => {
+      const newMessages = [...prev, tempMessage];
+      console.log('📤 [CHAT] 임시 메시지 추가:', newMessages.length, '개');
+      return newMessages;
+    });
+
+    console.log('✅ [CHAT] 임시 메시지 추가 완료');
+
+    // WebSocket으로 메시지 전송
+    const success = sendMessage(messageContent, MessageType.TEXT);
     console.log('🔍 [CHAT DEBUG] 메시지 전송 결과:', success);
-    
+
     if (success) {
-      setInputText('');
+      console.log('✅ [CHAT] 메시지 전송 성공');
+
       // 메시지 전송 후 하단으로 스크롤
       setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
     } else {
-      Alert.alert('오류', '메시지 전송에 실패했습니다. 연결을 확인해주세요.');
+      console.log('❌ [CHAT DEBUG] 메시지 전송 실패');
+      // 전송 실패 시 임시 메시지 제거하고 입력창 복원
+      setMessages((prev) => prev.filter((m) => m.id !== tempMessage.id));
+      setInputText(messageContent); // 메시지 내용 복원
+      Alert.alert(
+        '전송 실패',
+        '메시지 전송에 실패했습니다. 네트워크 연결을 확인하고 다시 시도해주세요.'
+      );
     }
   };
 
@@ -290,8 +613,17 @@ export default function ChatRoomScreen() {
   };
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
-    const isMe = item.userId === (currentUser.id ? parseInt(currentUser.id) : 0);
-    
+    const currentUserId = currentUser.id ? parseInt(currentUser.id) : 0;
+    const isMe = item.userId === currentUserId;
+
+    console.log('💬 [CHAT] 메시지 렌더링:', {
+      messageId: item.id,
+      messageUserId: item.userId,
+      currentUserId: currentUserId,
+      isMe: isMe,
+      content: item.content.substring(0, 20) + '...',
+    });
+
     return (
       <View
         style={[
@@ -373,7 +705,9 @@ export default function ChatRoomScreen() {
                 style={styles.headerItemImage}
               />
             ) : (
-              <View style={[styles.headerItemImage, { backgroundColor: '#F3F4F6' }]} />
+              <View
+                style={[styles.headerItemImage, { backgroundColor: '#F3F4F6' }]}
+              />
             )}
             {chatRoom.isRenting && (
               <View style={styles.rentingBadge}>
@@ -383,8 +717,14 @@ export default function ChatRoomScreen() {
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>{chatRoom.otherUser.name}</Text>
               <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text>
-              {!isConnected && (
-                <Text style={styles.connectionStatus}>연결 중...</Text>
+              {!isConnected ? (
+                <Text style={[styles.connectionStatus, { color: '#EF4444' }]}>
+                  연결 중... {connectionError && `(${connectionError})`}
+                </Text>
+              ) : (
+                <Text style={[styles.connectionStatus, { color: '#10B981' }]}>
+                  연결됨
+                </Text>
               )}
             </View>
           </View>
@@ -415,12 +755,12 @@ export default function ChatRoomScreen() {
         <FlatList
           ref={flatListRef}
           data={messages}
-          keyExtractor={(item) => item.id}
+          keyExtractor={(item, index) => item.id || `message-${index}`}
           renderItem={renderMessage}
           style={styles.messagesList}
           contentContainerStyle={[
             styles.messagesContent,
-            messages.length === 0 && styles.emptyMessagesContent
+            messages.length === 0 && styles.emptyMessagesContent,
           ]}
           ListEmptyComponent={
             <View style={styles.emptyMessageContainer}>
@@ -429,12 +769,17 @@ export default function ChatRoomScreen() {
               </Text>
             </View>
           }
-          onContentSizeChange={() =>
-            flatListRef.current?.scrollToEnd({ animated: true })
-          }
+          onContentSizeChange={() => {
+            console.log(
+              '📏 [CHAT] FlatList 크기 변경 - 메시지 수:',
+              messages.length
+            );
+            flatListRef.current?.scrollToEnd({ animated: true });
+          }}
+          extraData={messages} // 메시지 배열 변경 시 리렌더링 강제
         />
 
-        {/* 입력창 */}
+        {/* 입력창 - 모든 사용자가 메시지를 보낼 수 있음 */}
         <View style={styles.inputContainer}>
           <TouchableOpacity style={styles.qrButton} onPress={handleQRPayment}>
             <QrCode
@@ -455,6 +800,7 @@ export default function ChatRoomScreen() {
             blurOnSubmit={false}
             containerStyle={styles.chatInputContainer}
             inputStyle={styles.chatInputStyle}
+            editable={true} // 명시적으로 편집 가능하도록 설정
           />
           <TouchableOpacity
             style={[
@@ -464,9 +810,12 @@ export default function ChatRoomScreen() {
                 : styles.sendButtonInactive,
             ]}
             onPress={handleSendMessage}
-            disabled={!inputText.trim()}
+            disabled={!inputText.trim() || !isConnected} // 웹소켓 연결 상태만 확인
           >
-            <Send size={20} color={inputText.trim() ? 'white' : '#9CA3AF'} />
+            <Send
+              size={20}
+              color={inputText.trim() && isConnected ? 'white' : '#9CA3AF'}
+            />
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
