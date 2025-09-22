@@ -1,30 +1,47 @@
 package com.joeun.daeyeohaeyoung.infra.kafka.consumer;
 
 import com.joeun.daeyeohaeyoung.domain.recommend.buffer.CFVectorUpdateBuffer;
+import com.joeun.daeyeohaeyoung.domain.recommend.service.VectorService;
 import com.joeun.daeyeohaeyoung.global.common.event.KafkaEvent;
 import com.joeun.daeyeohaeyoung.global.common.event.UserActionEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class UserActionEventListener {
 
-    private final CFVectorUpdateBuffer cfVectorUpdateBuffer;
+    private final VectorService vectorService;
 
     @KafkaListener(
-            topics = "user-action-event",
-            groupId = "${spring.kafka.consumer.group-id}",
-            containerFactory = "kafkaEventListenerContainerFactory"
+            topics = "${spring.kafka.consumer.user-action-topic-by-user}",
+            groupId = "${spring.kafka.consumer.vector-update-group-user-id}",
+            containerFactory = "kafkaUserActionConsumerBatchFactory",
+            concurrency = "24"
     )
-    public void handleUserActionEvent(KafkaEvent event) {
-        if (event instanceof UserActionEvent userActionEvent) {
-            cfVectorUpdateBuffer.addEvent(userActionEvent);
-        } else {
-            log.warn("⚠️ 예상치 못한 이벤트 타입 수신: {}", event.getClass().getSimpleName());
+    public void onUserBatch(List<UserActionEvent> batch, Acknowledgment ack) {
+        if (!batch.isEmpty()) {
+            vectorService.updateVectors(batch);
         }
+        ack.acknowledge();
+    }
+
+    @KafkaListener(
+            topics = "${spring.kafka.consumer.user-action-topic-by-item}",
+            groupId = "${spring.kafka.consumer.vector-update-group-item-id}",
+            containerFactory = "kafkaUserActionConsumerBatchFactory",
+            concurrency = "24"
+    )
+    public void onItemBatch(List<UserActionEvent> batch, Acknowledgment ack) {
+        if (!batch.isEmpty()) {
+            vectorService.updateVectors(batch);
+        }
+        ack.acknowledge();
     }
 }
