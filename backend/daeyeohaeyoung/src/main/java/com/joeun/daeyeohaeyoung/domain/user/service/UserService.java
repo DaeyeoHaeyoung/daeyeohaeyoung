@@ -11,7 +11,6 @@ import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.domain.user.entity.UserRole;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserTempRedisRepository;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
