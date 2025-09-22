@@ -6,5 +6,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 
 public interface CustomChatRoomRepository {
-    List<ChatRoomResponse> getChatRooms(@Valid Long itemId, Long userId);
+    List<ChatRoomResponse> getChatRooms(Long itemId, Long userId);
+
+    List<ChatRoomResponse> getChatRooms(Long userId);
 }

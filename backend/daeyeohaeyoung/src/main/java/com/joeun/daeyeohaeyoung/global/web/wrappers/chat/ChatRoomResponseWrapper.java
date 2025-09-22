@@ -10,6 +10,6 @@ import java.time.LocalDateTime;
 public class ChatRoomResponseWrapper extends ApiResponseWrapper<ChatRoomResponse> {
     public ChatRoomResponseWrapper() {
         super("SUCCESS", "성공적으로 처리되었습니다.",
-                new com.joeun.daeyeohaeyoung.domain.chat.chatroom.dto.ChatRoomResponse(1L, "채팅방 이름", "마지막 메시지", 1L, "방승철", LocalDateTime.now(), 0));
+                new com.joeun.daeyeohaeyoung.domain.chat.chatroom.dto.ChatRoomResponse(1L, 1L,"채팅방 이름", "마지막 메시지", 1L, "방승철", "image.com", "image.com", LocalDateTime.now(), 0));
     }
 }
