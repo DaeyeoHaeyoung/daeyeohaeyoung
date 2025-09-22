@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 
 public record ChatRoomResponse(
     Long chatRoomId,
+    Long itemId,
     String chatRoomName,
     String lastMessage,
     Long otherUserId,
@@ -16,6 +17,7 @@ public record ChatRoomResponse(
     @Builder
     public ChatRoomResponse(
         Long chatRoomId,
+        Long itemId,
         String chatRoomName,
         String lastMessage,
         Long otherUserId,
@@ -24,6 +26,7 @@ public record ChatRoomResponse(
         Integer unreadCount
     ) {
         this.chatRoomId = chatRoomId;
+        this.itemId = itemId;
         this.chatRoomName = chatRoomName;
         this.lastMessage = lastMessage;
         this.otherUserId = otherUserId;

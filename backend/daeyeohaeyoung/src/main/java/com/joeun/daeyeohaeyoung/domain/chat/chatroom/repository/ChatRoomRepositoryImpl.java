@@ -89,6 +89,85 @@ public class ChatRoomRepositoryImpl implements CustomChatRoomRepository {
         return rows.stream()
                 .map(t -> ChatRoomResponse.builder()
                         .chatRoomId(t.get(cr.id))
+                        .itemId(t.get(cr.item.id))
+                        .chatRoomName(t.get(cr.name))
+                        .lastMessage(t.get(mLast.content))
+                        .otherUserId(t.get(otherUserIdExpr))
+                        .otherUserName(t.get(otherUserNameExpr))
+                        .lastMessageTime(t.get(mLast.createdAt))
+                        .unreadCount(t.get(unreadExpr)) // Integer
+                        .build()
+                )
+                .toList();
+    }
+
+    @Override
+    public List<ChatRoomResponse> getChatRooms(Long userId) {
+        QChatRoom cr = QChatRoom.chatRoom;
+
+        QChatMessage mLast = new QChatMessage("mLast");
+        QChatMessage m2    = new QChatMessage("m2");
+        QChatMessage mu    = new QChatMessage("mu");
+
+        QChatLastRead lr = QChatLastRead.chatLastRead;
+
+        QUser u1 = new QUser("u1");
+        QUser u2 = new QUser("u2");
+
+        NumberExpression<Long> lastReadId = lr.chatMessage.id.coalesce(0L);
+
+        NumberExpression<Integer> unreadExpr = new CaseBuilder()
+                .when(mu.id.gt(lastReadId)).then(1)
+                .otherwise(0)
+                .sum();
+
+        NumberExpression<Long> otherUserIdExpr = new CaseBuilder()
+                .when(u1.id.eq(userId)).then(u2.id)
+                .otherwise(u1.id);
+
+        StringExpression otherUserNameExpr = new CaseBuilder()
+                .when(u1.id.eq(userId)).then(u2.name)
+                .otherwise(u1.name);
+
+        List<Tuple> rows = queryFactory
+                .select(
+                        cr.id,
+                        cr.name,
+                        mLast.content,
+                        mLast.createdAt,
+                        otherUserIdExpr,
+                        otherUserNameExpr,
+                        unreadExpr
+                )
+                .from(cr)
+                .leftJoin(cr.user1, u1)
+                .leftJoin(cr.user2, u2)
+                .leftJoin(lr)
+                .on(lr.chatRoom.id.eq(cr.id)
+                        .and(lr.user.id.eq(userId)))
+                .leftJoin(mLast)
+                .on(mLast.id.eq(
+                        JPAExpressions
+                                .select(m2.id.max())
+                                .from(m2)
+                                .where(m2.chatRoom.id.eq(cr.id))
+                ))
+                .leftJoin(mu).on(mu.chatRoom.id.eq(cr.id))
+                .where(
+                        cr.user1.id.eq(userId).or(cr.user2.id.eq(userId))
+                )
+                .groupBy(
+                        cr.id, cr.name,
+                        mLast.content, mLast.createdAt,
+                        lr.chatMessage.id,
+                        u1.id, u1.name, u2.id, u2.name
+                )
+                .fetch();
+
+        return rows.stream()
+                .map(t -> ChatRoomResponse.builder()
+                        .chatRoomId(t.get(cr.id))
+                        .itemId(t.get(cr.item.id))
                         .chatRoomName(t.get(cr.name))
                         .lastMessage(t.get(mLast.content))
                         .otherUserId(t.get(otherUserIdExpr))
