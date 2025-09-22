@@ -19,7 +19,8 @@ up-local:
 		-f docker/daeyeo-mysql.yml \
 		-f docker/daeyeo-redis.yml \
 		-f docker/daeyeo-adminer.yml \
-		-f docker/kafka-connect.yml up -d
+		-f docker/kafka-connect.yml \
+		-f docker/elasticsearch-kibana.yml up -d
 
 # 전체 서비스 종료
 down:
@@ -40,6 +41,7 @@ down-local:
 		-f docker/daeyeo-mysql.yml \
 		-f docker/daeyeo-redis.yml \
 		-f docker/daeyeo-adminer.yml \
+		-f docker/elasticsearch-kibana.yml \
 		-f docker/kafka-connect.yml down
 
 # 전체 로그 보기

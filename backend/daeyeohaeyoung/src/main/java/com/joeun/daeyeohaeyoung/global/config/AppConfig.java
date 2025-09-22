@@ -1,5 +1,6 @@
 package com.joeun.daeyeohaeyoung.global.config;
 
+import com.joeun.daeyeohaeyoung.domain.recommend.config.RecommendProperties;
 import com.joeun.daeyeohaeyoung.global.config.props.AppAwsProperties;
 import com.joeun.daeyeohaeyoung.global.config.props.AppS3Properties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -15,7 +16,7 @@ import java.util.concurrent.Executor;
 
 @Configuration
 @EnableJpaAuditing
-@EnableConfigurationProperties({AppAwsProperties.class, AppS3Properties.class})
+@EnableConfigurationProperties({AppAwsProperties.class, AppS3Properties.class, RecommendProperties.class})
 @EnableAsync
 @EnableRetry
 @EnableScheduling

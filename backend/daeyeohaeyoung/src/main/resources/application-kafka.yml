@@ -1,6 +1,23 @@
 spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_HOST:localhost}:${KAFKA_BOOTSTRAP_PORT:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
     consumer:
-      group-id: daeyeohaeyoung
+      vector-update-group-user-id: vec-user
+      vector-update-group-item-id: vec-item
       auto-offset-reset: earliest
+      max-poll-records: 500
+      fetch-min-bytes: 1048576
+      fetch-max-wait-ms: 500
+      max-poll-interval-ms: 300000
+    admin:
+      auto-create: true
+      fail-fast: true
+    listener:
+      ack-mode: batch
+    topic:
+      user-action-topic-by-user: user-action-by-user
+      user-action-topic-by-item: user-action-by-item
