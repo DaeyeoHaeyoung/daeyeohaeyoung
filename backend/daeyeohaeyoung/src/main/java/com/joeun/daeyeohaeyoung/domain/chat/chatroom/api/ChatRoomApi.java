@@ -32,13 +32,21 @@ public interface ChatRoomApi {
                                             @AuthenticationPrincipal CustomUserDetails userDetails,
                                             @RequestBody @Valid ChatRoomRequest chatRoomRequest);
 
-    @Operation(summary = "채팅방 목록 조회", description = "현재 사용자가 참여하고 있는 채팅방 목록을 조회합니다.")
+    @Operation(summary = "아이템 채팅방 목록 조회", description = "현재 사용자가 참여하고 있는 채팅방 목록을 조회합니다.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(
             responseCode = "200",
             description = "성공",
             content = @Content(schema = @Schema(implementation = ChatRoomResponseListWrapper.class))
     )
     public ApiResponse<List<ChatRoomResponse>> getChatRooms(@PathVariable @Valid Long itemId, @AuthenticationPrincipal CustomUserDetails userDetails);
+
+    @Operation(summary = "유저 채팅방 목록 조회", description = "현재 사용자가 참여하고 있는 채팅방 목록을 조회합니다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "성공",
+            content = @Content(schema = @Schema(implementation = ChatRoomResponseListWrapper.class))
+    )
+    public ApiResponse<List<ChatRoomResponse>> getChatRooms(@AuthenticationPrincipal CustomUserDetails userDetails);
 
     @Operation(summary = "채팅방 삭제", description = "특정 채팅방을 삭제합니다.")
     public ApiResponse<Void> deleteChatRoom(@PathVariable Long chatRoomId, @AuthenticationPrincipal CustomUserDetails userDetails);

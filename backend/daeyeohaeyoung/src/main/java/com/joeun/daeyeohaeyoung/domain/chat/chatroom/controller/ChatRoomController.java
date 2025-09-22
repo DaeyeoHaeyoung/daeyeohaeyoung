@@ -39,6 +39,12 @@ public class ChatRoomController implements ChatRoomApi {
         return ApiResponse.ok(ChatRoomCode.VIEW_CHATROOM, chatRooms);
     }
 
+    @GetMapping("/chat/rooms")
+    public ApiResponse<List<ChatRoomResponse>> getChatRooms(@AuthenticationPrincipal CustomUserDetails userDetails) {
+        List<ChatRoomResponse> chatRooms = chatRoomService.getChatRooms(userDetails.getId());
+        return ApiResponse.ok(ChatRoomCode.VIEW_CHATROOM, chatRooms);
+    }
+
     @DeleteMapping("/{chatRoomId}")
     public ApiResponse<Void> deleteChatRoom(@PathVariable Long chatRoomId, @AuthenticationPrincipal CustomUserDetails userDetails) {
         chatRoomService.deleteChatRoom(chatRoomId, userDetails.getId());
