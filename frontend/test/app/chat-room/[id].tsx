@@ -11,7 +11,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
 import { Send, QrCode } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
 import { useAuth } from '@/stores/authStore';
@@ -240,70 +240,75 @@ export default function ChatRoomScreen() {
   const chatRoomId = parseInt(id as string);
 
   // 웹소켓 연결
-  const { isConnected, connectionError, sendMessage, updateLastRead } =
-    useWebSocket({
-      chatRoomId,
-      userId: currentUser.id ? parseInt(currentUser.id) : 0,
-      userName: currentUser.name || '사용자',
-      token: accessToken || '',
-      onMessageReceived: (message: ChatMessage) => {
-        console.log('📨 [CHAT] WebSocket으로 메시지 수신:', message);
-        console.log('📨 [CHAT] 현재 메시지 수:', messages.length);
+  const {
+    isConnected,
+    connectionError,
+    sendMessage,
+    updateLastRead,
+    sendLastRead,
+  } = useWebSocket({
+    chatRoomId,
+    userId: currentUser.id || 0,
+    userName: currentUser.name || '사용자',
+    token: accessToken || '',
+    onMessageReceived: (message: ChatMessage) => {
+      console.log('📨 [CHAT] WebSocket으로 메시지 수신:', message);
+      console.log('📨 [CHAT] 현재 메시지 수:', messages.length);
 
-        setMessages((prev) => {
-          console.log('📨 [CHAT] 이전 메시지 수:', prev.length);
-          console.log(
-            '📨 [CHAT] 이전 메시지 목록:',
-            prev.map((m) => ({ id: m.id, content: m.content.substring(0, 20) }))
-          );
+      setMessages((prev) => {
+        console.log('📨 [CHAT] 이전 메시지 수:', prev.length);
+        console.log(
+          '📨 [CHAT] 이전 메시지 목록:',
+          prev.map((m) => ({ id: m.id, content: m.content.substring(0, 20) }))
+        );
 
-          // 동일한 메시지가 이미 있는지 확인 (중복 방지)
-          const isDuplicate = prev.some((m) => m.id === message.id);
-          if (isDuplicate) {
-            console.log('📨 [CHAT] 중복 메시지 무시:', message.id);
-            return prev;
+        // 동일한 메시지가 이미 있는지 확인 (중복 방지)
+        const isDuplicate = prev.some((m) => m.id === message.id);
+        if (isDuplicate) {
+          console.log('📨 [CHAT] 중복 메시지 무시:', message.id);
+          return prev;
+        }
+
+        // 같은 내용의 임시 메시지가 있으면 제거
+        const currentUserId = parseInt(message.userId.toString());
+        const filteredPrev = prev.filter((m) => {
+          const isTemp = m.id.startsWith('temp-');
+          const isSameUser = parseInt(m.userId.toString()) === currentUserId;
+          const isSameContent = m.content === message.content;
+
+          if (isTemp && isSameUser && isSameContent) {
+            console.log('📨 [CHAT] 임시 메시지 제거:', m.id);
+            return false;
           }
-
-          // 같은 내용의 임시 메시지가 있으면 제거
-          const currentUserId = parseInt(message.userId.toString());
-          const filteredPrev = prev.filter((m) => {
-            const isTemp = m.id.startsWith('temp-');
-            const isSameUser = parseInt(m.userId.toString()) === currentUserId;
-            const isSameContent = m.content === message.content;
-
-            if (isTemp && isSameUser && isSameContent) {
-              console.log('📨 [CHAT] 임시 메시지 제거:', m.id);
-              return false;
-            }
-            return true;
-          });
-
-          const newMessages = [...filteredPrev, message];
-
-          console.log(
-            '📨 [CHAT] 임시 메시지 제거 후:',
-            filteredPrev.length,
-            '개'
-          );
-          console.log('📨 [CHAT] 새 메시지 수:', newMessages.length);
-          console.log(
-            '📨 [CHAT] 새 메시지 목록:',
-            newMessages.map((m) => ({
-              id: m.id,
-              content: m.content.substring(0, 20),
-              isTemp: m.id.startsWith('temp-'),
-            }))
-          );
-          return newMessages;
+          return true;
         });
 
-        // 새 메시지가 도착하면 하단으로 스크롤
-        setTimeout(() => {
-          console.log('📨 [CHAT] 메시지 추가 후 스크롤 시도');
-          flatListRef.current?.scrollToEnd({ animated: true });
-        }, 100);
-      },
-    });
+        const newMessages = [...filteredPrev, message];
+
+        console.log(
+          '📨 [CHAT] 임시 메시지 제거 후:',
+          filteredPrev.length,
+          '개'
+        );
+        console.log('📨 [CHAT] 새 메시지 수:', newMessages.length);
+        console.log(
+          '📨 [CHAT] 새 메시지 목록:',
+          newMessages.map((m) => ({
+            id: m.id,
+            content: m.content.substring(0, 20),
+            isTemp: m.id.startsWith('temp-'),
+          }))
+        );
+        return newMessages;
+      });
+
+      // 새 메시지가 도착하면 하단으로 스크롤
+      setTimeout(() => {
+        console.log('📨 [CHAT] 메시지 추가 후 스크롤 시도');
+        flatListRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    },
+  });
 
   // 디버깅: 웹소켓 연결 상태 및 사용자 정보 로그
   useEffect(() => {
@@ -412,6 +417,122 @@ export default function ChatRoomScreen() {
     });
   }, [id]);
 
+  // 채팅방 나갈 때 마지막 읽음 처리
+  useFocusEffect(
+    React.useCallback(() => {
+      return () => {
+        // 페이지를 벗어날 때 (채팅방을 나갈 때)
+        if (messages.length > 0 && sendLastRead) {
+          // 실제 서버 메시지만 필터링 (샘플 메시지 제외)
+          console.log(
+            '🔍 [CHAT] 필터링 전 전체 메시지:',
+            messages.map((msg) => ({
+              id: msg.id,
+              content: msg.content.substring(0, 15),
+              userId: msg.userId,
+              createdAt: msg.createdAt,
+            }))
+          );
+
+          const realMessages = messages
+            .filter((msg) => {
+              // 임시 메시지 제외
+              if (msg.id.startsWith('temp-')) {
+                console.log(
+                  '🚫 [CHAT] 임시 메시지 제외:',
+                  msg.id,
+                  msg.content.substring(0, 15)
+                );
+                return false;
+              }
+
+              // 샘플 메시지 제외 (chatRoomId-숫자 형태)
+              if (msg.id.includes(`${chatRoomId}-`)) {
+                console.log(
+                  '🚫 [CHAT] 샘플 메시지 제외:',
+                  msg.id,
+                  msg.content.substring(0, 15)
+                );
+                return false;
+              }
+
+              // 숫자로만 구성된 실제 서버 메시지 ID만 허용
+              // 큰 숫자 ID를 위해 문자열 패턴으로 검증
+              const isNumericString = /^\d+$/.test(msg.id);
+              const messageId = parseInt(msg.id);
+              const isValid =
+                isNumericString && !isNaN(messageId) && messageId > 0;
+
+              if (!isValid) {
+                console.log('🚫 [CHAT] 유효하지 않은 메시지 ID:', {
+                  id: msg.id,
+                  content: msg.content.substring(0, 15),
+                  messageId,
+                  isNumericString,
+                  isNaN: isNaN(messageId),
+                  isPositive: messageId > 0,
+                });
+              } else {
+                console.log(
+                  '✅ [CHAT] 유효한 서버 메시지:',
+                  msg.id,
+                  msg.content.substring(0, 15)
+                );
+              }
+
+              return isValid;
+            })
+            .sort((a, b) => {
+              // createdAt 기준으로 시간순 정렬 (오래된 것부터)
+              return (
+                new Date(a.createdAt).getTime() -
+                new Date(b.createdAt).getTime()
+              );
+            });
+
+          if (realMessages.length > 0) {
+            const lastRealMessage = realMessages[realMessages.length - 1];
+            // 큰 숫자 ID를 위해 문자열로 처리
+            const lastMessageIdStr = lastRealMessage.id;
+            const lastMessageId = parseInt(lastMessageIdStr);
+
+            console.log('🚪 [CHAT] 채팅방 나가기 - 실제 메시지만 필터링:', {
+              totalMessages: messages.length,
+              realMessages: realMessages.length,
+              lastRealMessageId: lastMessageId,
+              lastRealMessage: lastRealMessage.content.substring(0, 30),
+              lastRealMessageTime: lastRealMessage.createdAt,
+            });
+
+            // 실제 메시지들의 ID와 시간 순서 확인
+            console.log(
+              '🔍 [CHAT] 실제 메시지들 (시간순 정렬됨):',
+              realMessages.map((msg) => ({
+                id: msg.id,
+                content: msg.content.substring(0, 20),
+                createdAt: msg.createdAt,
+                time: new Date(msg.createdAt).getTime(),
+              }))
+            );
+
+            if (!isNaN(lastMessageId) && lastMessageId > 0) {
+              console.log(
+                '🚪 [CHAT] 채팅방 나가기 - 마지막 읽음 처리 준비:',
+                lastMessageIdStr
+              );
+              // useWebSocket에서 연결 해제 전 자동 처리 (문자열로 전달)
+              sendLastRead(lastMessageIdStr);
+            }
+          } else {
+            console.log(
+              '⚠️ [CHAT] 실제 서버 메시지가 없어 마지막 읽음 처리 스킵'
+            );
+          }
+        }
+      };
+    }, [messages, sendLastRead, chatRoomId])
+  );
+
   useEffect(() => {
     console.log('chatRoom: -----------------------------');
     console.log(chatRoom);
@@ -501,7 +622,7 @@ export default function ChatRoomScreen() {
 
     if (sampleMessages && sampleMessages.length > 0) {
       // 샘플 메시지를 ChatMessage 형태로 변환 (시간순으로 정렬되도록)
-      const currentUserId = currentUser.id ? parseInt(currentUser.id) : 1;
+      const currentUserId = currentUser.id || 1;
       const otherUserId = currentUserId === 1 ? 2 : 1; // 현재 사용자가 1번이면 상대방은 2번, 아니면 1번
 
       const convertedMessages: ChatMessage[] = sampleMessages.map(
@@ -557,7 +678,7 @@ export default function ChatRoomScreen() {
       messageContent,
       isConnected,
       chatRoomId,
-      userId: currentUser.id ? parseInt(currentUser.id) : 0,
+      userId: currentUser.id || 0,
       userName: currentUser.name || '사용자',
       accessToken: accessToken ? 'exists' : 'missing',
     });
@@ -585,7 +706,7 @@ export default function ChatRoomScreen() {
     const tempMessage: ChatMessage = {
       id: `temp-${Date.now()}`,
       chatRoomId: chatRoomId,
-      userId: currentUser.id ? parseInt(currentUser.id) : 0,
+      userId: currentUser.id || 0,
       userName: currentUser.name || '사용자',
       content: messageContent,
       messageType: MessageType.TEXT,
@@ -653,7 +774,7 @@ export default function ChatRoomScreen() {
   };
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
-    const currentUserId = currentUser.id ? parseInt(currentUser.id) : 0;
+    const currentUserId = currentUser.id || 0;
     const isMe = item.userId === currentUserId;
 
     console.log('💬 [CHAT] 메시지 렌더링:', {

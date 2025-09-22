@@ -29,6 +29,9 @@ export const useWebSocket = ({
     onMessageReceivedRef.current = onMessageReceived;
   }, [onMessageReceived]);
 
+  // 마지막 읽음 처리를 위한 ref (문자열로 저장하여 정밀도 보장)
+  const lastMessageIdRef = useRef<string | null>(null);
+
   // 웹소켓 연결
   useEffect(() => {
     console.log('🔍 [WebSocket DEBUG] 연결 조건 확인:', {
@@ -114,10 +117,41 @@ export const useWebSocket = ({
     client.activate();
 
     return () => {
-      console.log('🔌 [WebSocket] 연결 해제 중...');
-      client.deactivate();
-      clientRef.current = null;
-      setIsConnected(false);
+      console.log('🔌 [WebSocket] 연결 해제 시작...');
+
+      // 연결 해제 전에 마지막 읽음 처리 시도
+      if (lastMessageIdRef.current && client && client.connected) {
+        // 문자열 ID를 BigInt로 변환하여 정밀도 보장
+        const messageIdStr = lastMessageIdRef.current;
+        // 문자열이 숫자 형태인지만 검증
+        if (/^\d+$/.test(messageIdStr)) {
+          console.log(
+            '📍 [WebSocket] 연결 해제 전 마지막 읽음 처리:',
+            messageIdStr
+          );
+          client.publish({
+            destination: '/app/chat/last-read',
+            body: JSON.stringify({
+              chatRoomId,
+              lastReadMessageId: messageIdStr, // 문자열 그대로 전송
+            }),
+          });
+          console.log('✅ [WebSocket] 연결 해제 전 마지막 읽음 처리 완료');
+        } else {
+          console.warn(
+            '⚠️ [WebSocket] 연결 해제 시 유효하지 않은 메시지 ID 형태:',
+            messageIdStr
+          );
+        }
+      }
+
+      // 짧은 지연 후 연결 해제
+      setTimeout(() => {
+        console.log('🔌 [WebSocket] 연결 해제 중...');
+        client.deactivate();
+        clientRef.current = null;
+        setIsConnected(false);
+      }, 50);
     };
   }, [chatRoomId, userId, token]);
 
@@ -180,7 +214,7 @@ export const useWebSocket = ({
   };
 
   // 마지막 읽음 위치 업데이트
-  const updateLastRead = (lastReadMessageId: string) => {
+  const updateLastRead = (lastReadMessageId: string | number) => {
     if (!clientRef.current || !isConnected) {
       console.error('❌ [WebSocket] 연결되지 않음');
       return;
@@ -203,10 +237,65 @@ export const useWebSocket = ({
     }
   };
 
+  // 채팅방 나갈 때 마지막 읽음 처리
+  const sendLastRead = (lastReadMessageId: number | string) => {
+    // 문자열로 정규화
+    const messageIdStr =
+      typeof lastReadMessageId === 'string'
+        ? lastReadMessageId
+        : lastReadMessageId.toString();
+
+    // 문자열이 숫자 형태인지 검증
+    if (!/^\d+$/.test(messageIdStr)) {
+      console.warn(
+        '⚠️ [WebSocket] 유효하지 않은 메시지 ID 형태:',
+        messageIdStr
+      );
+      return false;
+    }
+
+    // 마지막 메시지 ID를 ref에 문자열로 저장 (정밀도 보장)
+    lastMessageIdRef.current = messageIdStr;
+
+    if (!clientRef.current || !isConnected) {
+      console.warn(
+        '⚠️ [WebSocket] 연결되지 않음 - 마지막 읽음 처리는 연결 해제 시 처리됩니다'
+      );
+      return false;
+    }
+
+    try {
+      const payload = {
+        chatRoomId,
+        lastReadMessageId: messageIdStr, // 문자열 그대로 전송
+      };
+
+      console.log('📍 [WebSocket] 마지막 읽음 처리 전송:', payload);
+      console.log('🔍 [WebSocket] 원본 ID vs 전송 ID:', {
+        original: lastReadMessageId,
+        originalType: typeof lastReadMessageId,
+        normalized: messageIdStr,
+        normalizedType: typeof messageIdStr,
+      });
+
+      clientRef.current.publish({
+        destination: '/app/chat/last-read',
+        body: JSON.stringify(payload),
+      });
+
+      console.log('✅ [WebSocket] 마지막 읽음 처리 전송 완료');
+      return true;
+    } catch (error) {
+      console.error('❌ [WebSocket] 마지막 읽음 처리 실패:', error);
+      return false;
+    }
+  };
+
   return {
     isConnected,
     connectionError,
     sendMessage,
     updateLastRead,
+    sendLastRead,
   };
 };

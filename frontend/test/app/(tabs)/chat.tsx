@@ -8,7 +8,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
@@ -29,9 +29,13 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    fetchChatRooms();
-  }, []);
+  // 페이지에 포커스가 돌아올 때마다 채팅방 목록 새로고침
+  useFocusEffect(
+    React.useCallback(() => {
+      console.log('📱 [CHAT LIST] 페이지 포커스 - 채팅방 목록 새로고침');
+      fetchChatRooms();
+    }, [])
+  );
 
   const fetchChatRooms = async () => {
     setLoading(true);
