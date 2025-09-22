@@ -46,15 +46,21 @@ public class ChatRoomRepositoryImpl implements CustomChatRoomRepository {
                 .when(u1.id.eq(userId)).then(u2.name)
                 .otherwise(u1.name);
 
+        StringExpression opponentProfileImageExpr = new CaseBuilder()
+                .when(u1.id.eq(userId)).then(u2.profileImage)
+                .otherwise(u1.profileImage);
+
         List<Tuple> rows = queryFactory
                 .select(
                         cr.id,
                         cr.item.id,
                         cr.name,
+                        cr.item.imageKey,
                         mLast.content,
                         mLast.createdAt,
                         otherUserIdExpr,
                         otherUserNameExpr,
+                        opponentProfileImageExpr,
                         unreadExpr
                 )
                 .from(cr)
@@ -74,27 +80,15 @@ public class ChatRoomRepositoryImpl implements CustomChatRoomRepository {
                                 .and(cr.user1.id.eq(userId).or(cr.user2.id.eq(userId)))
                 )
                 .groupBy(
-                        cr.id, cr.item.id,
-                        cr.name,
+                        cr.id, cr.item.id, cr.name, cr.item.imageKey,
                         mLast.content, mLast.createdAt,
                         lr.chatMessage.id,
-                        u1.id, u1.name, u2.id, u2.name
+                        u1.id, u1.name, u1.profileImage,
+                        u2.id, u2.name, u2.profileImage
                 )
                 .fetch();
 
-        return rows.stream()
-                .map(t -> ChatRoomResponse.builder()
-                        .chatRoomId(t.get(cr.id))
-                        .itemId(t.get(cr.item.id))
-                        .chatRoomName(t.get(cr.name))
-                        .lastMessage(t.get(mLast.content))
-                        .otherUserId(t.get(otherUserIdExpr))
-                        .otherUserName(t.get(otherUserNameExpr))
-                        .lastMessageTime(t.get(mLast.createdAt))
-                        .unreadCount(t.get(unreadExpr))
-                        .build()
-                )
-                .toList();
+        return mapToChatRoomResponse(rows, cr, mLast, otherUserIdExpr, otherUserNameExpr, opponentProfileImageExpr, unreadExpr);
     }
 
     @Override
@@ -121,15 +115,21 @@ public class ChatRoomRepositoryImpl implements CustomChatRoomRepository {
                 .when(u1.id.eq(userId)).then(u2.name)
                 .otherwise(u1.name);
 
+        StringExpression opponentProfileImageExpr = new CaseBuilder()
+                .when(u1.id.eq(userId)).then(u2.profileImage)
+                .otherwise(u1.profileImage);
+
         List<Tuple> rows = queryFactory
                 .select(
                         cr.id,
                         cr.item.id,
                         cr.name,
+                        cr.item.imageKey,
                         mLast.content,
                         mLast.createdAt,
                         otherUserIdExpr,
                         otherUserNameExpr,
+                        opponentProfileImageExpr,
                         unreadExpr
                 )
                 .from(cr)
@@ -146,14 +146,26 @@ public class ChatRoomRepositoryImpl implements CustomChatRoomRepository {
                 .leftJoin(mu).on(mu.chatRoom.id.eq(cr.id))
                 .where(cr.user1.id.eq(userId).or(cr.user2.id.eq(userId)))
                 .groupBy(
-                        cr.id, cr.item.id,
-                        cr.name,
+                        cr.id, cr.item.id, cr.name, cr.item.imageKey,
                         mLast.content, mLast.createdAt,
                         lr.chatMessage.id,
-                        u1.id, u1.name, u2.id, u2.name
+                        u1.id, u1.name, u1.profileImage,
+                        u2.id, u2.name, u2.profileImage
                 )
                 .fetch();
 
+        return mapToChatRoomResponse(rows, cr, mLast, otherUserIdExpr, otherUserNameExpr, opponentProfileImageExpr, unreadExpr);
+    }
+
+    private List<ChatRoomResponse> mapToChatRoomResponse(
+            List<Tuple> rows,
+            QChatRoom cr,
+            QChatMessage mLast,
+            NumberExpression<Long> otherUserIdExpr,
+            StringExpression otherUserNameExpr,
+            StringExpression opponentProfileImageExpr,
+            NumberExpression<Integer> unreadExpr
+    ) {
         return rows.stream()
                 .map(t -> ChatRoomResponse.builder()
                         .chatRoomId(t.get(cr.id))
@@ -162,6 +174,8 @@ public class ChatRoomRepositoryImpl implements CustomChatRoomRepository {
                         .lastMessage(t.get(mLast.content))
                         .otherUserId(t.get(otherUserIdExpr))
                         .otherUserName(t.get(otherUserNameExpr))
+                        .itemImageUrl(t.get(cr.item.imageKey))
+                        .opponentProfileImageUrl(t.get(opponentProfileImageExpr))
                         .lastMessageTime(t.get(mLast.createdAt))
                         .unreadCount(t.get(unreadExpr))
                         .build()
