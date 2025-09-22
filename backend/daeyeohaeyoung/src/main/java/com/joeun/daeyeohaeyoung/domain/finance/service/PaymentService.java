@@ -27,7 +27,9 @@ import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.UserKeyResolver;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.Rental;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalRepository;
+import com.joeun.daeyeohaeyoung.domain.user.repository.UserReliabilityRepository;
 import feign.FeignException;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -57,6 +59,7 @@ public class PaymentService {
   private final ActiveRentalViewRepository activeRentalViewRepository;
   private final RentalRepository rentalRepository;
   private final UserBankAccountRepository userBankAccountRepository;
+  private final UserReliabilityRepository userReliabilityRepository;
 
   // yml 직접 주입
   @Value("${ssafy.institution-code}")
@@ -84,6 +87,11 @@ public class PaymentService {
     }
 
     final Long payerUserId = req.getPayerUserId();
+    final Long sellerUserId = rentalRepository.findOwnerUserIdByRentalId(req.getRentalId());
+
+    if (sellerUserId == null) {
+      throw new IllegalArgumentException("owner not found for rentalId=" + req.getRentalId());
+    }
 
     // 2) mock 매핑
     String withdrawalAccountNo = accountResolver.resolveWithdrawalAccountNo(payerUserId);
@@ -111,7 +119,17 @@ public class PaymentService {
           && "H0000".equals(sResp.getHeader().getResponseCode())) {
 
         ZoneId KST = ZoneId.of("Asia/Seoul");
-        LocalDateTime scheduledReleaseAt = LocalDateTime.now(KST).plusDays(3);
+
+        // 3-1) 신뢰도 조회 (없으면 기본 36.5로 처리)
+        BigDecimal temp = userReliabilityRepository.findByUser_Id(sellerUserId)
+            .map(r -> r.getReliabilityTemp())   // 타입이 명확해짐
+            .orElse(new BigDecimal("36.5"));
+
+        // 3-2) temp → 1~7일 매핑
+        int releaseDelayDays = computeReleaseDelayDays(temp);
+
+        // 3-3) 예정일 산출
+        LocalDateTime scheduledReleaseAt = LocalDateTime.now(KST).plusDays(releaseDelayDays);
 
         EscrowLedger ledger = escrowLedgerRepository.save(
             EscrowLedger.builder()
@@ -566,5 +584,23 @@ public class PaymentService {
           ledger.getId(), "EXCEPTION", ex.getMessage()
       );
     }
+  }
+
+  private static int computeReleaseDelayDays(BigDecimal reliabilityTemp) {
+    if (reliabilityTemp == null) reliabilityTemp = new BigDecimal("36.5"); // 디폴트
+    // 1) 입력 클램프
+    BigDecimal min = new BigDecimal("33.0");
+    BigDecimal max = new BigDecimal("42.0");
+    if (reliabilityTemp.compareTo(min) < 0) reliabilityTemp = min;
+    if (reliabilityTemp.compareTo(max) > 0) reliabilityTemp = max;
+
+    // 2) 선형 매핑: 33.0~42.0 -> 7~1 (소수점 반올림)
+    double t = reliabilityTemp.doubleValue();
+    int days = (int) Math.round(7 - ((t - 33.0) / 9.0) * 6.0);
+
+    // 3) 출력 클램프 1~7
+    if (days < 1) days = 1;
+    if (days > 7) days = 7;
+    return days;
   }
 }
