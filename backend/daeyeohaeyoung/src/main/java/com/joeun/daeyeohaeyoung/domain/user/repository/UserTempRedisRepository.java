@@ -5,6 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.time.Duration;
+
 @Repository
 @RequiredArgsConstructor
 public class UserTempRedisRepository {
@@ -13,7 +15,7 @@ public class UserTempRedisRepository {
     private static final String PREFIX = "user:temp:";
 
     public void save(String key, RegistUserTempDto value) {
-        redisTemplate.opsForValue().set(PREFIX + key, value);
+        redisTemplate.opsForValue().set(PREFIX + key, value, Duration.ofMinutes(1));
     }
 
     public RegistUserTempDto findByKey(String key) {
