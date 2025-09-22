@@ -37,6 +37,19 @@ export default function SplashScreen() {
         console.log('🔍 [SPLASH] 로그인 상태 확인 시작');
         console.log('🔑 [SPLASH] isAuthenticated:', isAuthenticated);
         console.log('🔑 [SPLASH] accessToken 존재:', !!accessToken);
+        console.log('🔑 [SPLASH] accessToken 길이:', accessToken?.length);
+        console.log(
+          '🔑 [SPLASH] accessToken 시작:',
+          accessToken?.substring(0, 50)
+        );
+        console.log(
+          '🔑 [SPLASH] accessToken 중간:',
+          accessToken?.substring(50, 100)
+        );
+        console.log(
+          '🔑 [SPLASH] accessToken 끝:',
+          accessToken?.substring(accessToken.length - 50)
+        );
 
         // 최소 2초는 스플래시 화면을 보여주기
         const minSplashTime = new Promise((resolve) =>

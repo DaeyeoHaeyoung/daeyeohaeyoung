@@ -19,6 +19,22 @@ export default function BottomTab() {
 
   // 로그인 상태 확인
   useEffect(() => {
+    console.log('🔑 [BOTTOM TAB] isAuthenticated:', isAuthenticated);
+    console.log('🔑 [BOTTOM TAB] accessToken 존재:', !!accessToken);
+    console.log('🔑 [BOTTOM TAB] accessToken 길이:', accessToken?.length);
+    console.log(
+      '🔑 [BOTTOM TAB] accessToken 시작:',
+      accessToken?.substring(0, 50)
+    );
+    console.log(
+      '🔑 [BOTTOM TAB] accessToken 중간:',
+      accessToken?.substring(50, 100)
+    );
+    console.log(
+      '🔑 [BOTTOM TAB] accessToken 끝:',
+      accessToken?.substring(accessToken.length - 50)
+    );
+
     if (!isAuthenticated || !accessToken) {
       console.log(
         '❌ [BOTTOM TAB] 로그인되지 않음 - 로그인 화면으로 리다이렉트'

@@ -26,7 +26,7 @@ import { useAuth } from '@/stores/authStore';
 import { useUser } from '@/stores/userStore';
 import config from '@/config/environment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { postRequest, getCurrentUser } from '@/api/requests';
+import { postRequest, getRequest, getCurrentUser } from '@/api/requests';
 
 const Text = AppText;
 
@@ -46,54 +46,6 @@ export default function LoginScreen() {
       router.replace('/(tabs)');
     }
   }, [isAuthenticated, accessToken, router]);
-
-  // 가짜 사용자 데이터 생성 함수
-  const getFakeUserData = (userId: number) => {
-    if (userId === 1) {
-      return {
-        id: 1,
-        name: '김철수',
-        email: 'kim@example.com',
-        profileImage:
-          'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
-        role: 'USER',
-        location: '서울시 강남구',
-        joinDate: '2023.03',
-        rating: 4.8,
-        reviewCount: 24,
-        accountNumber: '1234-56-789012 (국민은행)',
-      };
-    } else if (userId === 2) {
-      return {
-        id: 2,
-        name: '이영희',
-        email: 'lee@example.com',
-        profileImage:
-          'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=200',
-        role: 'USER',
-        location: '서울시 서초구',
-        joinDate: '2023.05',
-        rating: 4.6,
-        reviewCount: 18,
-        accountNumber: '5678-90-123456 (신한은행)',
-      };
-    } else {
-      // 기본 사용자 (기타 ID)
-      return {
-        id: userId,
-        name: `사용자${userId}`,
-        email: `user${userId}@example.com`,
-        profileImage:
-          'https://images.pexels.com/photos/1040880/pexels-photo-1040880.jpeg?auto=compress&cs=tinysrgb&w=200',
-        role: 'USER',
-        location: '서울시',
-        joinDate: '2023.01',
-        rating: 4.5,
-        reviewCount: 10,
-        accountNumber: '9999-99-999999 (기본은행)',
-      };
-    }
-  };
 
   // Expo 환경 감지 함수
   const isExpoGo = () => {
@@ -262,51 +214,51 @@ export default function LoginScreen() {
       console.log('🔧 [DEV LOGIN] config.apiUrl:', config.apiUrl);
       console.log('🔧 [DEV LOGIN] config.apiBaseUrl:', config.apiBaseUrl);
 
-      // API 호출 주석처리
-      // const response = await postRequest<{
-      //   code: string;
-      //   data: {
-      //     accessToken: string;
-      //     refreshToken: string;
-      //   };
-      //   message: string;
-      // }>(`/v1/auth/login?userId=${userIdNumber}`);
+      // 실제 API 호출
+      const response = await postRequest<{
+        code: string;
+        data: {
+          accessToken: string;
+          refreshToken: string;
+        };
+        message: string;
+      }>(`/v1/auth/login?userId=${userIdNumber}`);
 
-      // console.log('✅ [DEV LOGIN] API 응답 성공:', response);
-      // console.log(
-      //   '🔑 [DEV LOGIN] accessToken 길이:',
-      //   response.data?.accessToken?.length
-      // );
-      // console.log(
-      //   '🔑 [DEV LOGIN] refreshToken 길이:',
-      //   response.data?.refreshToken?.length
-      // );
+      console.log('✅ [DEV LOGIN] API 응답 성공:', response);
+      console.log(
+        '🔑 [DEV LOGIN] accessToken 길이:',
+        response.data?.accessToken?.length
+      );
+      console.log(
+        '🔑 [DEV LOGIN] refreshToken 길이:',
+        response.data?.refreshToken?.length
+      );
 
-      // 가짜 토큰 생성 (개발용)
-      const fakeAccessToken = `fake_access_token_${userIdNumber}`;
-      const fakeRefreshToken = `fake_refresh_token_${userIdNumber}`;
+      // 실제 토큰 사용
+      const accessToken = response.data.accessToken;
+      const refreshToken = response.data.refreshToken;
 
-      console.log('🔧 [DEV LOGIN] 가짜 토큰 생성:', {
-        accessToken: fakeAccessToken,
-        refreshToken: fakeRefreshToken,
+      console.log('🔧 [DEV LOGIN] 실제 토큰 사용:', {
+        accessToken: accessToken.substring(0, 20) + '...',
+        refreshToken: refreshToken.substring(0, 20) + '...',
       });
-
-      // 사용자 ID에 따른 가짜 사용자 데이터 생성
-      const fakeUserData = getFakeUserData(userIdNumber);
-      console.log('👤 [DEV LOGIN] 가짜 사용자 데이터 생성:', fakeUserData);
 
       // 토큰 저장
       console.log('💾 [DEV LOGIN] 토큰 저장 시작');
-      login(fakeAccessToken, fakeRefreshToken);
+      login(accessToken, refreshToken);
       console.log('✅ [DEV LOGIN] 토큰 저장 완료');
+
+      // 유저 정보 조회
+      console.log('🔍 [DEV LOGIN] 유저 정보 조회 시작');
+      const userData = await getCurrentUser();
+      console.log(
+        '✅ [DEV LOGIN] 유저 정보 조회 성공:',
+        JSON.stringify(userData, null, 2)
+      );
 
       // 사용자 데이터 저장
       console.log('👤 [DEV LOGIN] 사용자 데이터 저장 시작');
-      console.log(
-        '👤 [DEV LOGIN] 저장할 사용자 데이터:',
-        JSON.stringify(fakeUserData, null, 2)
-      );
-      setUser(fakeUserData);
+      setUser(userData);
       console.log('✅ [DEV LOGIN] 사용자 데이터 저장 완료');
 
       // 메인 화면으로 이동
@@ -328,6 +280,84 @@ export default function LoginScreen() {
     } finally {
       console.log('🏁 [DEV LOGIN] 로딩 상태 종료');
       setIsLoading(false);
+    }
+  };
+
+  // 카카오 인증 코드 처리 함수
+  const handleKakaoAuthCode = async (code: string) => {
+    try {
+      console.log('🔍 [KAKAO AUTH] 인증 코드로 토큰 요청 시작');
+      console.log('🔑 [KAKAO AUTH] 인증 코드:', code.substring(0, 20) + '...');
+
+      // 백엔드 OAuth 엔드포인트로 토큰 요청 (POST 방식)
+      const response = await postRequest<{
+        code: string;
+        data: {
+          accessToken: string;
+          refreshToken: string;
+        };
+        message: string;
+      }>(`/v1/auth/login/oauth2/code/kakao`, {
+        code: code,
+      });
+
+      console.log('✅ [KAKAO AUTH] 백엔드 응답 성공:', response);
+      console.log('🔍 [KAKAO AUTH] response.data:', response.data);
+      console.log(
+        '🔍 [KAKAO AUTH] response.data.accessToken:',
+        response.data.accessToken
+      );
+      console.log(
+        '🔍 [KAKAO AUTH] response.data.refreshToken:',
+        response.data.refreshToken
+      );
+
+      const accessToken = response.data.accessToken;
+      const refreshToken = response.data.refreshToken;
+
+      console.log(
+        '🔑 [KAKAO AUTH] 원본 accessToken 길이:',
+        accessToken?.length
+      );
+      console.log(
+        '🔑 [KAKAO AUTH] 원본 accessToken 전체:',
+        JSON.stringify(accessToken)
+      );
+      console.log('🔑 [KAKAO AUTH] refreshToken 길이:', refreshToken?.length);
+      console.log('🔑 [KAKAO AUTH] refreshToken:', refreshToken);
+
+      // 토큰 저장 전에 한 번 더 확인
+      console.log('🔍 [KAKAO AUTH] 저장 전 accessToken 재확인:', accessToken);
+      console.log(
+        '🔍 [KAKAO AUTH] 저장 전 accessToken 타입:',
+        typeof accessToken
+      );
+
+      // 토큰 저장
+      login(accessToken, refreshToken);
+
+      console.log('✅ [KAKAO AUTH] 로그인 완료 - 메인 화면으로 이동');
+      setShowWebView(false);
+
+      // 유저 정보 조회 (선택적)
+      try {
+        console.log('🔍 [KAKAO AUTH] 유저 정보 조회 시도');
+        const userData = await getCurrentUser();
+        setUser(userData);
+        console.log('✅ [KAKAO AUTH] 유저 정보 조회 성공');
+      } catch (error) {
+        console.warn(
+          '⚠️ [KAKAO AUTH] 유저 정보 조회 실패 (무시하고 진행):',
+          error
+        );
+        // 유저 정보 조회 실패해도 로그인은 성공으로 처리
+      }
+
+      router.replace('/(tabs)');
+    } catch (error) {
+      console.error('❌ [KAKAO AUTH] 로그인 실패:', error);
+      Alert.alert('로그인 실패', '카카오 로그인 처리 중 오류가 발생했습니다.');
+      setShowWebView(false);
     }
   };
 
@@ -447,6 +477,111 @@ export default function LoginScreen() {
     const { url } = navState;
     console.log('🌐 [WEBVIEW] URL 변경:', url);
     console.log('🔍 [WEBVIEW] URL 분석 시작');
+    console.log('🔍 [WEBVIEW] URL 타입:', typeof url);
+    console.log('🔍 [WEBVIEW] URL 길이:', url?.length);
+    console.log(
+      '🔍 [WEBVIEW] daeyeohaeyoung 포함 여부:',
+      url?.includes('daeyeohaeyoung')
+    );
+    console.log('🔍 [WEBVIEW] login 포함 여부:', url?.includes('login'));
+
+    // daeyeohaeyoung://login/ 스킴 리다이렉트 처리
+    if (url.includes('daeyeohaeyoung://login/')) {
+      console.log(
+        '✅ [WEBVIEW] daeyeohaeyoung://login/ 스킴 리다이렉트 감지:',
+        url
+      );
+
+      try {
+        const urlObj = new URL(url);
+        const accessToken = urlObj.searchParams.get('access_token');
+        const refreshToken = urlObj.searchParams.get('refresh_token');
+        const tempToken = urlObj.searchParams.get('temp_token');
+
+        console.log(
+          '🔑 [WEBVIEW] 추출된 accessToken:',
+          accessToken ? `${accessToken.substring(0, 20)}...` : '없음'
+        );
+        console.log(
+          '🔑 [WEBVIEW] 추출된 refreshToken:',
+          refreshToken ? `${refreshToken.substring(0, 20)}...` : '없음'
+        );
+        console.log(
+          '🔑 [WEBVIEW] 추출된 tempToken:',
+          tempToken ? `${tempToken.substring(0, 20)}...` : '없음'
+        );
+
+        if (accessToken && refreshToken) {
+          console.log('✅ [WEBVIEW] 로그인 성공 - 토큰 추출 완료');
+          setShowWebView(false);
+          handleKakaoLoginSuccess(accessToken, refreshToken);
+          return;
+        } else if (tempToken) {
+          console.log('📝 [WEBVIEW] 회원가입 필요 - temp_token 추출 완료');
+          await AsyncStorage.setItem('temp_token', tempToken);
+          setShowWebView(false);
+          router.push('/signup');
+          return;
+        }
+      } catch (error) {
+        console.error('❌ [WEBVIEW] 스킴 URL 파싱 실패:', error);
+      }
+    }
+
+    // Spring Security OAuth2 리다이렉트 처리 (백업)
+    if (
+      url.includes('/success?access_token=') &&
+      url.includes('refresh_token=')
+    ) {
+      console.log('✅ [WEBVIEW] OAuth 로그인 성공 리다이렉트 감지:', url);
+
+      try {
+        const urlObj = new URL(url);
+        const accessToken = urlObj.searchParams.get('access_token');
+        const refreshToken = urlObj.searchParams.get('refresh_token');
+
+        console.log(
+          '🔑 [WEBVIEW] 추출된 accessToken:',
+          accessToken ? `${accessToken.substring(0, 20)}...` : '없음'
+        );
+        console.log(
+          '🔑 [WEBVIEW] 추출된 refreshToken:',
+          refreshToken ? `${refreshToken.substring(0, 20)}...` : '없음'
+        );
+
+        if (accessToken && refreshToken) {
+          console.log('✅ [WEBVIEW] 토큰 추출 성공 - 로그인 처리');
+          setShowWebView(false);
+          handleKakaoLoginSuccess(accessToken, refreshToken);
+          return;
+        }
+      } catch (error) {
+        console.error('❌ [WEBVIEW] 토큰 추출 실패:', error);
+      }
+    }
+
+    // 회원가입 필요 리다이렉트 처리
+    if (url.includes('/login/signup?temp_token=')) {
+      console.log('📝 [WEBVIEW] 회원가입 필요 리다이렉트 감지:', url);
+
+      try {
+        const urlObj = new URL(url);
+        const tempToken = urlObj.searchParams.get('temp_token');
+
+        if (tempToken) {
+          console.log(
+            '📝 [WEBVIEW] temp_token 추출:',
+            tempToken.substring(0, 20) + '...'
+          );
+          await AsyncStorage.setItem('temp_token', tempToken);
+          setShowWebView(false);
+          router.push('/signup');
+          return;
+        }
+      } catch (error) {
+        console.error('❌ [WEBVIEW] temp_token 추출 실패:', error);
+      }
+    }
 
     // 로그인 성공 후 리디렉션 URL 체크
     if (
@@ -521,7 +656,49 @@ export default function LoginScreen() {
       setShowWebView(false);
     }
 
-    // exp:// URL 감지 시 환경별 처리
+    // daeyeohaeyoung:// URL 감지 시 처리
+    if (url.includes('daeyeohaeyoung://')) {
+      console.log('🔗 [WEBVIEW] daeyeohaeyoung:// URL 감지:', url);
+      console.log('🔍 [WEBVIEW] URL 길이:', url.length);
+      console.log('🔍 [WEBVIEW] URL 시작 부분:', url.substring(0, 50));
+
+      // URL에서 토큰 추출
+      try {
+        const urlObj = new URL(url);
+        const accessToken = urlObj.searchParams.get('access_token');
+        const refreshToken = urlObj.searchParams.get('refresh_token');
+
+        if (accessToken && refreshToken) {
+          console.log('✅ [WEBVIEW] URL에서 로그인 토큰 추출 성공');
+          console.log('💾 [WEBVIEW] 토큰 저장 시작');
+          login(accessToken, refreshToken);
+          console.log('✅ [WEBVIEW] 토큰 저장 완료');
+          setShowWebView(false);
+          console.log('🔍 [WEBVIEW] 유저 정보 조회 시작');
+          handleKakaoLoginSuccess(accessToken, refreshToken);
+          return;
+        } else {
+          console.log('❌ [WEBVIEW] URL에 토큰이 없음');
+        }
+      } catch (error) {
+        console.error('❌ [WEBVIEW] URL 파싱 실패:', error);
+      }
+
+      // 토큰이 없으면 외부로 열기
+      try {
+        await Linking.openURL(url);
+        console.log('✅ [WEBVIEW] daeyeohaeyoung:// URL 외부 열기 성공');
+        setShowWebView(false);
+        return;
+      } catch (error) {
+        console.error(
+          '❌ [WEBVIEW] daeyeohaeyoung:// URL 외부 열기 실패:',
+          error
+        );
+      }
+    }
+
+    // exp:// URL 감지 시 환경별 처리 (기존 코드 유지)
     if (url.includes('exp://ydxal_u-anonymous-8081.exp.direct')) {
       console.log('🔗 [WEBVIEW] exp:// URL 감지:', url);
       console.log('🔍 [WEBVIEW] URL 길이:', url.length);
@@ -784,6 +961,14 @@ export default function LoginScreen() {
               console.log(
                 '🔍 [WEBVIEW] onShouldStartLoadWithRequest:',
                 request.url
+              );
+              console.log(
+                '🔍 [WEBVIEW] onShouldStartLoadWithRequest - daeyeohaeyoung 포함:',
+                request.url?.includes('daeyeohaeyoung')
+              );
+              console.log(
+                '🔍 [WEBVIEW] onShouldStartLoadWithRequest - login 포함:',
+                request.url?.includes('login')
               );
 
               // daeyeohaeyoung:// 딥링크 감지
