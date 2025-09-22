@@ -49,8 +49,13 @@ public class ChatRoomService {
     }
 
     @Transactional(readOnly = true)
-    public List<ChatRoomResponse> getChatRooms(@Valid Long itemId, Long userId) {
+    public List<ChatRoomResponse> getChatRooms(Long itemId, Long userId) {
         return customChatRoomRepository.getChatRooms(itemId, userId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChatRoomResponse> getChatRooms(Long userId) {
+        return customChatRoomRepository.getChatRooms(userId);
     }
 
     @Transactional
