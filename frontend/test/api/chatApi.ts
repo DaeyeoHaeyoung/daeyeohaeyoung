@@ -21,10 +21,13 @@ export interface ChatMessage {
 // 채팅방 응답 인터페이스
 export interface ChatRoomResponse {
   chatRoomId: number;
+  itemId: number;
   chatRoomName: string;
   lastMessage: string;
   otherUserId: number;
   otherUserName: string;
+  itemImageUrl: string;
+  opponentProfileImageUrl: string;
   lastMessageTime: string;
   unreadCount: number;
 }

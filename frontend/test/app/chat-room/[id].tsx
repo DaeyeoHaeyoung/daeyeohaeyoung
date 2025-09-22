@@ -19,7 +19,13 @@ import { ComponentColors } from '@/constants/Theme';
 import Header from '@/components/Header';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
-import { getChatMessages, ChatMessage, MessageType } from '@/api/chatApi';
+import {
+  getChatMessages,
+  getAllUserChatRooms,
+  ChatMessage,
+  ChatRoomResponse,
+  MessageType,
+} from '@/api/chatApi';
 import { useWebSocket } from '@/hooks/useWebSocket';
 
 const Text = AppText;
@@ -331,51 +337,85 @@ export default function ChatRoomScreen() {
     );
   }, [messages]);
 
-  useEffect(() => {
-    console.log('🔄 [CHAT] useEffect 실행 - 채팅방 ID:', id);
-
-    // 파라미터가 있으면 새로운 채팅방 정보로 설정
-    if (ownerName && ownerAvatar && itemTitle && itemImage) {
-      console.log('📝 [CHAT] 새로운 채팅방 정보 설정');
-      setChatRoom({
-        id: id as string,
-        otherUser: {
-          name: ownerName as string,
-          avatar: ownerAvatar as string,
-        },
-        itemTitle: itemTitle as string,
-        itemImage: itemImage as string,
-        isRenting: false,
-      });
-    } else {
-      // 기존 채팅방 데이터 로드 (임시)
-      const existingChatRoom = CHAT_ROOM_DATA[id as string];
-      if (existingChatRoom) {
-        console.log('📋 [CHAT] 기존 채팅방 데이터 로드');
-        setChatRoom(existingChatRoom);
+  // 채팅방 정보 로드 함수
+  const fetchChatRoomInfo = async () => {
+    try {
+      console.log('🔍 [CHAT] 채팅방 정보 조회 시작');
+      const chatRooms = await getAllUserChatRooms();
+      const currentChatRoom = chatRooms.find(
+        (room) => room.chatRoomId === chatRoomId
+      );
+      if (currentChatRoom) {
+        console.log('✅ [CHAT] 채팅방 정보 찾음:', currentChatRoom);
+        setChatRoom({
+          id: currentChatRoom.chatRoomId.toString(),
+          otherUser: {
+            name: currentChatRoom.otherUserName,
+            avatar: currentChatRoom.opponentProfileImageUrl,
+          },
+          itemTitle: currentChatRoom.chatRoomName,
+          itemImage: currentChatRoom.itemImageUrl,
+          isRenting: false,
+        });
       } else {
-        // 기본 채팅방 정보 설정 (채팅방이 없어도 화면이 보이도록)
-        console.log('🆕 [CHAT] 기본 채팅방 정보 설정');
+        console.log('⚠️ [CHAT] 채팅방 정보를 찾을 수 없음, 파라미터 사용');
+        // 파라미터로 전달받은 정보 사용 (fallback)
+        if (ownerName && itemTitle) {
+          setChatRoom({
+            id: id as string,
+            otherUser: {
+              name: ownerName as string,
+              avatar: (ownerAvatar as string) || '',
+            },
+            itemTitle: itemTitle as string,
+            itemImage: (itemImage as string) || '',
+            isRenting: false,
+          });
+        } else {
+          // 샘플 데이터 사용 (최후 fallback)
+          const existingChatRoom = CHAT_ROOM_DATA[id as string];
+          if (existingChatRoom) {
+            console.log('📋 [CHAT] 샘플 채팅방 데이터 로드');
+            setChatRoom(existingChatRoom);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('❌ [CHAT] 채팅방 정보 조회 실패:', error);
+      // 에러 시 파라미터나 샘플 데이터 사용
+      if (ownerName && itemTitle) {
         setChatRoom({
           id: id as string,
           otherUser: {
-            name: '사용자',
-            avatar:
-              'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+            name: ownerName as string,
+            avatar: (ownerAvatar as string) || '',
           },
-          itemTitle: '채팅방',
-          itemImage:
-            'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+          itemTitle: itemTitle as string,
+          itemImage: (itemImage as string) || '',
           isRenting: false,
         });
+      } else {
+        const existingChatRoom = CHAT_ROOM_DATA[id as string];
+        if (existingChatRoom) {
+          setChatRoom(existingChatRoom);
+        }
       }
     }
+  };
 
-    // 채팅방 정보 설정 후 메시지 로드
-    if (chatRoomId && !isNaN(chatRoomId)) {
-      fetchChatMessages();
-    }
-  }, [id, ownerName, ownerAvatar, itemTitle, itemImage, chatRoomId]);
+  useEffect(() => {
+    console.log('🔄 [CHAT] useEffect 실행 - 채팅방 ID:', id);
+
+    // 채팅방 정보와 메시지를 병렬로 로드
+    Promise.all([fetchChatRoomInfo(), fetchChatMessages()]).finally(() => {
+      setLoading(false);
+    });
+  }, [id]);
+
+  useEffect(() => {
+    console.log('chatRoom: -----------------------------');
+    console.log(chatRoom);
+  }, [chatRoom]);
 
   const fetchChatMessages = async () => {
     console.log('📨 [CHAT] 메시지 로드 시작 - chatRoomId:', chatRoomId);
@@ -716,7 +756,7 @@ export default function ChatRoomScreen() {
             )}
             <View style={styles.headerText}>
               <Text style={styles.headerTitle}>{chatRoom.otherUser.name}</Text>
-              <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text>
+              {/* <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text> */}
               {!isConnected ? (
                 <Text style={[styles.connectionStatus, { color: '#EF4444' }]}>
                   연결 중... {connectionError && `(${connectionError})`}
@@ -729,20 +769,20 @@ export default function ChatRoomScreen() {
             </View>
           </View>
         }
-        right={
-          chatRoom.otherUser.avatar ? (
-            <Image
-              source={{ uri: chatRoom.otherUser.avatar }}
-              style={styles.headerAvatar}
-            />
-          ) : (
-            <View style={styles.headerAvatarPlaceholder}>
-              <Text style={styles.headerAvatarText}>
-                {chatRoom.otherUser.name.charAt(0).toUpperCase()}
-              </Text>
-            </View>
-          )
-        }
+        // right={
+        //   chatRoom.otherUser.avatar ? (
+        //     <Image
+        //       source={{ uri: chatRoom.otherUser.avatar }}
+        //       style={styles.headerAvatar}
+        //     />
+        //   ) : (
+        //     <View style={styles.headerAvatarPlaceholder}>
+        //       <Text style={styles.headerAvatarText}>
+        //         {chatRoom.otherUser.name.charAt(0).toUpperCase()}
+        //       </Text>
+        //     </View>
+        //   )
+        // }
         showBack
       />
 

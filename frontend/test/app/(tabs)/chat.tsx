@@ -65,19 +65,29 @@ export default function ChatScreen() {
       const sampleChatRooms: ChatRoomResponse[] = [
         {
           chatRoomId: 1,
+          itemId: 1,
           chatRoomName: '캠핑 텐트 대여',
           lastMessage: '내일 오후 3시에 만날까요?',
           otherUserId: 2,
           otherUserName: '민수님',
+          itemImageUrl:
+            'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
+          opponentProfileImageUrl:
+            'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
           lastMessageTime: new Date().toISOString(),
           unreadCount: 2,
         },
         {
           chatRoomId: 2,
+          itemId: 2,
           chatRoomName: '전동드릴 대여',
           lastMessage: '전동드릴 사용법 알려주세요',
           otherUserId: 3,
           otherUserName: '영희님',
+          itemImageUrl:
+            'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=100',
+          opponentProfileImageUrl:
+            'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=100',
           lastMessageTime: new Date(Date.now() - 3600000).toISOString(),
           unreadCount: 0,
         },
@@ -142,11 +152,26 @@ export default function ChatScreen() {
               style={styles.chatItem}
               onPress={() => handleChatPress(chat.chatRoomId)}
             >
-              <View style={styles.avatarContainer}>
-                <Text style={styles.avatarText}>
-                  {chat.otherUserName.charAt(0).toUpperCase()}
-                </Text>
-              </View>
+              {/* 물품 이미지 */}
+              <Image
+                source={{ uri: chat.itemImageUrl }}
+                style={styles.itemImage}
+              />
+
+              {/* 상대방 프로필 이미지 */}
+              {chat.opponentProfileImageUrl ? (
+                <Image
+                  source={{ uri: chat.opponentProfileImageUrl }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <View style={styles.avatarContainer}>
+                  <Text style={styles.avatarText}>
+                    {chat.otherUserName.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
+
               <View style={styles.chatContent}>
                 <View style={styles.chatHeader}>
                   <Text
@@ -170,14 +195,8 @@ export default function ChatScreen() {
                     )}
                   </Text>
                 </View>
-                <Text
-                  variant="caption"
-                  color="secondary"
-                  style={styles.itemTitle}
-                  numberOfLines={1}
-                >
-                  {chat.chatRoomName}
-                </Text>
+
+                {/* 채팅방 이름 제거, 마지막 메시지만 표시 */}
                 <Text
                   variant="body"
                   style={styles.lastMessage}
@@ -186,6 +205,8 @@ export default function ChatScreen() {
                   {chat.lastMessage}
                 </Text>
               </View>
+
+              {/* unreadCount 뱃지 */}
               {chat.unreadCount > 0 && (
                 <View style={styles.unreadBadge}>
                   <Text
@@ -261,6 +282,12 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
   },
+  avatarImage: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    marginRight: 12,
+  },
   chatContent: {
     flex: 1,
   },
@@ -271,6 +298,11 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   userName: {},
+  itemImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+  },
   timestamp: {},
   itemTitle: {
     marginBottom: 4,
