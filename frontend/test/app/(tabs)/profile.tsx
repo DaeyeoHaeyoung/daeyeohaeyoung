@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   Image,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -25,7 +26,7 @@ import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import AccountHighlight from '@/components/AccountHighlight';
 import ProfileSection from '@/components/ProfileSection';
-import { deleteCurrentUser, getCurrentUser } from '@/api/requests';
+import { deleteCurrentUser, getCurrentUser } from '@/api/user';
 
 const Text = AppText;
 
@@ -75,15 +76,95 @@ const MENU_ITEMS = [
 ];
 
 export default function ProfileScreen() {
-  const { currentUser: user } = useUser();
-  const { logout } = useAuth();
+  const { currentUser: user, setUser, clearUser } = useUser();
+  const { logout, isAuthenticated, accessToken } = useAuth();
   const router = useRouter();
+  const [isLoadingUser, setIsLoadingUser] = useState(false);
 
   // 사용자 데이터 확인을 위한 로그
   console.log(
     '👤 [PROFILE] 현재 사용자 데이터:',
     JSON.stringify(user, null, 2)
   );
+
+  // accessToken 간단 출력
+  console.log('🔑 [PROFILE] accessToken 전체:', accessToken);
+
+  // 잘못된 데이터 구조 즉시 감지 및 수정
+  useEffect(() => {
+    const hasInvalidStructure = user.code || user.message || user.data;
+    if (hasInvalidStructure) {
+      console.log(
+        '🚨 [PROFILE] 잘못된 사용자 데이터 구조 감지 - 클리어 후 재로딩'
+      );
+      clearUser();
+    }
+  }, []);
+
+  // 사용자 정보 자동 로딩
+  useEffect(() => {
+    const loadUserData = async () => {
+      // 인증되지 않은 경우 로그인 페이지로 이동
+      if (!isAuthenticated || !accessToken) {
+        console.log('🔒 [PROFILE] 인증되지 않음 - 로그인 페이지로 이동');
+        router.replace('/login');
+        return;
+      }
+
+      // 잘못된 데이터 구조 감지 (API 응답 전체가 저장된 경우)
+      const hasInvalidStructure = user.code || user.message || user.data;
+
+      // 사용자 정보가 기본값이거나 비어있는 경우 다시 로드
+      const isDefaultUser =
+        user.name === '김철수' && user.email === 'kim@example.com';
+      const isEmptyUser =
+        !user.name || !user.email || user.name === '' || user.email === '';
+
+      if (isDefaultUser || isEmptyUser || hasInvalidStructure) {
+        console.log('🔄 [PROFILE] 사용자 정보 재로딩 필요');
+        setIsLoadingUser(true);
+        try {
+          const userResponse = await getCurrentUser();
+          console.log('📝 [PROFILE] 서버 응답:', userResponse);
+
+          const userData = userResponse.data || userResponse;
+          console.log('👤 [PROFILE] 사용자 데이터:', userData);
+
+          // 서버에서 올바른 사용자 데이터를 받지 못한 경우 처리
+          if (!userData || !userData.id) {
+            console.warn(
+              '⚠️ [PROFILE] 서버에서 올바른 사용자 데이터를 받지 못함'
+            );
+            return;
+          }
+
+          // userStore에 사용자 정보 저장
+          setUser({
+            id: userData.id,
+            name: userData.name || userData.nickname || '사용자',
+            email: userData.email,
+            profileImage: userData.profileImage || userData.profile_image || '',
+            role: userData.role || 'USER',
+            location: userData.location || '위치 미설정',
+            joinDate: userData.joinDate || new Date().toISOString().slice(0, 7),
+            rating: userData.rating || 5.0,
+            reviewCount: userData.reviewCount || 0,
+            accountNumber: userData.accountNumber || '계좌 미등록',
+          });
+
+          console.log('✅ [PROFILE] 사용자 정보 업데이트 완료');
+        } catch (error) {
+          console.error('❌ [PROFILE] 사용자 정보 로딩 실패:', error);
+        } finally {
+          setIsLoadingUser(false);
+        }
+      } else {
+        console.log('✅ [PROFILE] 사용자 정보 이미 로드됨');
+      }
+    };
+
+    loadUserData();
+  }, [isAuthenticated, accessToken, user.name, user.email]);
 
   const handleMenuPress = (menuId: string) => {
     switch (menuId) {
@@ -264,6 +345,14 @@ export default function ProfileScreen() {
       <Header title="마이페이지" />
 
       <ScrollView style={styles.content}>
+        {/* 로딩 상태 표시 */}
+        {isLoadingUser && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+            <Text style={styles.loadingText}>사용자 정보를 불러오는 중...</Text>
+          </View>
+        )}
+
         {/* 프로필 섹션 */}
         <ProfileSection user={user} />
 
@@ -444,5 +533,15 @@ const styles = StyleSheet.create({
   testButton: {
     marginTop: 12,
     backgroundColor: '#007AFF',
+  },
+  loadingContainer: {
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 14,
+    color: '#6B7280',
   },
 });

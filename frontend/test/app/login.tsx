@@ -26,7 +26,8 @@ import { useAuth } from '@/stores/authStore';
 import { useUser } from '@/stores/userStore';
 import config from '@/config/environment';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { postRequest, getRequest, getCurrentUser } from '@/api/requests';
+import { postRequest, getRequest } from '@/api/requests';
+import { getCurrentUser } from '@/api/user';
 
 const Text = AppText;
 
@@ -248,18 +249,53 @@ export default function LoginScreen() {
       login(accessToken, refreshToken);
       console.log('✅ [DEV LOGIN] 토큰 저장 완료');
 
-      // 유저 정보 조회
-      console.log('🔍 [DEV LOGIN] 유저 정보 조회 시작');
-      const userData = await getCurrentUser();
-      console.log(
-        '✅ [DEV LOGIN] 유저 정보 조회 성공:',
-        JSON.stringify(userData, null, 2)
-      );
+      // 유저 정보 조회 및 저장
+      try {
+        console.log('🔍 [DEV LOGIN] 유저 정보 조회 시작');
+        const userResponse = await getCurrentUser();
+        console.log('📝 [DEV LOGIN] 서버 응답 전체:', userResponse);
 
-      // 사용자 데이터 저장
-      console.log('👤 [DEV LOGIN] 사용자 데이터 저장 시작');
-      setUser(userData);
-      console.log('✅ [DEV LOGIN] 사용자 데이터 저장 완료');
+        // 서버 응답에서 사용자 데이터 추출
+        const userData = userResponse.data || userResponse;
+        console.log('👤 [DEV LOGIN] 사용자 데이터:', userData);
+
+        // userStore에 사용자 정보 저장
+        setUser({
+          id: userData.id,
+          name: userData.name || userData.nickname || `개발자${userIdNumber}`,
+          email: userData.email || `dev${userIdNumber}@example.com`,
+          profileImage: userData.profileImage || userData.profile_image || '',
+          role: userData.role || 'USER',
+          location: userData.location || '위치 미설정',
+          joinDate: userData.joinDate || new Date().toISOString().slice(0, 7),
+          rating: userData.rating || 5.0,
+          reviewCount: userData.reviewCount || 0,
+          accountNumber: userData.accountNumber || '계좌 미등록',
+        });
+
+        console.log('✅ [DEV LOGIN] 유저 정보 저장 완료');
+
+        // accessToken 전체 출력
+        console.log('🔑 [DEV LOGIN] accessToken 전체:', accessToken);
+      } catch (userError) {
+        console.warn('⚠️ [DEV LOGIN] 유저 정보 조회 실패:', userError);
+
+        // 실패 시 기본 사용자 정보 설정
+        setUser({
+          id: userIdNumber,
+          name: `개발자${userIdNumber}`,
+          email: `dev${userIdNumber}@example.com`,
+          profileImage: '',
+          role: 'USER',
+          location: '개발 환경',
+          joinDate: new Date().toISOString().slice(0, 7),
+          rating: 5.0,
+          reviewCount: 0,
+          accountNumber: '개발용 계좌',
+        });
+
+        console.log('✅ [DEV LOGIN] 기본 사용자 정보 설정 완료');
+      }
 
       // 메인 화면으로 이동
       console.log('🏠 [DEV LOGIN] 메인 화면으로 이동');
@@ -339,18 +375,52 @@ export default function LoginScreen() {
       console.log('✅ [KAKAO AUTH] 로그인 완료 - 메인 화면으로 이동');
       setShowWebView(false);
 
-      // 유저 정보 조회 (선택적)
+      // 유저 정보 조회 및 저장
       try {
         console.log('🔍 [KAKAO AUTH] 유저 정보 조회 시도');
-        const userData = await getCurrentUser();
-        setUser(userData);
-        console.log('✅ [KAKAO AUTH] 유저 정보 조회 성공');
+        const userResponse = await getCurrentUser();
+        console.log('📝 [KAKAO AUTH] 서버 응답 전체:', userResponse);
+
+        // 서버 응답에서 사용자 데이터 추출
+        const userData = userResponse.data || userResponse;
+        console.log('👤 [KAKAO AUTH] 사용자 데이터:', userData);
+
+        // userStore에 사용자 정보 저장
+        setUser({
+          id: userData.id,
+          name: userData.name || userData.nickname || '사용자',
+          email: userData.email,
+          profileImage: userData.profileImage || userData.profile_image || '',
+          role: userData.role || 'USER',
+          location: userData.location || '위치 미설정',
+          joinDate: userData.joinDate || new Date().toISOString().slice(0, 7),
+          rating: userData.rating || 5.0,
+          reviewCount: userData.reviewCount || 0,
+          accountNumber: userData.accountNumber || '계좌 미등록',
+        });
+
+        console.log('✅ [KAKAO AUTH] 유저 정보 저장 완료');
       } catch (error) {
         console.warn(
           '⚠️ [KAKAO AUTH] 유저 정보 조회 실패 (무시하고 진행):',
           error
         );
-        // 유저 정보 조회 실패해도 로그인은 성공으로 처리
+
+        // 실패 시 기본 사용자 정보 설정
+        setUser({
+          id: Date.now(), // 임시 ID
+          name: '사용자',
+          email: 'unknown@example.com',
+          profileImage: '',
+          role: 'USER',
+          location: '위치 미설정',
+          joinDate: new Date().toISOString().slice(0, 7),
+          rating: 5.0,
+          reviewCount: 0,
+          accountNumber: '계좌 미등록',
+        });
+
+        console.log('✅ [KAKAO AUTH] 기본 사용자 정보 설정 완료');
       }
 
       router.replace('/(tabs)');
@@ -384,14 +454,32 @@ export default function LoginScreen() {
       login(accessToken, refreshToken);
 
       // 유저 정보 조회
-      const userData = await getCurrentUser();
+      const userResponse = await getCurrentUser();
       console.log(
         '✅ [KAKAO LOGIN] 유저 정보 조회 성공:',
-        JSON.stringify(userData, null, 2)
+        JSON.stringify(userResponse, null, 2)
       );
 
-      // 유저 정보를 스토어에 저장
-      setUser(userData);
+      // 서버 응답에서 사용자 데이터 추출
+      const userData = userResponse.data || userResponse;
+      console.log('👤 [KAKAO LOGIN] 추출된 사용자 데이터:', userData);
+
+      // 유저 정보를 스토어에 저장 (올바른 구조로)
+      setUser({
+        id: userData.id,
+        name: userData.name || userData.nickname || '사용자',
+        email: userData.email,
+        profileImage: userData.profileImage || userData.profile_image || '',
+        role: userData.role || 'USER',
+        location: userData.location || '위치 미설정',
+        joinDate: userData.joinDate || new Date().toISOString().slice(0, 7),
+        rating: userData.rating || 5.0,
+        reviewCount: userData.reviewCount || 0,
+        accountNumber: userData.accountNumber || '계좌 미등록',
+      });
+
+      // accessToken 전체 출력
+      console.log('🔑 [KAKAO LOGIN] accessToken 전체:', accessToken);
 
       console.log('✅ [KAKAO LOGIN] 로그인 완료 - 메인 화면으로 이동');
       router.replace('/(tabs)');

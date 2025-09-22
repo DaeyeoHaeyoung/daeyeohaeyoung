@@ -24,6 +24,19 @@ import Header from '@/components/Header';
 import Stepper from '@/components/Stepper';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
+import {
+  generateKeyPair,
+  storePrivateKey,
+  storeKeyId,
+  getKeyId,
+  getPrivateKey,
+  signWithPrivateKey,
+  canonicalizeJson,
+  sha256Hash,
+} from '@/utils/crypto';
+import { getContractJSON, submitSignature } from '@/api/rental';
+import { registerPublicKey } from '@/api/signature';
+import { uploadImageToS3, svgToPngBlob } from '@/api/utils';
 
 const Text = AppText;
 
@@ -52,6 +65,13 @@ export default function QRReturnScreen() {
   const [signatureSvg, setSignatureSvg] = useState<string>('');
   const [qrToken, setQrToken] = useState<string>('');
   const [tokenExpiry, setTokenExpiry] = useState<number>(0);
+  const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
+  const [hasKeyPair, setHasKeyPair] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [rentalId, setRentalId] = useState<string>('');
+  const [contractData, setContractData] = useState<any>(null);
+  const [signUploadUrl, setSignUploadUrl] = useState<string>('');
+  const [signUploadKey, setSignUploadKey] = useState<string>('');
   const [returnData, setReturnData] = useState<ReturnQRData>({
     itemId: (postId as string) || '1',
     itemTitle: (itemTitle as string) || '전동드릴 대여 (보쉬 18V)',
@@ -108,19 +128,162 @@ export default function QRReturnScreen() {
 
   // 2단계: QR 스캔 (판매자)
   const handleQRScan = () => {
-    // QR 스캔 시뮬레이션 - 바로 전자서명 단계로 이동
+    // QR 스캔 시뮬레이션 실행
     setUserRole('seller');
-    setStep('signature');
+    handleQRScanSimulation();
+  };
+
+  // 전자서명 키쌍 확인 (홈페이지에서 생성된 키 사용)
+  const checkAndGenerateKeys = async () => {
+    try {
+      console.log('🔐 [QR-RETURN] 키쌍 확인 시작');
+      const keyId = await getKeyId();
+      const privateKey = await getPrivateKey();
+
+      if (keyId && privateKey) {
+        console.log('✅ [QR-RETURN] 기존 키쌍 발견');
+        setHasKeyPair(true);
+        return true;
+      }
+
+      console.log('❌ [QR-RETURN] 키쌍이 없음 - 홈페이지에서 생성 필요');
+      Alert.alert(
+        '전자서명 키 없음',
+        '전자서명 키가 아직 생성되지 않았습니다. 홈페이지로 이동하여 잠시 기다려주세요.',
+        [{ text: '확인', onPress: () => router.push('/(tabs)') }]
+      );
+      return false;
+    } catch (error) {
+      console.error('❌ [QR-RETURN] 키쌍 확인 실패:', error);
+      Alert.alert(
+        '전자서명 키 확인 실패',
+        '전자서명 키 확인 중 오류가 발생했습니다.',
+        [{ text: '확인' }]
+      );
+      return false;
+    }
+  };
+
+  // 반납 QR 스캔 시뮬레이션 (판매자)
+  const handleQRScanSimulation = async () => {
+    try {
+      setIsLoading(true);
+      console.log('📱 [QR-RETURN] QR 스캔 시뮬레이션 시작');
+
+      // 실제로는 반납 관련 API 호출이 필요하지만,
+      // 현재는 기존 렌탈 ID를 사용
+      const mockRentalId = '1'; // 실제로는 QR에서 추출
+      setRentalId(mockRentalId);
+
+      // 계약 JSON 조회
+      const contractResponse = await getContractJSON(mockRentalId);
+      console.log('📋 [QR-RETURN] 계약 JSON 조회 완료:', contractResponse);
+      setContractData(contractResponse.data);
+
+      // 서명 단계로 이동
+      setStep('signature');
+    } catch (error) {
+      console.error('❌ [QR-RETURN] QR 스캔 실패:', error);
+      Alert.alert(
+        'QR 스캔 실패',
+        'QR 코드 스캔 중 오류가 발생했습니다. 다시 시도해주세요.',
+        [{ text: '확인' }]
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 반납 계약서 서명 생성 및 제출
+  const generateReturnSignature = async () => {
+    try {
+      console.log('📝 [QR-RETURN] 반납 계약서 서명 생성 시작');
+
+      if (!contractData || !rentalId) {
+        throw new Error('계약 데이터 또는 렌탈 ID가 없습니다.');
+      }
+
+      const { canonicalJson, payloadHashSha256 } = contractData;
+      console.log('📋 [QR-RETURN] 계약 데이터:', canonicalJson);
+      console.log('🔐 [QR-RETURN] 페이로드 해시:', payloadHashSha256);
+
+      // 개인키로 서명
+      const privateKey = await getPrivateKey();
+      const keyId = await getKeyId();
+
+      if (!privateKey || !keyId) {
+        throw new Error('키 정보를 찾을 수 없습니다.');
+      }
+
+      const signature = await signWithPrivateKey(privateKey, payloadHashSha256);
+      console.log('✅ [QR-RETURN] 전자서명 생성 완료');
+
+      // 서명 이미지 업로드
+      let uploadedImageKey = signUploadKey;
+      if (signatureSvg && signUploadUrl) {
+        try {
+          // SVG를 PNG Blob으로 변환
+          const pngBlob = await svgToPngBlob(signatureSvg);
+          await uploadImageToS3(signUploadUrl, pngBlob);
+          console.log('✅ [QR-RETURN] 서명 이미지 업로드 완료');
+        } catch (uploadError) {
+          console.warn('⚠️ [QR-RETURN] 이미지 업로드 실패:', uploadError);
+          uploadedImageKey = undefined; // 이미지 없이 진행
+        }
+      }
+
+      // 서명 제출
+      const submitData = {
+        kid: keyId,
+        payloadHash: payloadHashSha256,
+        userSigB64u: signature,
+        imageKey: uploadedImageKey,
+      };
+
+      console.log('📤 [QR-RETURN] 서명 제출:', submitData);
+      const submitResponse = await submitSignature(rentalId, submitData);
+      console.log('✅ [QR-RETURN] 서명 제출 완료:', submitResponse);
+
+      return {
+        keyId,
+        payloadHash: payloadHashSha256,
+        signature,
+        response: submitResponse,
+      };
+    } catch (error) {
+      console.error('❌ [QR-RETURN] 반납 계약서 서명 생성 실패:', error);
+      throw error;
+    }
   };
 
   // 3단계: 전자서명 완료
-  const handleSignature = (signature: string) => {
-    setSignatureSvg(signature);
-    setShowSignature(false);
-    // 바로 완료 페이지로 이동
-    setTimeout(() => {
-      setStep('complete');
-    }, 100);
+  const handleSignature = async (signature: string) => {
+    try {
+      setSignatureSvg(signature);
+      setShowSignature(false);
+
+      // 전자서명 키쌍 확인/생성
+      const keysReady = await checkAndGenerateKeys();
+      if (!keysReady) {
+        return;
+      }
+
+      // 반납 계약서 전자서명 생성
+      const signatureData = await generateReturnSignature();
+      console.log('✅ [QR-RETURN] 전자서명 완료:', signatureData);
+
+      // 바로 완료 페이지로 이동
+      setTimeout(() => {
+        setStep('complete');
+      }, 100);
+    } catch (error) {
+      console.error('❌ [QR-RETURN] 서명 처리 실패:', error);
+      Alert.alert(
+        '서명 실패',
+        '전자서명 처리 중 오류가 발생했습니다. 다시 시도해주세요.',
+        [{ text: '확인' }]
+      );
+    }
   };
 
   // 완료
@@ -305,6 +468,21 @@ export default function QRReturnScreen() {
             <Text style={styles.signatureInstruction}>
               아래 영역에 서명해주세요
             </Text>
+
+            {/* 전자서명 상태 표시 */}
+            {isGeneratingKeys && (
+              <View style={styles.keyStatusBox}>
+                <Text style={styles.keyStatusText}>
+                  🔐 전자서명 키 생성 중...
+                </Text>
+              </View>
+            )}
+
+            {hasKeyPair && !isGeneratingKeys && (
+              <View style={styles.keyStatusBox}>
+                <Text style={styles.keyStatusText}>✅ 전자서명 준비 완료</Text>
+              </View>
+            )}
             <SignatureCapture
               ref={signatureRef}
               style={styles.signatureCanvas}
@@ -783,5 +961,19 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     marginLeft: 8,
+  },
+  keyStatusBox: {
+    backgroundColor: '#F0F9FF',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#0EA5E9',
+    marginBottom: 16,
+  },
+  keyStatusText: {
+    fontSize: 14,
+    color: '#0369A1',
+    textAlign: 'center',
+    fontWeight: '500',
   },
 });

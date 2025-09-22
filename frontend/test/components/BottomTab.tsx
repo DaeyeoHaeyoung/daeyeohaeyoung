@@ -17,30 +17,30 @@ export default function BottomTab() {
   const router = useRouter();
   const { isAuthenticated, accessToken } = useAuth();
 
-  // 로그인 상태 확인
+  // 로그인 상태 확인 (약간의 지연을 두어 회원가입 후 토큰 저장 대기)
   useEffect(() => {
-    console.log('🔑 [BOTTOM TAB] isAuthenticated:', isAuthenticated);
-    console.log('🔑 [BOTTOM TAB] accessToken 존재:', !!accessToken);
-    console.log('🔑 [BOTTOM TAB] accessToken 길이:', accessToken?.length);
-    console.log(
-      '🔑 [BOTTOM TAB] accessToken 시작:',
-      accessToken?.substring(0, 50)
-    );
-    console.log(
-      '🔑 [BOTTOM TAB] accessToken 중간:',
-      accessToken?.substring(50, 100)
-    );
-    console.log(
-      '🔑 [BOTTOM TAB] accessToken 끝:',
-      accessToken?.substring(accessToken.length - 50)
-    );
+    const checkAuthStatus = () => {
+      console.log('🔍 [BOTTOM TAB] 인증 상태 확인:', {
+        isAuthenticated,
+        hasAccessToken: !!accessToken,
+        accessToken: accessToken
+          ? `${accessToken.substring(0, 10)}...`
+          : 'None',
+      });
 
-    if (!isAuthenticated || !accessToken) {
-      console.log(
-        '❌ [BOTTOM TAB] 로그인되지 않음 - 로그인 화면으로 리다이렉트'
-      );
-      router.replace('/login');
-    }
+      if (!isAuthenticated || !accessToken) {
+        console.log(
+          '❌ [BOTTOM TAB] 로그인되지 않음 - 로그인 화면으로 리다이렉트'
+        );
+        router.replace('/login');
+      } else {
+        console.log('✅ [BOTTOM TAB] 인증 확인 완료 - 메인 화면 유지');
+      }
+    };
+
+    // 약간의 지연 후 인증 상태 확인 (회원가입 완료 후 토큰 저장 대기)
+    const timer = setTimeout(checkAuthStatus, 100);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, accessToken, router]);
 
   return (

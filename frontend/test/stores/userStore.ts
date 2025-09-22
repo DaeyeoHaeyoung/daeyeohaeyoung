@@ -28,19 +28,18 @@ interface UserState {
 
 const DEFAULT_CURRENT_USER: User = {
   // 백엔드 응답 필드들
-  id: 1,
-  name: '김철수',
-  email: 'kim@example.com',
-  profileImage:
-    'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+  id: 0,
+  name: '',
+  email: '',
+  profileImage: '',
   role: 'USER',
 
   // 프론트엔드 추가 필드들
-  location: '서울시 강남구',
-  joinDate: '2023.03',
-  rating: 4.8,
-  reviewCount: 24,
-  accountNumber: '1234-56-789012 (국민은행)',
+  location: '',
+  joinDate: '',
+  rating: 0,
+  reviewCount: 0,
+  accountNumber: '',
 };
 
 export const useUserStore = create<UserState>()(

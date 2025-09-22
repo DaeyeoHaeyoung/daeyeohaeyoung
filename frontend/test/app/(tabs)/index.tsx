@@ -1,5 +1,11 @@
 ﻿import React, { useState, useEffect } from 'react';
-import { View, ScrollView, StyleSheet, RefreshControl } from 'react-native';
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+  RefreshControl,
+  TouchableOpacity,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MapPin } from 'lucide-react-native';
@@ -7,7 +13,19 @@ import * as Location from 'expo-location';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
-import RentalPostCard, { RentalPostCardData } from '@/components/RentalPostCard';
+import RentalPostCard, {
+  RentalPostCardData,
+} from '@/components/RentalPostCard';
+import { useAuth } from '@/stores/authStore';
+import {
+  generateKeyPair,
+  storePrivateKey,
+  storeKeyId,
+  getKeyId,
+  getPrivateKey,
+  forceRegenerateKeys,
+} from '@/utils/crypto';
+import { registerPublicKey } from '@/api/signature';
 
 const Text = AppText;
 
@@ -286,11 +304,138 @@ export default function HomeScreen() {
   );
   const [address, setAddress] = useState<string>('위치 확인 중...');
   const [isLoadingLocation, setIsLoadingLocation] = useState(true);
+  const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
+  const [keyGenerationProgress, setKeyGenerationProgress] = useState(0);
+  const [keyCheckCompleted, setKeyCheckCompleted] = useState(false);
+
+  // 🔄 키 강제 재생성 함수 (개발/테스트용)
+  const handleForceRegenerateKeys = async () => {
+    try {
+      console.log('🔄 [HOME] 키 강제 재생성 버튼 클릭');
+
+      // 키 삭제 및 상태 초기화
+      await forceRegenerateKeys();
+      setKeyCheckCompleted(false);
+      setIsGeneratingKeys(false);
+
+      // 잠시 후 다시 키 생성 시도
+      setTimeout(() => {
+        checkAndGenerateKeys();
+      }, 1000);
+    } catch (error) {
+      console.error('❌ [HOME] 키 강제 재생성 실패:', error);
+    }
+  };
   const router = useRouter();
+  const { accessToken } = useAuth();
 
   useEffect(() => {
     getLocation();
   }, []);
+
+  // 🔐 로그인 상태일 때 키 존재 확인 및 백그라운드 생성 (중복 실행 방지)
+  useEffect(() => {
+    if (accessToken && !keyCheckCompleted && !isGeneratingKeys) {
+      console.log('🔍 [HOME] 키 확인 시작 조건 만족 - 실행');
+      checkAndGenerateKeys();
+    } else {
+      console.log('🔍 [HOME] 키 확인 조건 미충족:', {
+        hasAccessToken: !!accessToken,
+        keyCheckCompleted,
+        isGeneratingKeys,
+      });
+    }
+  }, [accessToken, keyCheckCompleted, isGeneratingKeys]);
+
+  // 🔑 키 존재 확인 및 완전 백그라운드 생성 함수
+  const checkAndGenerateKeys = async () => {
+    try {
+      console.log('🔐 [HOME] 전자서명 키 존재 확인 시작');
+      setKeyCheckCompleted(false); // 확인 시작
+
+      // 기존 키 확인
+      const existingKeyId = await getKeyId();
+      const existingPrivateKey = await getPrivateKey();
+
+      if (existingKeyId && existingPrivateKey) {
+        console.log('✅ [HOME] 기존 키쌍 발견 - 키 생성 불필요');
+        setKeyCheckCompleted(true);
+        return;
+      }
+
+      console.log('🔑 [HOME] 키쌍이 없음 - 완전 백그라운드 생성 시작');
+      setIsGeneratingKeys(true);
+
+      // 🚀 완전한 백그라운드 처리: UI와 분리된 비동기 실행
+      generateKeysInBackground();
+    } catch (error) {
+      console.error('❌ [HOME] 키 확인 실패:', error);
+      setIsGeneratingKeys(false);
+      setKeyCheckCompleted(true);
+    }
+  };
+
+  // 🔧 완전 백그라운드 키 생성 (UI 블로킹 없음)
+  const generateKeysInBackground = () => {
+    // 즉시 리턴하여 UI 블로킹 방지
+    Promise.resolve().then(async () => {
+      try {
+        console.log('🔧 [HOME] 백그라운드 키쌍 생성 시작');
+
+        // 청크 단위로 나누어 처리하여 UI 반응성 유지
+        await new Promise((resolve) => setTimeout(resolve, 100)); // UI 렌더링 우선권 제공
+
+        const keyPair = await generateKeyPairWithYield();
+
+        console.log('📤 [HOME] 공개키 서버 등록 시작');
+        await new Promise((resolve) => setTimeout(resolve, 50)); // UI 반응성 유지
+
+        const response = await registerPublicKey({
+          algorithm: 'RSA-PSS-2048/SHA-256',
+          publicKeyPem: keyPair.publicKey,
+        });
+
+        console.log('💾 [HOME] 키쌍 로컬 저장 시작');
+        await storePrivateKey(keyPair.privateKey);
+
+        // API 응답 구조 확인 및 키 ID 추출
+        console.log('🔍 [HOME] API 응답 구조 확인:', response);
+        const kid = response.data?.kid || response.kid;
+        console.log('🔑 [HOME] 추출된 키 ID:', kid);
+
+        await storeKeyId(kid);
+
+        console.log('✅ [HOME] 백그라운드 키쌍 생성/등록 완료');
+      } catch (error) {
+        console.error('❌ [HOME] 백그라운드 키 생성 실패:', error);
+      } finally {
+        setIsGeneratingKeys(false);
+        setKeyCheckCompleted(true);
+      }
+    });
+  };
+
+  // 🔄 UI 반응성을 위한 yield가 포함된 키 생성
+  const generateKeyPairWithYield = async () => {
+    return new Promise(async (resolve, reject) => {
+      try {
+        // 작업을 작은 청크로 나누어 UI 스레드에 제어권 양보
+        const chunkWork = async (work: () => Promise<any>, delay = 10) => {
+          await new Promise((resolveChunk) => setTimeout(resolveChunk, delay));
+          return await work();
+        };
+
+        console.log('🔧 [BACKGROUND] 청크 단위 키 생성 시작');
+
+        const keyPair = await chunkWork(() => generateKeyPair());
+
+        console.log('✅ [BACKGROUND] 청크 단위 키 생성 완료');
+        resolve(keyPair);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  };
 
   const getLocation = async () => {
     try {
@@ -438,6 +583,28 @@ export default function HomeScreen() {
               <Text variant="label" color="secondary" style={styles.rangeText}>
                 1km 이내
               </Text>
+              {isGeneratingKeys && (
+                <View style={styles.keyGenIndicator}>
+                  <Text
+                    variant="label"
+                    color="primary"
+                    style={styles.keyGenText}
+                  >
+                    🔐 키 생성 중...
+                  </Text>
+                </View>
+              )}
+              {/* 개발용: 키 재생성 버튼 */}
+              {!isGeneratingKeys && (
+                <TouchableOpacity
+                  style={styles.regenerateButton}
+                  onPress={handleForceRegenerateKeys}
+                >
+                  <Text variant="label" style={styles.regenerateText}>
+                    🔄 키 재생성
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           </View>
         }
@@ -486,6 +653,28 @@ const styles = StyleSheet.create({
   rangeText: {
     fontSize: 14,
     color: '#6B7280',
+  },
+  keyGenIndicator: {
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    backgroundColor: Colors.primary + '20',
+    borderRadius: 8,
+  },
+  keyGenText: {
+    fontSize: 12,
+    color: Colors.primary,
+  },
+  regenerateButton: {
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    backgroundColor: Colors.secondary + '20',
+    borderRadius: 8,
+  },
+  regenerateText: {
+    fontSize: 12,
+    color: Colors.secondary,
   },
   scrollView: {
     flex: 1,

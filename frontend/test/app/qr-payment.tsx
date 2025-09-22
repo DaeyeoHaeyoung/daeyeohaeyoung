@@ -8,6 +8,7 @@ import {
   Modal,
   ScrollView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,6 +27,16 @@ import Colors from '@/constants/Theme';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
+import { draftContract, issuePickupQR } from '@/api/rental';
+import { registerPublicKey } from '@/api/signature';
+import { uploadImageToS3 } from '@/api/utils';
+import {
+  generateKeyPair,
+  storePrivateKey,
+  storeKeyId,
+  getKeyId,
+  getPrivateKey,
+} from '@/utils/crypto';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 
@@ -60,9 +71,14 @@ export default function QRPaymentScreen() {
   const [showSignature, setShowSignature] = useState(false);
   const [signatureSvg, setSignatureSvg] = useState<string>('');
   const [qrToken, setQrToken] = useState<string>('');
+  const [qrUrl, setQrUrl] = useState<string>('');
   const [tokenExpiry, setTokenExpiry] = useState<number>(0);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [isLoading, setIsLoading] = useState(false);
+  const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
+  const [hasKeyPair, setHasKeyPair] = useState(false);
+  const [rentalId, setRentalId] = useState<string>('');
   const [rentalData, setRentalData] = useState<RentalQRData>({
     itemId: (postId as string) || '1',
     itemTitle: (itemTitle as string) || '캠핑 텐트 대여 (4인용)',
@@ -96,38 +112,98 @@ export default function QRPaymentScreen() {
     });
   };
 
-  // 2단계: QR 생성 (자동으로 QR 표시)
-  const generateQR = () => {
-    // JWT 토큰 생성 시뮬레이션 (실제로는 서버 API 호출)
-    const mockJWTPayload = {
-      act: 'PICKUP',
-      itemId: rentalData.itemId,
-      returnDate: rentalData.returnDate,
-      lateFee: rentalData.lateFee,
-      rentalFee: rentalData.rentalFee,
-      exp: Math.floor(Date.now() / 1000) + 180, // 3분 후 만료
-      jti: `qr_${Date.now()}`, // 고유 ID
-    };
+  // 전자서명 키쌍 확인 (홈페이지에서 생성된 키 사용)
+  const checkAndGenerateKeys = async () => {
+    try {
+      console.log('🔐 [QR-PAYMENT] 키쌍 확인 시작');
+      const keyId = await getKeyId();
+      const privateKey = await getPrivateKey();
 
-    const mockToken = btoa(JSON.stringify(mockJWTPayload));
-    setQrToken(mockToken);
-    setTokenExpiry(180); // 3분 = 180초
+      if (keyId && privateKey) {
+        console.log('✅ [QR-PAYMENT] 기존 키쌍 발견');
+        setHasKeyPair(true);
+        return true;
+      }
 
-    // 타이머 시작
-    const timer = setInterval(() => {
-      setTokenExpiry((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          Alert.alert(
-            'QR 만료',
-            'QR 코드가 만료되었습니다. 새로 생성해주세요.'
-          );
-          setStep('qr-generate');
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+      console.log('❌ [QR-PAYMENT] 키쌍이 없음 - 홈페이지에서 생성 필요');
+      Alert.alert(
+        '전자서명 키 없음',
+        '전자서명 키가 아직 생성되지 않았습니다. 홈페이지로 이동하여 잠시 기다려주세요.',
+        [{ text: '확인', onPress: () => router.push('/(tabs)') }]
+      );
+      return false;
+    } catch (error) {
+      console.error('❌ [QR-PAYMENT] 키쌍 생성/확인 실패:', error);
+      Alert.alert(
+        '전자서명 설정 실패',
+        '전자서명 키 설정 중 오류가 발생했습니다. 다시 시도해주세요.',
+        [{ text: '확인' }]
+      );
+      return false;
+    }
+  };
+
+  // 2단계: QR 생성 (실제 API 호출)
+  const generateQR = async () => {
+    try {
+      setIsLoading(true);
+      console.log('🔐 [QR-PAYMENT] QR 생성 시작');
+
+      // 1. 계약 초안 작성
+      const contractData = {
+        itemId: parseInt(rentalData.itemId),
+        dueAt: new Date(rentalData.returnDate).toISOString(),
+        dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
+        lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
+        damageCompAmount: 300000, // 기본값
+      };
+
+      console.log('📝 [QR-PAYMENT] 계약 초안 작성:', contractData);
+      const draftResponse = await draftContract(contractData);
+      const newRentalId = draftResponse.data.rentalId;
+      setRentalId(newRentalId);
+      console.log('✅ [QR-PAYMENT] 계약 초안 생성 완료:', newRentalId);
+
+      // 2. QR 발급
+      const qrData = {
+        itemId: parseInt(rentalData.itemId),
+        proposedDueAt: new Date(rentalData.returnDate).toISOString(),
+        ttlSeconds: 180, // 3분
+      };
+
+      console.log('📱 [QR-PAYMENT] QR 발급 요청:', qrData);
+      const qrResponse = await issuePickupQR(qrData);
+      console.log('✅ [QR-PAYMENT] QR 발급 완료:', qrResponse);
+
+      setQrUrl(qrResponse.data.qrUrl);
+      setQrToken(qrResponse.data.qrUrl); // QR 표시용
+      setTokenExpiry(180);
+
+      // 타이머 시작
+      const timer = setInterval(() => {
+        setTokenExpiry((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            Alert.alert(
+              'QR 만료',
+              'QR 코드가 만료되었습니다. 새로 생성해주세요.'
+            );
+            setStep('qr-generate');
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } catch (error) {
+      console.error('❌ [QR-PAYMENT] QR 생성 실패:', error);
+      Alert.alert(
+        'QR 생성 실패',
+        'QR 코드 생성 중 오류가 발생했습니다. 다시 시도해주세요.',
+        [{ text: '확인' }]
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // 2단계: QR 스캔 (구매자)
@@ -146,20 +222,35 @@ export default function QRPaymentScreen() {
   };
 
   // 1단계: 전자서명 완료
-  const handleSignature = (signature: string) => {
-    setSignatureSvg(signature);
-    setShowSignature(false);
+  const handleSignature = async (signature: string) => {
+    try {
+      setSignatureSvg(signature);
+      setShowSignature(false);
 
-    // 반납 예정일이 선택되지 않았으면 알림
-    if (!rentalData.returnDate) {
-      Alert.alert('알림', '반납 예정일을 선택해주세요.');
-      return;
+      // 반납 예정일이 선택되지 않았으면 알림
+      if (!rentalData.returnDate) {
+        Alert.alert('알림', '반납 예정일을 선택해주세요.');
+        return;
+      }
+
+      // 전자서명 키쌍 확인/생성
+      const keysReady = await checkAndGenerateKeys();
+      if (!keysReady) {
+        return;
+      }
+
+      // QR 생성 단계로 이동
+      setTimeout(() => {
+        setStep('qr-generate');
+      }, 100);
+    } catch (error) {
+      console.error('❌ [QR-PAYMENT] 서명 처리 실패:', error);
+      Alert.alert(
+        '서명 실패',
+        '전자서명 처리 중 오류가 발생했습니다. 다시 시도해주세요.',
+        [{ text: '확인' }]
+      );
     }
-
-    // QR 생성 단계로 이동
-    setTimeout(() => {
-      setStep('qr-generate');
-    }, 100);
   };
 
   // 완료
@@ -980,5 +1071,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#6B7280',
     lineHeight: 16,
+  },
+  loadingContainer: {
+    marginTop: 20,
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
   },
 });

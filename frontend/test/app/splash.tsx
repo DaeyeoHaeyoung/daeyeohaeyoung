@@ -5,12 +5,14 @@ import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
 import AppText from '@/components/AppText';
 import { useAuth } from '@/stores/authStore';
+import { useUser } from '@/stores/userStore';
 
 const Text = AppText;
 
 export default function SplashScreen() {
   const router = useRouter();
   const { isAuthenticated, accessToken } = useAuth();
+  const { currentUser } = useUser();
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const fadeAnim = new Animated.Value(0);
   const scaleAnim = new Animated.Value(0.8);
@@ -37,6 +39,11 @@ export default function SplashScreen() {
         console.log('🔍 [SPLASH] 로그인 상태 확인 시작');
         console.log('🔑 [SPLASH] isAuthenticated:', isAuthenticated);
         console.log('🔑 [SPLASH] accessToken 존재:', !!accessToken);
+        console.log('👤 [SPLASH] 사용자 정보:', {
+          id: currentUser?.id,
+          name: currentUser?.name,
+          email: currentUser?.email,
+        });
         console.log('🔑 [SPLASH] accessToken 길이:', accessToken?.length);
         console.log(
           '🔑 [SPLASH] accessToken 시작:',

@@ -1,9 +1,6 @@
 /**
  * api/requests.ts
- * API 요청을 보내는 함수들
- * @param url 요청할 API 경로 (예: /users/1)
- * @param config Axios 설정 객체 (선택)
- * @returns 응답 데이터
+ * 기본 HTTP 요청 함수들 (토큰 리프레시 자동 처리)
  */
 
 import { api } from './client';
@@ -22,8 +19,6 @@ export const postRequest = async <T = any, D = any>(
   data?: D,
   config?: AxiosRequestConfig
 ) => {
-  // tempToken 처리 제거 - 일반 API 호출로 통일
-
   const response = await api.post<T>(url, data, config);
   return response.data;
 };
@@ -43,14 +38,4 @@ export const deleteRequest = async <T = any>(
 ) => {
   const response = await api.delete<T>(url, config);
   return response.data;
-};
-
-// 유저 정보 조회 API
-export const getCurrentUser = async () => {
-  return getRequest('/v1/users/me');
-};
-
-// 유저 탈퇴 API
-export const deleteCurrentUser = async () => {
-  return deleteRequest('/v1/users');
 };
