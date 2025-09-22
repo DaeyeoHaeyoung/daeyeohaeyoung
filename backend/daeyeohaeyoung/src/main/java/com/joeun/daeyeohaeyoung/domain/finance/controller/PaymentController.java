@@ -2,6 +2,7 @@ package com.joeun.daeyeohaeyoung.domain.finance.controller;
 
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldRequest;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.LateFee.LateFeeBatchResponse;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Release.ReleaseBatchResponse;
 import com.joeun.daeyeohaeyoung.domain.finance.service.PaymentService;
 import lombok.AllArgsConstructor;
@@ -29,6 +30,11 @@ public class PaymentController {
   @PostMapping("/releases")
   public ReleaseBatchResponse release() {
     return paymentService.releaseAllDue();
+  }
+
+  @PostMapping("/late-fee")
+  public LateFeeBatchResponse chargeAllLateFees(){
+    return paymentService.chargeAllOverdueLateFees();
   }
 
   /** 공용 래퍼 */

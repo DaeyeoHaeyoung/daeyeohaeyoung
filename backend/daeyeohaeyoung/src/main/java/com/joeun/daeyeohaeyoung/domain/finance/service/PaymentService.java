@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldRequest;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.LateFee.LateFeeBatchResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.LateFee.LateFeeItemResult;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Release.ReleaseBatchResponse;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Release.ReleaseItemResult;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.Transfer.TransferRequest;
@@ -23,9 +25,12 @@ import com.joeun.daeyeohaeyoung.domain.finance.repository.UserBankAccountReposit
 import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.AccountResolver;
 import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.UserKeyResolver;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.Rental;
+import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalRepository;
 import feign.FeignException;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -54,11 +59,16 @@ public class PaymentService {
   private final UserBankAccountRepository userBankAccountRepository;
 
   // yml 직접 주입
-  @Value("${ssafy.institution-code}")   private String institutionCode;
-  @Value("${ssafy.fintech-app-no}")     private String fintechAppNo;
-  @Value("${ssafy.api-key}")            private String apiKey;
-  @Value("${ssafy.escrow.account-no}")  private String escrowAccountNo;
-  @Value("${ssafy.userkey.micro-deposit-fixed}") private String systemUserKey;
+  @Value("${ssafy.institution-code}")
+  private String institutionCode;
+  @Value("${ssafy.fintech-app-no}")
+  private String fintechAppNo;
+  @Value("${ssafy.api-key}")
+  private String apiKey;
+  @Value("${ssafy.escrow.account-no}")
+  private String escrowAccountNo;
+  @Value("${ssafy.userkey.micro-deposit-fixed}")
+  private String systemUserKey;
 
   private final AccountResolver accountResolver;   // 출금계좌 번호 조회용
   private final UserKeyResolver userKeyResolver;   // SSAFY userKey 조회용
@@ -175,39 +185,40 @@ public class PaymentService {
       }
 
     } catch (FeignException ex) {
-    String msg = "Unknown error";
-    try {
-      String body = ex.contentUTF8();
-      ObjectMapper om = new ObjectMapper();
-      JsonNode node = om.readTree(body);
-      msg = node.path("responseCode").asText("") + " " +
-          node.path("responseMessage").asText("Unknown error");
-    } catch (Exception ignore) {}
+      String msg = "Unknown error";
+      try {
+        String body = ex.contentUTF8();
+        ObjectMapper om = new ObjectMapper();
+        JsonNode node = om.readTree(body);
+        msg = node.path("responseCode").asText("") + " " +
+            node.path("responseMessage").asText("Unknown error");
+      } catch (Exception ignore) {
+      }
 
-    EscrowLedger failed = escrowLedgerRepository.save(
-        EscrowLedger.builder()
-            .rentalId(req.getRentalId())
-            .purpose(EscrowPurpose.RENT)
-            .txnType(EscrowTxnType.HOLD)
-            .status(LedgerStatus.FAILED)
-            .amountWon(req.getAmount())
-            .failureReason(msg)
-            .build()
-    );
+      EscrowLedger failed = escrowLedgerRepository.save(
+          EscrowLedger.builder()
+              .rentalId(req.getRentalId())
+              .purpose(EscrowPurpose.RENT)
+              .txnType(EscrowTxnType.HOLD)
+              .status(LedgerStatus.FAILED)
+              .amountWon(req.getAmount())
+              .failureReason(msg)
+              .build()
+      );
 
-    return CreateHoldResponse.builder()
-        .data(new CreateHoldResponse.DataBody(
-            failed.getId(),
-            req.getRentalId(),
-            req.getPayerUserId(),
-            "RENTAL_FEE",
-            req.getAmount(),
-            "FAILED",
-            null, null, null,
-            msg
-        ))
-        .build();
-  }catch (RuntimeException ex) {
+      return CreateHoldResponse.builder()
+          .data(new CreateHoldResponse.DataBody(
+              failed.getId(),
+              req.getRentalId(),
+              req.getPayerUserId(),
+              "RENTAL_FEE",
+              req.getAmount(),
+              "FAILED",
+              null, null, null,
+              msg
+          ))
+          .build();
+    } catch (RuntimeException ex) {
 
       EscrowLedger failed = escrowLedgerRepository.save(
           EscrowLedger.builder()
@@ -257,27 +268,32 @@ public class PaymentService {
     // 0) 잔액/스케줄 재검증
     final Long posted = escrowLedgerRepository.calcPostedBalance(rentalId).orElse(0L);
     if (posted <= 0) {
-      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), 0L, null, "SKIPPED", null, "잔액 없음");
+      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), 0L, null, "SKIPPED", null,
+          "잔액 없음");
     }
     if (v.getNextReleaseAt() == null || v.getNextReleaseAt().isAfter(cutoff)) {
-      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "SKIPPED", null, "예정일 미도래");
+      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "SKIPPED", null,
+          "예정일 미도래");
     }
 
     // 1) 소유자 계좌 조회
     Rental rental = rentalRepository.findById(rentalId).orElse(null);
     if (rental == null) {
-      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "ERROR", null, "rental 없음");
+      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "ERROR", null,
+          "rental 없음");
     }
     String ownerAccountNo = userBankAccountRepository.findByUserId(rental.getRenterId())
         .map(UserBankAccount::getAccountNo).orElse(null);
     if (ownerAccountNo == null || ownerAccountNo.isBlank()) {
-      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "ERROR", null, "소유자 계좌 없음");
+      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "ERROR", null,
+          "소유자 계좌 없음");
     }
 
     // 2) 멱등(간단)
     if (escrowLedgerRepository.existsByRentalIdAndTxnTypeAndStatus(
         rentalId, EscrowTxnType.RELEASE, LedgerStatus.POSTED)) {
-      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, ownerAccountNo, "SKIPPED", null, "이미 정산됨");
+      return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, ownerAccountNo,
+          "SKIPPED", null, "이미 정산됨");
     }
 
     // 3) SSAFY 송금 (HOLD DTO 재사용, 방향 반전)
@@ -297,8 +313,11 @@ public class PaymentService {
     try {
       // === 호출 & 성공여부 판정 (HTTP 200이지만 실패코드인 경우도 여기서 처리) ===
       TransferResponse sResp = ssafyClient.transfer(sReq);
-      String code = (sResp != null && sResp.getHeader() != null) ? sResp.getHeader().getResponseCode() : null;
-      String msg  = (sResp != null && sResp.getHeader() != null) ? sResp.getHeader().getResponseMessage() : null;
+      String code =
+          (sResp != null && sResp.getHeader() != null) ? sResp.getHeader().getResponseCode() : null;
+      String msg =
+          (sResp != null && sResp.getHeader() != null) ? sResp.getHeader().getResponseMessage()
+              : null;
 
       if ("H0000".equals(code)) {
         // 성공 → POSTED
@@ -310,10 +329,12 @@ public class PaymentService {
             .amountWon(posted)
             .scheduledReleaseAt(v.getNextReleaseAt())
             .build());
-        return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, ownerAccountNo, "OK", code, msg);
+        return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, ownerAccountNo, "OK",
+            code, msg);
       } else {
         // 실패코드 → FAILED
-        String reason = ((code != null && !code.isBlank()) ? code + " " : "") + (msg != null ? msg : "Unknown error");
+        String reason = ((code != null && !code.isBlank()) ? code + " " : "") + (msg != null ? msg
+            : "Unknown error");
         escrowLedgerRepository.save(EscrowLedger.builder()
             .rentalId(rentalId)
             .purpose(EscrowPurpose.RENT)
@@ -323,7 +344,8 @@ public class PaymentService {
             .scheduledReleaseAt(v.getNextReleaseAt())
             .failureReason(reason)
             .build());
-        return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, ownerAccountNo, "ERROR", code, msg);
+        return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, ownerAccountNo,
+            "ERROR", code, msg);
       }
 
     } catch (FeignException ex) {
@@ -336,18 +358,21 @@ public class PaymentService {
         JsonNode root = om.readTree(body);
         // 케이스 1) {"responseCode":"A1014","responseMessage":"..."}
         code = safeText(root.get("responseCode"));
-        msg  = safeText(root.get("responseMessage"));
+        msg = safeText(root.get("responseMessage"));
         // 케이스 2) {"Header":{"responseCode":"A1014","responseMessage":"..."}}
         if ((code == null || msg == null) && root.has("Header")) {
           JsonNode h = root.get("Header");
-          if (code == null) code = safeText(h.get("responseCode"));
-          if (msg  == null) msg  = safeText(h.get("responseMessage"));
+          if (code == null)
+            code = safeText(h.get("responseCode"));
+          if (msg == null)
+            msg = safeText(h.get("responseMessage"));
         }
       } catch (Exception ignore) {
         // 바디 파싱 실패 시 code/msg는 null로 둔다
       }
 
-      String reason = (code != null ? code + " " : "") + (msg != null ? msg : ("HTTP " + ex.status() + " " + ex.getMessage()));
+      String reason = (code != null ? code + " " : "") + (msg != null ? msg
+          : ("HTTP " + ex.status() + " " + ex.getMessage()));
       escrowLedgerRepository.save(EscrowLedger.builder()
           .rentalId(rentalId)
           .purpose(EscrowPurpose.RENT)
@@ -359,15 +384,187 @@ public class PaymentService {
           .build());
 
       return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, ownerAccountNo,
-          "ERROR", (code != null ? code : String.valueOf(ex.status())), (msg != null ? msg : ex.getMessage()));
+          "ERROR", (code != null ? code : String.valueOf(ex.status())),
+          (msg != null ? msg : ex.getMessage()));
     }
   }
 
   // JSON 값 안전 추출(빈 문자열 → null)
   private String safeText(JsonNode n) {
-    if (n == null || n.isNull() || n.isMissingNode()) return null;
+    if (n == null || n.isNull() || n.isMissingNode())
+      return null;
     String t = n.asText();
     return (t == null || t.isBlank()) ? null : t;
   }
 
+  @Transactional
+  public LateFeeBatchResponse chargeAllOverdueLateFees() {
+    LocalDate today = LocalDate.now();
+    LocalDateTime startOfToday = today.atStartOfDay();
+
+    List<Rental> targets = rentalRepository.findOverdueRentalsByDay(startOfToday);
+    List<LateFeeItemResult> results = new ArrayList<>();
+    int processed = 0, posted = 0, failed = 0, skipped = 0;
+
+    for (Rental r : targets) {
+      var res = chargeOneLateFee(r.getId(), today);
+
+      if ("SKIPPED".equals(res.status())) {
+        skipped++;
+        continue;
+      }
+      processed++;
+      results.add(res);
+      if ("POSTED".equals(res.status()))
+        posted++;
+      else if ("FAILED".equals(res.status()))
+        failed++;
+    }
+
+    return new LateFeeBatchResponse(LocalDateTime.now(), processed, posted, failed, skipped,
+        results);
+  }
+
+  /**
+   * 단건 처리: ALWAYS 호출 → SSAFY 이체 + 원장 업데이트
+   */
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public LateFeeItemResult chargeOneLateFee(Long rentalId, LocalDate today) {
+    Rental rental = rentalRepository.findById(rentalId)
+        .orElse(null);
+    if (rental == null)
+      return LateFeeItemResult.skipped(rentalId, "RENTAL_NOT_FOUND");
+    if (rental.getStatus() != RentalStatus.ACTIVE || rental.getDueAt() == null) {
+      return LateFeeItemResult.skipped(rentalId, "NOT_ACTIVE_OR_NO_DUE_AT");
+    }
+    if (rental.getLateFeeAmt() == null || rental.getLateFeeAmt() <= 0) {
+      return LateFeeItemResult.skipped(rentalId, "NO_LATE_FEE_AMT");
+    }
+
+    long overdueDays = Math.max(0,
+        Duration.between(rental.getDueAt().toLocalDate().atStartOfDay(), today.atStartOfDay())
+            .toDays());
+    if (overdueDays <= 0) {
+      return LateFeeItemResult.skipped(rentalId, "NOT_OVERDUE");
+    }
+
+    long postedLate = escrowLedgerRepository.sumPostedLateAmount(rentalId, EscrowTxnType.LATE,
+        LedgerStatus.POSTED); // LATE+POSTED 합계(원)
+    long alreadyDays = postedLate / rental.getLateFeeAmt();
+    long newlyDays = overdueDays - alreadyDays;
+    if (newlyDays <= 0) {
+      return LateFeeItemResult.skipped(rentalId, "NO_NEW_DAYS");
+    }
+
+    long amount = rental.getLateFeeAmt() * newlyDays;
+
+    // 출금(렌터) → 입금(셀러) 계좌 조회
+    String withdrawalAccountNo = userBankAccountRepository.findByUserId(rental.getRenterId())
+        .map(UserBankAccount::getAccountNo).orElse(null);
+    if (withdrawalAccountNo == null || withdrawalAccountNo.isBlank()) {
+      return LateFeeItemResult.skipped(rentalId, "RENTER_ACCOUNT_MISSING");
+    }
+    String depositAccountNo = userBankAccountRepository.findByUserId(rental.getSellerId())
+        .map(UserBankAccount::getAccountNo).orElse(null);
+    if (depositAccountNo == null || depositAccountNo.isBlank()) {
+      return LateFeeItemResult.skipped(rentalId, "SELLER_ACCOUNT_MISSING");
+    }
+
+    // Header.userKey 선택 (RENTER | SELLER | SYSTEM)
+    String renterKey = userKeyResolver.resolve(rental.getRenterId());
+    ApiHeader header = headerFactory.transferHeader(renterKey);
+
+    // 원장 PENDING 생성
+    EscrowLedger ledger = escrowLedgerRepository.save(EscrowLedger.builder()
+        .rentalId(rentalId)
+        .purpose(EscrowPurpose.LATE_FEE)
+        .txnType(EscrowTxnType.LATE)
+        .status(LedgerStatus.PENDING)
+        .amountWon(amount)
+        .build());
+
+    // 이체 호출
+    String summary = "[Daeyo]LATE rental:" + rentalId + " +" + newlyDays + "d";
+    TransferRequest req = TransferRequest.builder()
+        .Header(header)
+        .withdrawalAccountNo(withdrawalAccountNo)
+        .withdrawalTransactionSummary(summary)
+        .depositAccountNo(depositAccountNo)
+        .depositTransactionSummary(summary)
+        .transactionBalance(amount)
+        .build();
+
+    try {
+      TransferResponse resp = ssafyClient.transfer(req);
+      String code =
+          (resp != null && resp.getHeader() != null) ? resp.getHeader().getResponseCode() : null;
+      String msg =
+          (resp != null && resp.getHeader() != null) ? resp.getHeader().getResponseMessage() : null;
+
+      if ("H0000".equals(code)) {
+        ledger.setStatus(LedgerStatus.POSTED);
+        ledger.setFailureReason(null);
+        return LateFeeItemResult.posted(
+            rentalId, overdueDays, alreadyDays, newlyDays, amount,
+            ledger.getId(), code, msg
+        );
+      } else {
+        String reason = ((code != null && !code.isBlank()) ? code + " " : "")
+            + (msg != null ? msg : "Unknown error");
+        ledger.setStatus(LedgerStatus.FAILED);
+        ledger.setFailureReason(reason);
+        return LateFeeItemResult.failed(
+            rentalId, overdueDays, alreadyDays, newlyDays, amount,
+            ledger.getId(), code, msg
+        );
+      }
+
+    } catch (FeignException ex) {
+      // ===== 정산 로직과 동일한 방식으로 오류 바디에서 code/message 추출 =====
+      String code = null, msg = null;
+      try {
+        String body = ex.contentUTF8();               // 표준 에러 JSON 바디
+        ObjectMapper om = new ObjectMapper();
+        JsonNode root = om.readTree(body);
+
+        // 케이스 1) {"responseCode":"A1014","responseMessage":"..."}
+        code = safeText(root.get("responseCode"));
+        msg = safeText(root.get("responseMessage"));
+
+        // 케이스 2) {"Header":{"responseCode":"A1014","responseMessage":"..."}}
+        if ((code == null || msg == null) && root.has("Header")) {
+          JsonNode h = root.get("Header");
+          if (code == null)
+            code = safeText(h.get("responseCode"));
+          if (msg == null)
+            msg = safeText(h.get("responseMessage"));
+        }
+      } catch (Exception ignore) {
+        // 바디 파싱 실패 시 code/msg는 null 유지
+      }
+
+      String reason = (code != null ? code + " " : "")
+          + (msg != null ? msg : ("HTTP " + ex.status() + " " + ex.getMessage()));
+      ledger.setStatus(LedgerStatus.FAILED);
+      ledger.setFailureReason(reason);
+
+      return LateFeeItemResult.failed(
+          rentalId, overdueDays, alreadyDays, newlyDays, amount,
+          ledger.getId(),
+          (code != null ? code : String.valueOf(ex.status())),
+          (msg != null ? msg : ex.getMessage())
+      );
+
+    } catch (Exception ex) {
+      // 기타 예외는 일반 예외 메시지로 정리
+      ledger.setStatus(LedgerStatus.FAILED);
+      ledger.setFailureReason(
+          "EXCEPTION " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+
+      return LateFeeItemResult.failed(
+          rentalId, overdueDays, alreadyDays, newlyDays, amount,
+          ledger.getId(), "EXCEPTION", ex.getMessage()
+      );
+    }
+  }
 }

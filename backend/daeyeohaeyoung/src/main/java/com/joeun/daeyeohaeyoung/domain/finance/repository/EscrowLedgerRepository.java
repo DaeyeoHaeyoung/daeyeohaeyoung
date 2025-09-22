@@ -35,4 +35,18 @@ public interface EscrowLedgerRepository extends JpaRepository<EscrowLedger, Long
       from EscrowLedger e
       where e.rentalId = :rentalId
     """)
-  Optional<Long> calcPostedBalance(@Param("rentalId") Long rentalId);}
+  Optional<Long> calcPostedBalance(@Param("rentalId") Long rentalId);
+
+  @Query("""
+    SELECT COALESCE(SUM(el.amountWon), 0)
+    FROM EscrowLedger el
+    WHERE el.rentalId = :rentalId
+      AND el.txnType  = :txnType
+      AND el.status   = :status
+  """)
+  Long sumPostedLateAmount(
+      @Param("rentalId") Long rentalId,
+      @Param("txnType") EscrowTxnType txnType,
+      @Param("status")  LedgerStatus status
+  );
+}
