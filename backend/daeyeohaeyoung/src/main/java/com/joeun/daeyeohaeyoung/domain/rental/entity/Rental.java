@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import software.amazon.awssdk.services.s3.endpoints.internal.Value;
 
 import java.time.LocalDateTime;
 
@@ -34,7 +35,7 @@ public class Rental {
     @Column(name = "seller_id", nullable = false)
     private Long sellerId;
 
-    @Column(name = "renter_id", nullable = false)
+    @Column(name = "renter_id", nullable = true)
     private Long renterId;
 
     @Column(name = "start_at")
@@ -63,7 +64,8 @@ public class Rental {
     @Column(name = "created_at", updatable = false, nullable = false)
     private LocalDateTime createdAt;
 
-    /* ====== 도메인 동작 ====== */
+    @Column(name = "qr_jti", length = 64)
+    private String qrJti; //QR 토큰의 JTI를 스냅샷용으로 저장
 
     /** 전자서명 완료 → 대여 활성화 */
     public void activate(LocalDateTime startAt, long totalRentAmount) {
@@ -104,5 +106,9 @@ public class Rental {
     }
     public void setStatus(RentalStatus status) {
         this.status = status;
+    }
+
+    public void setRenterId(Long userId) {
+        this.renterId = userId;
     }
 }
