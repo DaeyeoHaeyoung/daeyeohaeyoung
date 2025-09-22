@@ -23,14 +23,12 @@ public interface RentalRepository extends JpaRepository<Rental, Long> {
   """)
   List<Rental> findOverdueRentalsByDay(@Param("startOfToday") LocalDateTime startOfToday);
 
-
-
-public interface RentalRepository extends JpaRepository<Rental, Long> {
-
     // 대여 건을 비관적 락(PESSIMISTIC_WRITE)으로 조회
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Rental r where r.id = :id")
     Optional<Rental> findByIdForUpdate(@Param("id") Long id);
-}
+
+  @Query("select r.sellerId from Rental r where r.id = :rentalId")
+  Long findOwnerUserIdByRentalId(@Param("rentalId") Long rentalId);
 
 }

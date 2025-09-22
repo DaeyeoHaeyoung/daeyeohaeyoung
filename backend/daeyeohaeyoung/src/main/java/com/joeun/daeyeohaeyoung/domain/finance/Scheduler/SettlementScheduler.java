@@ -15,10 +15,10 @@ import org.springframework.stereotype.Component;
 public class SettlementScheduler {
 
   private final JobLauncher jobLauncher;
-  private final Job releaseJob;   // 기존 정산 Job
-  private final Job lateFeeJob;   // ⬅️ 방금 만든 연체료 Job
+  private final Job releaseJob;
+  private final Job lateFeeJob;
 
-  @Scheduled(cron = "0 16 14 * * *", zone = "Asia/Seoul")
+  @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Seoul")
   public void schedule() throws Exception {
     // 1) 정산
     JobParameters p1 = new JobParametersBuilder()
