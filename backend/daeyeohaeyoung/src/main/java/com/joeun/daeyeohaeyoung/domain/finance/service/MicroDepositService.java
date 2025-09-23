@@ -9,6 +9,8 @@ import com.joeun.daeyeohaeyoung.domain.finance.dto.MicroDeposit.MicroDepositResp
 import com.joeun.daeyeohaeyoung.domain.finance.dto.MicroDeposit.OpenAccountAuthResponse;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.MicroDeposit.VerifyMicroDepositRequest;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.MicroDeposit.VerifyMicroDepositResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.UserKeyLookUp.UserKeyLookupRequest;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.UserKeyLookUp.UserKeyLookupResponse;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.ApiHeader;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.HeaderFactory;
 import com.joeun.daeyeohaeyoung.domain.finance.openFeign.SsafyAccountAuthClient;
@@ -29,13 +31,17 @@ public class MicroDepositService {
 
   private final SsafyAccountAuthClient accountAuthClient;
   private final HeaderFactory headerFactory;
+  private final UserKeyLookupService userKeyLookupService;
 
   /** 1원 송금 시작: 외부 openAccountAuth 호출만 수행(PENDING 반환) */
   @Transactional
   public MicroDepositResponse create(MicroDepositRequest req,  String actor) {
-    String companyName = (req.getCompanyName()==null || req.getCompanyName().isBlank()) ? "대여해영" : req.getCompanyName();
+    String companyName = "대여해영";
 
-    ApiHeader h = headerFactory.openAccountAuthHeader();
+    UserKeyLookupRequest uklRequest = new UserKeyLookupRequest(req.getEmail());
+    UserKeyLookupResponse uklResponse = userKeyLookupService.lookup(uklRequest);
+
+    ApiHeader h = headerFactory.openAccountAuthHeader(uklResponse.getUserKey());
     AccountAuthEnvelope payload = AccountAuthEnvelope.builder()
         .header(h)
         .accountNo(req.getAccountNo())

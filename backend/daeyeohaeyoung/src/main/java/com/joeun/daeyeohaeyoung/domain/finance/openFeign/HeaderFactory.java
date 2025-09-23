@@ -21,9 +21,9 @@ public class HeaderFactory {
   @Value("${ssafy.userkey.micro-deposit-fixed:}")
   private String microDepositFixedUserKey;
 
-  public ApiHeader openAccountAuthHeader() {
+  public ApiHeader openAccountAuthHeader(String userKey) {
     ApiHeader h = base("openAccountAuth", "openAccountAuth");
-    h.setUserKey(microDepositFixedUserKey); // ✅ userKey 별도 필드에 세팅
+    h.setUserKey(userKey); // ✅ userKey 별도 필드에 세팅
     return h;
   }
 
