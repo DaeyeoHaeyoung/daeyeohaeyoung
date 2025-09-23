@@ -9,4 +9,8 @@ public class UserKeyLookupRequest {
   @NotBlank
   @Email
   private String email;
+
+  public UserKeyLookupRequest(String email){
+    this.email = email;
+  }
 }

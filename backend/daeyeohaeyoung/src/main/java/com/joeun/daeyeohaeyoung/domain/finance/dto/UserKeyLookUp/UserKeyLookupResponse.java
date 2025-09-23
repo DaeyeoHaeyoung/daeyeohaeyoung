@@ -12,5 +12,4 @@ import lombok.NoArgsConstructor;
 public class UserKeyLookupResponse {
   private String userKey;      // 성공 시 값, 실패 시 null
   private String errorMessage;  // 실패 시 메시지, 성공 시 null
-
 }
