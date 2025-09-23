@@ -19,6 +19,7 @@ public record ItemResponse(
         String imageKey,
         String imageUrl,
         ItemStatus status,
+        Integer maxRentalDays,
         Location location,
         String createdAt,
         String updatedAt
@@ -39,6 +40,7 @@ public record ItemResponse(
                 e.getImageKey(),
                 imageUrl,
                 e.getStatus(),
+                e.getMaxRentalDays(),
                 new Location(e.getLatitude(), e.getLongitude()),
                 e.getCreatedAt() == null ? null : e.getCreatedAt().toString(),
                 e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString()
