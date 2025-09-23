@@ -6,10 +6,13 @@ import {
   TouchableOpacity,
   Image,
   RefreshControl,
+  Animated,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { MessageCircle, Clock } from 'lucide-react-native';
+import { MessageCircle, Clock, Trash2 } from 'lucide-react-native';
+import { PanGestureHandler, State } from 'react-native-gesture-handler';
 import { useChat } from '@/stores/chatStore';
 import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
@@ -18,9 +21,155 @@ import Header from '@/components/Header';
 import {
   getChatRooms,
   getAllUserChatRooms,
+  deleteChatRoom,
   ChatRoomResponse,
 } from '@/api/chatApi';
 const Text = AppText;
+
+// 스와이프 가능한 채팅방 아이템 컴포넌트
+interface SwipeableChatItemProps {
+  chat: ChatRoomResponse;
+  onPress: () => void;
+  onDelete: () => void;
+}
+
+function SwipeableChatItem({
+  chat,
+  onPress,
+  onDelete,
+}: SwipeableChatItemProps) {
+  const translateX = new Animated.Value(0);
+  const [isSwipeOpen, setIsSwipeOpen] = useState(false);
+
+  const onGestureEvent = Animated.event(
+    [{ nativeEvent: { translationX: translateX } }],
+    { useNativeDriver: true }
+  );
+
+  const onHandlerStateChange = (event: any) => {
+    if (event.nativeEvent.state === State.END) {
+      const { translationX } = event.nativeEvent;
+
+      if (translationX < -80) {
+        // 스와이프 열기
+        Animated.timing(translateX, {
+          toValue: -80,
+          duration: 200,
+          useNativeDriver: true,
+        }).start();
+        setIsSwipeOpen(true);
+      } else {
+        // 스와이프 닫기
+        Animated.timing(translateX, {
+          toValue: 0,
+          duration: 200,
+          useNativeDriver: true,
+        }).start();
+        setIsSwipeOpen(false);
+      }
+    }
+  };
+
+  const closeSwipe = () => {
+    Animated.timing(translateX, {
+      toValue: 0,
+      duration: 200,
+      useNativeDriver: true,
+    }).start();
+    setIsSwipeOpen(false);
+  };
+
+  return (
+    <View style={styles.swipeContainer}>
+      {/* 삭제 버튼 (배경) */}
+      <View style={styles.deleteBackground}>
+        <TouchableOpacity style={styles.deleteButton} onPress={onDelete}>
+          <Trash2 size={24} color="#FFFFFF" />
+          <Text variant="caption" color="inverse" style={styles.deleteText}>
+            삭제
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* 채팅방 아이템 (전경) */}
+      <PanGestureHandler
+        onGestureEvent={onGestureEvent}
+        onHandlerStateChange={onHandlerStateChange}
+      >
+        <Animated.View
+          style={[styles.chatItemContainer, { transform: [{ translateX }] }]}
+        >
+          <TouchableOpacity
+            style={styles.chatItem}
+            onPress={() => {
+              if (isSwipeOpen) {
+                closeSwipe();
+              } else {
+                onPress();
+              }
+            }}
+          >
+            {/* 물품 이미지 */}
+            <Image
+              source={{ uri: chat.itemImageUrl }}
+              style={styles.itemImage}
+            />
+
+            {/* 상대방 프로필 이미지 */}
+            {chat.opponentProfileImageUrl ? (
+              <Image
+                source={{ uri: chat.opponentProfileImageUrl }}
+                style={styles.avatarImage}
+              />
+            ) : (
+              <View style={styles.avatarContainer}>
+                <Text style={styles.avatarText}>
+                  {chat.otherUserName.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.chatContent}>
+              <View style={styles.chatHeader}>
+                <Text variant="body" weight="semibold" style={styles.userName}>
+                  {chat.otherUserName}
+                </Text>
+                <Text
+                  variant="caption"
+                  color="tertiary"
+                  style={styles.timestamp}
+                >
+                  {new Date(chat.lastMessageTime).toLocaleTimeString('ko-KR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </Text>
+              </View>
+
+              <Text variant="body" style={styles.lastMessage} numberOfLines={1}>
+                {chat.lastMessage}
+              </Text>
+            </View>
+
+            {/* unreadCount 뱃지 */}
+            {chat.unreadCount > 0 && (
+              <View style={styles.unreadBadge}>
+                <Text
+                  variant="caption"
+                  color="inverse"
+                  weight="semibold"
+                  style={styles.unreadText}
+                >
+                  {chat.unreadCount}
+                </Text>
+              </View>
+            )}
+          </TouchableOpacity>
+        </Animated.View>
+      </PanGestureHandler>
+    </View>
+  );
+}
 
 export default function ChatScreen() {
   const { getChatRoomsForUser, markAsRead } = useChat();
@@ -125,6 +274,32 @@ export default function ChatScreen() {
     router.push(`/chat-room/${chatRoomId}`);
   };
 
+  const handleDeleteChatRoom = async (chatRoomId: number) => {
+    Alert.alert('채팅방 삭제', '정말로 이 채팅방을 삭제하시겠습니까?', [
+      {
+        text: '취소',
+        style: 'cancel',
+      },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteChatRoom(chatRoomId);
+            // 채팅방 목록에서 제거
+            setChatRooms((prev) =>
+              prev.filter((room) => room.chatRoomId !== chatRoomId)
+            );
+            console.log('✅ [CHAT] 채팅방 삭제 성공:', chatRoomId);
+          } catch (error) {
+            console.error('❌ [CHAT] 채팅방 삭제 실패:', error);
+            Alert.alert('오류', '채팅방 삭제에 실패했습니다.');
+          }
+        },
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header title="채팅" />
@@ -160,79 +335,12 @@ export default function ChatScreen() {
           }
         >
           {chatRooms.map((chat) => (
-            <TouchableOpacity
+            <SwipeableChatItem
               key={chat.chatRoomId}
-              style={styles.chatItem}
+              chat={chat}
               onPress={() => handleChatPress(chat.chatRoomId)}
-            >
-              {/* 물품 이미지 */}
-              <Image
-                source={{ uri: chat.itemImageUrl }}
-                style={styles.itemImage}
-              />
-
-              {/* 상대방 프로필 이미지 */}
-              {chat.opponentProfileImageUrl ? (
-                <Image
-                  source={{ uri: chat.opponentProfileImageUrl }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <View style={styles.avatarContainer}>
-                  <Text style={styles.avatarText}>
-                    {chat.otherUserName.charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              )}
-
-              <View style={styles.chatContent}>
-                <View style={styles.chatHeader}>
-                  <Text
-                    variant="body"
-                    weight="semibold"
-                    style={styles.userName}
-                  >
-                    {chat.otherUserName}
-                  </Text>
-                  <Text
-                    variant="caption"
-                    color="tertiary"
-                    style={styles.timestamp}
-                  >
-                    {new Date(chat.lastMessageTime).toLocaleTimeString(
-                      'ko-KR',
-                      {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      }
-                    )}
-                  </Text>
-                </View>
-
-                {/* 채팅방 이름 제거, 마지막 메시지만 표시 */}
-                <Text
-                  variant="body"
-                  style={styles.lastMessage}
-                  numberOfLines={1}
-                >
-                  {chat.lastMessage}
-                </Text>
-              </View>
-
-              {/* unreadCount 뱃지 */}
-              {chat.unreadCount > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text
-                    variant="caption"
-                    color="inverse"
-                    weight="semibold"
-                    style={styles.unreadText}
-                  >
-                    {chat.unreadCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
+              onDelete={() => handleDeleteChatRoom(chat.chatRoomId)}
+            />
           ))}
         </ScrollView>
       )}
@@ -334,5 +442,32 @@ const styles = StyleSheet.create({
   },
   unreadText: {
     color: 'white',
+  },
+  // 스와이프 관련 스타일
+  swipeContainer: {
+    position: 'relative',
+  },
+  deleteBackground: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 80,
+    backgroundColor: '#EF4444',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteButton: {
+    flex: 1,
+    width: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deleteText: {
+    marginTop: 4,
+    fontSize: 12,
+  },
+  chatItemContainer: {
+    backgroundColor: '#FFFFFF',
   },
 });
