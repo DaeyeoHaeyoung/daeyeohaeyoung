@@ -47,6 +47,20 @@ public class HeaderFactory {
     return h;
   }
 
+  /** 잔액 조회 전용 헤더 */
+  public ApiHeader inquireBalanceHeader(String userKey) {
+    ApiHeader h = base("inquireDemandDepositAccountBalance", "inquireDemandDepositAccountBalance");
+    h.setUserKey(userKey);
+    return h;
+  }
+
+  /** 거래내역 조회 전용 헤더 */
+  public ApiHeader inquireHistoryHeader(String userKey) {
+    ApiHeader h = base("inquireTransactionHistoryList", "inquireTransactionHistoryList");
+    h.setUserKey(userKey);
+    return h;
+  }
+
   private ApiHeader base(String apiName, String serviceCode) {
     ZonedDateTime now = ZonedDateTime.now(ZoneId.of("Asia/Seoul"));
     ApiHeader h = new ApiHeader();
