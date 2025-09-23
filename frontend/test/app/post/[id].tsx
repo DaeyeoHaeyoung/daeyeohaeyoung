@@ -21,6 +21,7 @@ import {
   MessageCircle,
   Share,
 } from 'lucide-react-native';
+import * as Location from 'expo-location';
 import { useUser } from '@/stores/userStore';
 import { useChat } from '@/stores/chatStore';
 import Colors from '@/constants/Theme';
@@ -118,12 +119,48 @@ export default function PostDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
+  const [locationAddress, setLocationAddress] =
+    useState<string>('위치 확인 중...');
 
   useEffect(() => {
     if (id && typeof id === 'string') {
       fetchItem(parseInt(id));
     }
   }, [id]);
+
+  const convertLocationToAddress = async (
+    lat: number,
+    lng: number
+  ): Promise<string> => {
+    try {
+      console.log('🏠 [POST DETAIL] 주소 변환 시작:', { lat, lng });
+      const addresses = await Location.reverseGeocodeAsync({
+        latitude: lat,
+        longitude: lng,
+      });
+
+      if (addresses.length > 0) {
+        const addr = addresses[0];
+        const addressParts = [];
+
+        if (addr.city) addressParts.push(addr.city);
+        if (addr.district) addressParts.push(addr.district);
+        if (addr.street) addressParts.push(addr.street);
+
+        const formattedAddress =
+          addressParts.length > 0 ? addressParts.join(' ') : '주소 정보 없음';
+
+        console.log('🏠 [POST DETAIL] 주소 변환 완료:', formattedAddress);
+        return formattedAddress;
+      } else {
+        console.log('⚠️ [POST DETAIL] 주소 변환 결과 없음');
+        return '주소 정보 없음';
+      }
+    } catch (error) {
+      console.error('❌ [POST DETAIL] 주소 변환 실패:', error);
+      return '주소 정보를 가져올 수 없습니다';
+    }
+  };
 
   const fetchItem = async (itemId: number) => {
     setLoading(true);
@@ -132,13 +169,20 @@ export default function PostDetailScreen() {
       const itemData = await getItem(itemId);
       setItem(itemData);
 
+      // 위치 정보를 주소로 변환
+      const address = await convertLocationToAddress(
+        itemData.location.lat,
+        itemData.location.lng
+      );
+      setLocationAddress(address);
+
       // ItemResponse를 RentalPost 형식으로 변환
       const convertedPost: RentalPost = {
         id: itemData.id.toString(),
         title: itemData.title,
         price: `${itemData.dailyRentAmount.toLocaleString()}원/일`,
         period: '1일~7일', // 기본값
-        location: '서울시 강남구', // 기본값, 실제로는 위치 정보 변환 필요
+        location: address, // 실제 변환된 주소 사용
         distance: '0.3km', // 기본값
         images: itemData.imageUrl
           ? [itemData.imageUrl]

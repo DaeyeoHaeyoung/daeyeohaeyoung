@@ -347,20 +347,53 @@ export default function HomeScreen() {
       setItems(itemList);
 
       // ItemResponse 배열을 RentalPost 형식으로 변환
-      const convertedPosts: RentalPost[] = itemList.map((item) => ({
-        id: item.id.toString(),
-        title: item.title,
-        price: `${item.dailyRentAmount.toLocaleString()}원/일`,
-        period: '1일~7일',
-        location: '서울시 강남구', // 실제로는 위치 정보 변환 필요
-        distance: '0.3km', // 실제로는 거리 계산 필요
-        image:
-          item.imageUrl ||
-          'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
-        views: 0,
-        timeAgo: '방금 전', // 실제로는 시간 계산 필요
-        userId: item.ownerId.toString(),
-      }));
+      const convertedPosts: RentalPost[] = await Promise.all(
+        itemList.map(async (item) => {
+          // 각 아이템의 위치를 주소로 변환
+          let locationAddress = '위치 정보 없음';
+          try {
+            const addresses = await Location.reverseGeocodeAsync({
+              latitude: item.location.lat,
+              longitude: item.location.lng,
+            });
+
+            if (addresses.length > 0) {
+              const addr = addresses[0];
+              const addressParts = [];
+
+              if (addr.city) addressParts.push(addr.city);
+              if (addr.district) addressParts.push(addr.district);
+
+              locationAddress =
+                addressParts.length > 0
+                  ? addressParts.join(' ')
+                  : '위치 정보 없음';
+            }
+          } catch (error) {
+            console.error(
+              '❌ [HOME] 위치 변환 실패 (아이템 ID:',
+              item.id,
+              '):',
+              error
+            );
+          }
+
+          return {
+            id: item.id.toString(),
+            title: item.title,
+            price: `${item.dailyRentAmount.toLocaleString()}원/일`,
+            period: '1일~7일',
+            location: locationAddress, // 실제 변환된 주소 사용
+            distance: '0.3km', // 실제로는 거리 계산 필요
+            image:
+              item.imageUrl ||
+              'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+            views: 0,
+            timeAgo: '방금 전', // 실제로는 시간 계산 필요
+            userId: item.ownerId.toString(),
+          };
+        })
+      );
 
       setPosts(convertedPosts);
       console.log('📝 [HOME] 아이템 목록 조회 성공:', itemList.length, '개');
