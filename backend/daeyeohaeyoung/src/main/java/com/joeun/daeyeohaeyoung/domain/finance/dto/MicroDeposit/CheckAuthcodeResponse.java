@@ -1,16 +1,21 @@
 package com.joeun.daeyeohaeyoung.domain.finance.dto.MicroDeposit;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 @Data
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class CheckAuthcodeResponse {
 
-  @Data public static class Header {
+  @Data
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public static class Header {
     private String responseCode;
     private String responseMessage;
   }
   @Data
+  @JsonIgnoreProperties(ignoreUnknown = true)
   public static class Rec {
     @JsonProperty("status")
     private String status; // "SUCCESS" | "FAIL" 등

@@ -27,9 +27,9 @@ public class HeaderFactory {
     return h;
   }
 
-  public ApiHeader checkAuthCodeHeader() {
+  public ApiHeader checkAuthCodeHeader(String userKey) {
     ApiHeader h = base("checkAuthCode", "checkAuthCode");
-    h.setUserKey(microDepositFixedUserKey);
+    h.setUserKey(userKey);
     return h;
   }
 
