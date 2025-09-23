@@ -16,12 +16,19 @@ export default ({ config }) => ({
   },
   ios: {
     supportsTablet: true,
+    infoPlist: {
+      NSLocationWhenInUseUsageDescription:
+        '이 앱은 근처 대여 물품을 찾기 위해 위치 정보가 필요합니다.',
+      NSLocationAlwaysAndWhenInUseUsageDescription:
+        '이 앱은 근처 대여 물품을 찾기 위해 위치 정보가 필요합니다.',
+    },
   },
   android: {
     adaptiveIcon: {
       foregroundImage: './assets/images/icon.png',
       backgroundColor: '#ffffff',
     },
+    permissions: ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'],
   },
   web: {
     bundler: 'metro',
@@ -30,6 +37,7 @@ export default ({ config }) => ({
   },
   plugins: [
     'expo-router',
+    'expo-secure-store',
     [
       'expo-camera',
       {

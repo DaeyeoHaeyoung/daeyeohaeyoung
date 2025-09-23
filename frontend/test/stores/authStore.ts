@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { postRequest } from '@/api/requests';
+import { deleteKeyPair } from '@/utils/crypto';
+import { logout as logoutAPI } from '@/api/auth';
 
 export interface AuthState {
   isAuthenticated: boolean;
@@ -21,6 +22,9 @@ export const useAuthStore = create<AuthState>()(
       refreshToken: null,
 
       login: (accessToken: string, refreshToken: string) => {
+        // accessToken 전체 출력
+        console.log('🔑 [AUTH STORE] accessToken 전체:', accessToken);
+
         set({
           isAuthenticated: true,
           accessToken,
@@ -51,13 +55,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           if (currentAccessToken) {
             console.log('🌐 [LOGOUT] 서버 로그아웃 API 호출 시작');
-            // 토큰을 수동으로 헤더에 추가
-            await postRequest('/v1/auth/logout', null, {
-              headers: {
-                Authorization: `Bearer ${currentAccessToken}`,
-                refresh_token: currentRefreshToken || '', // refresh_token 헤더 추가
-              },
-            });
+            await logoutAPI(currentAccessToken, currentRefreshToken || '');
             console.log('✅ [LOGOUT] 서버 로그아웃 성공');
           } else {
             console.log('⚠️ [LOGOUT] 토큰이 없어서 서버 로그아웃 건너뜀');
@@ -76,29 +74,33 @@ export const useAuthStore = create<AuthState>()(
             refreshToken: null,
           });
           console.log('✅ [LOGOUT] 로컬 토큰 삭제 완료');
+
+          // 전자서명 키쌍도 삭제
+          try {
+            console.log('🔐 [LOGOUT] 전자서명 키쌍 삭제 시작');
+            await deleteKeyPair();
+            console.log('✅ [LOGOUT] 전자서명 키쌍 삭제 완료');
+          } catch (error) {
+            console.warn('⚠️ [LOGOUT] 전자서명 키쌍 삭제 실패:', error);
+          }
+
+          // 사용자 정보도 삭제 (userStore는 별도 persist이므로 직접 삭제)
+          try {
+            console.log('👤 [LOGOUT] 사용자 정보 삭제 시작');
+            await AsyncStorage.removeItem('user-store');
+            console.log('✅ [LOGOUT] 사용자 정보 삭제 완료');
+          } catch (error) {
+            console.warn('⚠️ [LOGOUT] 사용자 정보 삭제 실패:', error);
+          }
         }
       },
 
       refreshAccessToken: (newAccessToken: string) => {
+        console.log(
+          '🔄 [AUTH STORE] accessToken 갱신:',
+          newAccessToken.substring(0, 20) + '...'
+        );
         set({ accessToken: newAccessToken });
-      },
-
-      refreshTokens: async () => {
-        try {
-          const response = await postRequest<{ accessToken: string }>(
-            '/v1/auth/refresh'
-          );
-          set({ accessToken: response.accessToken });
-        } catch (error) {
-          console.error('토큰 재발급 실패:', error);
-          // 토큰 재발급 실패시 로그아웃 처리
-          set({
-            isAuthenticated: false,
-            accessToken: null,
-            refreshToken: null,
-          });
-          throw error;
-        }
       },
     }),
     {
