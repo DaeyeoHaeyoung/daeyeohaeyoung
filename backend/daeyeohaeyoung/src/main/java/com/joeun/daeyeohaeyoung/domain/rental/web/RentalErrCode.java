@@ -12,6 +12,7 @@ public enum RentalErrCode implements StatusCode {
     ITEM_NOT_AVAILABLE("RENTAL-ERR-ITEM1", "대여 가능한 상태가 아닙니다."),
     RENTAL_NOT_FOUND("RENTAL-ERR-RENT1", "대여를 찾을 수 없습니다."),
     RENTAL_STATE_INVALID("RENTAL-ERR-RENT2", "현재 상태에서 허용되지 않는 동작입니다."),
+    RENTAL_NOT_FOUND_ACTIVE_FOR_ITEM("RENTAL-ERR-RENT3", "해당 아이템에 활성화된 대여가 없습니다."),
 
     // 서명 관련
     SIGN_IMAGE_MISSING("RENTAL-ERR-SIGN1", "서명 이미지 키가 누락되었습니다."),

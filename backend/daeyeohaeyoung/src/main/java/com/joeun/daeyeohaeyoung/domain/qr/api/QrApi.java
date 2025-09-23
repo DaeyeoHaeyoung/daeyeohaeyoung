@@ -2,6 +2,7 @@ package com.joeun.daeyeohaeyoung.domain.qr.api;
 
 import com.joeun.daeyeohaeyoung.domain.qr.dto.PickupQrIssueRequest;
 import com.joeun.daeyeohaeyoung.domain.qr.dto.QrIssueResponse;
+import com.joeun.daeyeohaeyoung.domain.qr.dto.ReturnQrIssueRequest;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -68,4 +69,61 @@ public interface QrApi {
             @Parameter(description = "픽업 QR 발급 요청 바디") PickupQrIssueRequest request,
             @Parameter(hidden = true) CustomUserDetails userDetails
     );
+
+    @Operation(
+            summary = "반납 QR 발급 (판매자)",
+            description = """
+        itemId로 활성화된 대여를 찾아 반납용 QR을 발급합니다. <br>
+        응답의 <code>qrUrl</code> 문자열을 프론트에서 QR 이미지로 렌더링하면 됩니다.
+        """
+    )
+    @ApiResponses({
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200", description = "발급 성공",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(name = "성공 예시", value = """
+            {
+              "code": "RENTAL-QR-002",
+              "message": "반납 QR이 발급되었습니다.",
+              "data": {
+                "qrId": 456,
+                "jti": "2c1d2f7a-3f1b-4c9b-9b7a-2d3f1a9c0e11",
+                "qrUrl": "daeyo://qr?token=H1vK9bJp...Qw7n2xL",
+                "expiresAt": "2025-09-12T05:35:00"
+              }
+            }
+            """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "404", description = "활성 대여 없음",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+            { "code": "RENTAL-ERR-RENT3", "message": "해당 아이템에 활성화된 대여가 없습니다." }
+            """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "409", description = "대여 상태/권한 오류",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+            { "code": "RENTAL-ERR-RENT2", "message": "현재 상태에서 허용되지 않는 동작입니다." }
+            """)
+                    )
+            ),
+            @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "403", description = "권한 없음",
+                    content = @Content(mediaType = "application/json",
+                            examples = @ExampleObject(value = """
+            { "code": "RENTAL-ERR-009", "message": "권한이 없습니다." }
+            """)
+                    )
+            )
+    })
+    ApiResponse<QrIssueResponse> issueReturnQr(
+            @Parameter(description = "반납 QR 발급 요청 바디 (itemId만 필요)")
+            ReturnQrIssueRequest request,
+            @Parameter(hidden = true) CustomUserDetails userDetails
+    );
+
 }
