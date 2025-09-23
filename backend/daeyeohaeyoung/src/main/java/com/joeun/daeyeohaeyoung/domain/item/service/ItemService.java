@@ -49,6 +49,7 @@ public class ItemService {
                 .longitude(req.location().lng())
                 .imageKey(req.imageKey())
                 .status(ItemStatus.AVAILABLE)
+                .maxRentalDays(req.maxRentalDays())
                 .build();
         return ItemResponse.from(itemRepository.save(item));
     }
@@ -132,7 +133,7 @@ public class ItemService {
         Item updated = item.applyUpdate(
                 req.title(), req.name(), req.description(),
                 req.dailyRentAmount(), req.damageCompAmount(), req.lateFeeAmt(),
-                req.imageKey(), req.status(),req.location().lat(), req.location().lng()
+                req.imageKey(), req.status(),req.location().lat(), req.location().lng(),req.maxRentalDays()
         );
 
         return ItemResponse.from(itemRepository.save(updated));
