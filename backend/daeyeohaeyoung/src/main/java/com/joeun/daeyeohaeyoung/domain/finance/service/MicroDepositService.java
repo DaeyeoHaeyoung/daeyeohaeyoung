@@ -90,8 +90,12 @@ public class MicroDepositService {
   /** 1원 검증: 외부 checkAuthCode 호출 결과만으로 판정(VERIFIED/FAILED) */
   @Transactional(readOnly = true)
   public VerifyMicroDepositResponse verify(VerifyMicroDepositRequest req) {
+
+    UserKeyLookupRequest uklRequest = new UserKeyLookupRequest(req.getEmail());
+    UserKeyLookupResponse uklResponse = userKeyLookupService.lookup(uklRequest);
+
     // 1) SSAFY checkAuthCode 호출 (authText 고정)
-    ApiHeader header = headerFactory.checkAuthCodeHeader();
+    ApiHeader header = headerFactory.checkAuthCodeHeader(uklResponse.getUserKey());
     AccountAuthEnvelope payload = AccountAuthEnvelope.builder()
         .header(header)
         .accountNo(req.getAccountNo())

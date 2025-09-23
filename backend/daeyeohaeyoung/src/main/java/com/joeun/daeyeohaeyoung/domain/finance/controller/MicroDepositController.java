@@ -29,8 +29,6 @@ public class MicroDepositController {
   public ResponseEntity<MicroDepositResponse> create(
       @RequestBody @Valid MicroDepositRequest request
   ) {
-
-    // 권한: SYSTEM만 허용(실제는 Spring Security에서 ROLE 체크)
     String actor = "SYSTEM";
     MicroDepositResponse res = service.create(request, actor);
     return ResponseEntity.ok(res);
