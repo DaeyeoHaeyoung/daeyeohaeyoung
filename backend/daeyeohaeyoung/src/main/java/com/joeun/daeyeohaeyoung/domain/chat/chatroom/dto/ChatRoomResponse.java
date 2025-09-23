@@ -11,6 +11,8 @@ public record ChatRoomResponse(
     String lastMessage,
     Long otherUserId,
     String otherUserName,
+    String itemImageUrl,
+    String opponentProfileImageUrl,
     LocalDateTime lastMessageTime,
     Integer unreadCount
 ) {
@@ -22,6 +24,8 @@ public record ChatRoomResponse(
         String lastMessage,
         Long otherUserId,
         String otherUserName,
+        String itemImageUrl,
+        String opponentProfileImageUrl,
         LocalDateTime lastMessageTime,
         Integer unreadCount
     ) {
@@ -31,6 +35,8 @@ public record ChatRoomResponse(
         this.lastMessage = lastMessage;
         this.otherUserId = otherUserId;
         this.otherUserName = otherUserName;
+        this.itemImageUrl = itemImageUrl;
+        this.opponentProfileImageUrl = opponentProfileImageUrl;
         this.lastMessageTime = lastMessageTime;
         this.unreadCount = unreadCount;
     }

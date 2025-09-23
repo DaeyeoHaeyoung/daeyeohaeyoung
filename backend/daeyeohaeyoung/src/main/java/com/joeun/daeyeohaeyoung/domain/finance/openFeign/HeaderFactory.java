@@ -21,15 +21,15 @@ public class HeaderFactory {
   @Value("${ssafy.userkey.micro-deposit-fixed:}")
   private String microDepositFixedUserKey;
 
-  public ApiHeader openAccountAuthHeader() {
+  public ApiHeader openAccountAuthHeader(String userKey) {
     ApiHeader h = base("openAccountAuth", "openAccountAuth");
-    h.setUserKey(microDepositFixedUserKey); // ✅ userKey 별도 필드에 세팅
+    h.setUserKey(userKey); // ✅ userKey 별도 필드에 세팅
     return h;
   }
 
-  public ApiHeader checkAuthCodeHeader() {
+  public ApiHeader checkAuthCodeHeader(String userKey) {
     ApiHeader h = base("checkAuthCode", "checkAuthCode");
-    h.setUserKey(microDepositFixedUserKey);
+    h.setUserKey(userKey);
     return h;
   }
 
@@ -44,6 +44,20 @@ public class HeaderFactory {
     // SSAFY 문서 기준: 회원 조회는 별도의 userKey가 필요 없음
     ApiHeader h = base("memberSearch", "memberSearch");
     // userKey는 세팅하지 않음
+    return h;
+  }
+
+  /** 잔액 조회 전용 헤더 */
+  public ApiHeader inquireBalanceHeader(String userKey) {
+    ApiHeader h = base("inquireDemandDepositAccountBalance", "inquireDemandDepositAccountBalance");
+    h.setUserKey(userKey);
+    return h;
+  }
+
+  /** 거래내역 조회 전용 헤더 */
+  public ApiHeader inquireHistoryHeader(String userKey) {
+    ApiHeader h = base("inquireTransactionHistoryList", "inquireTransactionHistoryList");
+    h.setUserKey(userKey);
     return h;
   }
 

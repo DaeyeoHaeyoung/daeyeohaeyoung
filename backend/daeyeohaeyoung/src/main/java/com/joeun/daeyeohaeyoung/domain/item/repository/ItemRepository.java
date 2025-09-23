@@ -21,4 +21,5 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     @Query("select i from Item i where i.id=:id")
     Optional<Item> findByIdForUpdate(@Param("id") Long id);
 
+    List<Item> findByOwnerIdAndStatus(Long ownerId, ItemStatus status);
 }

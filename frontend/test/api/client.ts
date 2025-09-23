@@ -1,5 +1,14 @@
 import axios from 'axios';
 import config from '@/config/environment';
+import { useAuthStore } from '@/stores/authStore';
+import { refreshToken as refreshTokenFn } from './auth';
+
+// Axios 설정 확장
+declare module 'axios' {
+  export interface AxiosRequestConfig {
+    skipAuth?: boolean;
+  }
+}
 
 export const api = axios.create({
   baseURL: config.apiUrl,
@@ -39,15 +48,31 @@ api.interceptors.request.use(async (config) => {
 
   // 이미 Authorization 헤더가 있으면 건너뛰기 (수동 설정)
   if (config.headers.Authorization) {
-    const token = config.headers.Authorization.replace('Bearer ', '');
+    const authHeader = String(config.headers.Authorization);
+    const token = authHeader.replace('Bearer ', '');
     console.log('🔑 [INTERCEPTOR] Authorization 헤더 감지됨');
     console.log('🔑 [INTERCEPTOR] 토큰 길이:', token.length);
     console.log('🔑 [INTERCEPTOR] 요청 URL:', config.url);
     return config;
   }
 
+  // skipAuth 옵션이 있으면 인증 건너뛰기
+  if (config.skipAuth) {
+    console.log(
+      '🌐 [INTERCEPTOR] skipAuth 옵션으로 인증 건너뛰기:',
+      config.url
+    );
+    return config;
+  }
+
   // 인증이 필요없는 API들 (로그인, 회원가입 등)
-  const publicAPIs = ['/signup', '/login', '/oauth', '/refresh'];
+  const publicAPIs = [
+    '/signup',
+    '/login',
+    '/oauth',
+    '/refresh',
+    '/keys/register',
+  ];
   const isPublicAPI = publicAPIs.some((path) => config.url?.includes(path));
 
   // 로그아웃 API는 수동으로 토큰을 추가하므로 인터셉터에서 제외
@@ -68,7 +93,6 @@ api.interceptors.request.use(async (config) => {
 
   // 일반 API에는 자동으로 accessToken 추가
   try {
-    const { useAuthStore } = await import('@/stores/authStore');
     const { accessToken } = useAuthStore.getState();
 
     if (accessToken) {
@@ -100,8 +124,42 @@ api.interceptors.response.use(
       error?.response?.status,
       error?.config?.url
     );
-    console.log('📦 [API RESPONSE] 에러 데이터:', error?.response?.data);
+    console.log(
+      '📦 [API RESPONSE] 에러 데이터:',
+      JSON.stringify(error?.response?.data, null, 2)
+    );
     console.log('🔧 [API RESPONSE] 에러 메시지:', error?.message);
+
+    // 상세 에러 정보 출력
+    if (error?.response) {
+      console.log('🔍 [API RESPONSE] 상세 응답 정보:');
+      console.log('  - 상태코드:', error.response.status);
+      console.log('  - 상태텍스트:', error.response.statusText);
+      console.log('  - 헤더:', JSON.stringify(error.response.headers, null, 2));
+      console.log(
+        '  - 응답 데이터 전체:',
+        JSON.stringify(error.response.data, null, 2)
+      );
+      console.log('  - 요청 URL:', error.config?.url);
+      console.log('  - 요청 메소드:', error.config?.method?.toUpperCase());
+      console.log(
+        '  - 요청 헤더:',
+        JSON.stringify(error.config?.headers, null, 2)
+      );
+      console.log(
+        '  - 요청 데이터:',
+        JSON.stringify(error.config?.data, null, 2)
+      );
+    }
+
+    if (error?.request && !error?.response) {
+      console.log('📡 [API RESPONSE] 네트워크 에러 - 응답 없음');
+      console.log('  - 요청 정보:', error.request);
+    }
+
+    if (!error?.request && !error?.response) {
+      console.log('⚙️ [API RESPONSE] 설정 에러:', error?.message);
+    }
 
     const { response } = error;
     const originalRequest = error.config;
@@ -127,24 +185,22 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        // 토큰 갱신 요청 (실제 구현 필요)
-        const { useAuthStore } = await import('@/stores/authStore');
+        // 토큰 갱신 요청 (순환 참조 방지를 위해 직접 fetch 사용)
         const { refreshToken } = useAuthStore.getState();
         if (!refreshToken) {
           throw new Error('No refresh token available');
         }
 
-        // 토큰 갱신 API 호출
+        // 토큰 갱신 API 호출 (auth.ts의 refreshToken 함수 사용)
         console.log('🔄 [TOKEN REFRESH] 토큰 갱신 시작');
-        const response = await api.post('/v1/auth/refresh', null, {
-          headers: {
-            refresh_token: refreshToken,
-          },
-        });
+        const response = await refreshTokenFn(refreshToken);
         console.log('✅ [TOKEN REFRESH] 토큰 갱신 성공');
 
-        const { accessToken: newAccessToken } = response.data.data;
+        const { accessToken: newAccessToken } = response.data;
         useAuthStore.getState().refreshAccessToken(newAccessToken);
+
+        // 원래 요청에 새 토큰 적용
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
 
         processQueue(null);
 
@@ -154,7 +210,6 @@ api.interceptors.response.use(
         processQueue(err);
 
         try {
-          const { useAuthStore } = await import('@/stores/authStore');
           useAuthStore.getState().logout();
         } catch {
           // logout 에러는 무시

@@ -3,15 +3,16 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   ScrollView,
   Alert,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, CheckCircle } from 'lucide-react-native';
 import { postRequest } from '@/api/requests';
 import { useAuth } from '@/stores/authStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+// 전자서명 키 생성은 홈페이지에서 백그라운드로 처리
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
@@ -27,7 +28,7 @@ export default function SignupScreen() {
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [tempToken, setTempToken] = useState<string | null>(null);
-  const totalSteps = 2; // 이메일과 전화번호만 실제 입력받음
+  const totalSteps = 2; // 이메일, 전화번호만
 
   // 회원가입 폼 데이터 (사용자 입력값)
   const [formData, setFormData] = useState({
@@ -49,15 +50,14 @@ export default function SignupScreen() {
       title: '전화번호 인증',
       description: '본인 확인을 위한 전화번호 인증',
     },
-    { id: 3, title: '계좌 등록', description: '안전한 거래를 위한 계좌 정보' },
     {
-      id: 4,
-      title: '1원 송금 인증',
-      description: '계좌 확인을 위한 1원 송금 인증',
+      id: 3,
+      title: '전자서명 설정',
+      description: '안전한 거래를 위한 전자서명 키쌍 생성',
     },
   ];
 
-  const stepNames = ['이메일', '전화번호', '계좌등록', '송금인증'];
+  const stepNames = ['이메일', '전화번호'];
 
   // temp_token 로드
   useEffect(() => {
@@ -75,7 +75,7 @@ export default function SignupScreen() {
             [{ text: '확인', onPress: () => router.replace('/login') }]
           );
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error('temp_token 로드 실패:', error);
       }
     };
@@ -89,7 +89,7 @@ export default function SignupScreen() {
       await AsyncStorage.setItem('temp_token', token);
       setTempToken(token);
       console.log('💾 temp_token 저장됨');
-    } catch (error) {
+    } catch (error: any) {
       console.error('temp_token 저장 실패:', error);
     }
   };
@@ -152,10 +152,15 @@ export default function SignupScreen() {
     }
   };
 
+  // 전자서명 키 생성은 홈페이지에서 백그라운드로 처리
+
   const handleSignupSubmit = async () => {
     try {
       setIsLoading(true);
-      console.log('🚀 회원가입 API 호출 시작...');
+      console.log('🚀 회원가입 프로세스 시작...');
+
+      // 회원가입 API 호출 (전자서명 키는 홈페이지에서 백그라운드로 생성)
+      console.log('📝 회원가입 API 호출 시작...');
       console.log('📝 사용자 입력 데이터:', formData);
 
       // 임시토큰 상세 정보
@@ -187,7 +192,10 @@ export default function SignupScreen() {
             console.log('🔑 [TEMP_TOKEN] 역할:', payload.role);
           }
         } catch (e) {
-          console.log('🔑 [TEMP_TOKEN] JWT 파싱 실패:', e.message);
+          console.log(
+            '🔑 [TEMP_TOKEN] JWT 파싱 실패:',
+            e instanceof Error ? e.message : String(e)
+          );
         }
       }
 
@@ -222,21 +230,48 @@ export default function SignupScreen() {
       setTempToken(null);
 
       // 회원가입 성공 시 토큰 저장 (응답에 토큰이 포함된 경우)
-      if (response.accessToken && response.refreshToken) {
-        login(response.accessToken, response.refreshToken);
-      }
+      console.log('🔍 [SIGNUP] 응답 토큰 확인:', {
+        hasAccessToken: !!response.accessToken,
+        hasRefreshToken: !!response.refreshToken,
+        accessToken: response.accessToken
+          ? `${response.accessToken.substring(0, 10)}...`
+          : 'None',
+      });
 
-      Alert.alert(
-        '회원가입 완료',
-        '환영합니다! 대여해영 서비스를 이용하실 수 있습니다.',
-        [
-          {
-            text: '확인',
-            onPress: () => router.replace('/(tabs)'), // 메인 화면으로 이동
-          },
-        ]
-      );
-    } catch (error) {
+      if (response.accessToken && response.refreshToken) {
+        console.log('✅ [SIGNUP] 토큰 저장 중...');
+        login(response.accessToken, response.refreshToken);
+        console.log('✅ [SIGNUP] 토큰 저장 완료');
+
+        // 잠시 대기하여 authStore 상태 업데이트 완료 보장
+        await new Promise((resolve) => setTimeout(resolve, 300));
+
+        Alert.alert(
+          '회원가입 완료',
+          '환영합니다! 대여해영 서비스를 이용하실 수 있습니다.\n전자서명 키는 홈페이지에서 자동으로 생성됩니다.',
+          [
+            {
+              text: '확인',
+              onPress: () => {
+                router.replace('/(tabs)');
+              },
+            },
+          ]
+        );
+      } else {
+        console.log('⚠️ [SIGNUP] 응답에 토큰이 없음 - 로그인 페이지로 이동');
+        Alert.alert(
+          '회원가입 완료',
+          '회원가입이 완료되었습니다. 로그인 페이지로 이동합니다.',
+          [
+            {
+              text: '확인',
+              onPress: () => router.replace('/login'),
+            },
+          ]
+        );
+      }
+    } catch (error: any) {
       console.error('❌ 회원가입 실패:', error);
 
       // 더 자세한 에러 정보 로깅
@@ -350,61 +385,6 @@ export default function SignupScreen() {
             />
             <Text style={styles.helperText}>
               • SMS로 인증번호가 발송됩니다{'\n'}• 3분 내에 입력해주세요
-            </Text>
-          </View>
-        );
-      case 3:
-        return (
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>계좌 정보를 입력해주세요</Text>
-            <Text style={styles.stepDescription}>
-              안전한 거래를 위한 본인 명의 계좌를 등록해주세요
-            </Text>
-            <Input
-              label="은행 코드"
-              placeholder="은행 코드를 입력해주세요 (예: 001)"
-              variant="filled"
-              value={formData.bankCode}
-              onChangeText={(text) => updateFormData('bankCode', text)}
-            />
-
-            <Input
-              label="계좌번호"
-              placeholder="계좌번호를 입력해주세요"
-              variant="filled"
-              keyboardType="numeric"
-              value={formData.accountNumber}
-              onChangeText={(text) => updateFormData('accountNumber', text)}
-            />
-            <Text style={styles.helperText}>
-              • 본인 명의 계좌만 등록 가능합니다{'\n'}• 입력한 정보는 암호화되어
-              안전하게 보관됩니다
-            </Text>
-          </View>
-        );
-      case 4:
-        return (
-          <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>1원 송금 인증</Text>
-            <Text style={styles.stepDescription}>
-              계좌 확인을 위해 1원을 송금해드렸습니다
-            </Text>
-            <View style={styles.verificationCard}>
-              <CheckCircle size={48} color={Colors.primary} />
-              <Text style={styles.verificationTitle}>송금 완료!</Text>
-              <Text style={styles.verificationText}>
-                입력하신 계좌로 1원을 송금했습니다.{'\n'}
-                입금자명을 확인해주세요.
-              </Text>
-            </View>
-            <Input
-              label="입금자명"
-              placeholder="입금자명을 입력해주세요"
-              variant="filled"
-            />
-            <Text style={styles.helperText}>
-              • 통장 또는 앱에서 입금자명을 확인해주세요{'\n'}• 인증 완료 후
-              1원은 자동 환불됩니다
             </Text>
           </View>
         );
@@ -539,5 +519,68 @@ const styles = StyleSheet.create({
   bottomContainer: {
     padding: 20,
     paddingBottom: 40,
+  },
+  keyGenerationBox: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    padding: 20,
+    marginVertical: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  keyGenerationTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  keyGenerationDescription: {
+    fontSize: 14,
+    color: '#666666',
+    lineHeight: 20,
+    marginBottom: 16,
+  },
+  keyStatusSuccess: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F0F9F4',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#22C55E',
+  },
+  keyStatusSuccessText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#16A34A',
+    marginLeft: 8,
+  },
+  loadingContainer: {
+    marginTop: 12,
+    padding: 16,
+    backgroundColor: '#FEF3C7',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#D97706',
+    textAlign: 'center',
+  },
+  autoGenerationInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#EBF8FF',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#3B82F6',
+  },
+  autoGenerationText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#1E40AF',
+    marginLeft: 8,
+    flex: 1,
   },
 });

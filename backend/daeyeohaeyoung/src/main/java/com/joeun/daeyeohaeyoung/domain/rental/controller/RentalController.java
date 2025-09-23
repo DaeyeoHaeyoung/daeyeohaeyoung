@@ -1,11 +1,10 @@
 package com.joeun.daeyeohaeyoung.domain.rental.controller;
 
-import com.joeun.daeyeohaeyoung.domain.file.web.FileCode;
 import com.joeun.daeyeohaeyoung.domain.rental.api.RentalApi;
 import com.joeun.daeyeohaeyoung.domain.rental.dto.*;
+import com.joeun.daeyeohaeyoung.domain.rental.service.RentalQueryService;
 import com.joeun.daeyeohaeyoung.domain.rental.service.RentalService;
 import com.joeun.daeyeohaeyoung.domain.rental.web.RentalCode;
-import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
 import com.joeun.daeyeohaeyoung.global.web.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +19,7 @@ import static com.joeun.daeyeohaeyoung.domain.rental.web.RentalCode.GET_JSON_SNA
 public class RentalController implements RentalApi {
 
     private final RentalService rentalService;
+    private final RentalQueryService rentalQueryService;
 
     // 1) 픽업 QR 스캔
     @Override
@@ -42,8 +42,7 @@ public class RentalController implements RentalApi {
             @RequestBody SignCommitRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-//        Long userId = userDetails.getId();
-        Long userId = 1L;
+        Long userId = userDetails.getId();
         RentalResponse res = rentalService.submitSignature(rentalId, request, userId);
         return ApiResponse.ok(RentalCode.SIGNED_ACTIVATED, res);
     }
@@ -69,5 +68,46 @@ public class RentalController implements RentalApi {
         ContractPayloadResponse res = rentalService.getContractPayload(rentalId, userId);
         return ApiResponse.ok(GET_JSON_SNAPSHOT, res);
     }
+
+    @GetMapping("/seller/inventory")
+    @Override
+    public ApiResponse<?> getSellerInventory(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(value = "section", required = false) String section) {
+
+        Long sellerId = userDetails.getId();
+        SellerInventoryResponse full = rentalQueryService.getSellerInventory(sellerId);
+
+        // section 필터링
+        if ("available".equalsIgnoreCase(section)) {
+            return ApiResponse.ok(RentalCode.SELLER_LIST, full.available());
+        }
+        if ("active".equalsIgnoreCase(section)) {
+            return ApiResponse.ok(RentalCode.SELLER_LIST, full.active());
+        }
+
+        // 기본: 전체 반환
+        return ApiResponse.ok(RentalCode.SELLER_LIST, full);
+    }
+
+    @GetMapping("/renter/rentals")
+    @Override
+    public ApiResponse<?> getRenterRentals(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(value = "section", required = false) String section) {
+
+        Long renterId = userDetails.getId();
+        RenterRentalResponse full = rentalQueryService.getRenterRentals(renterId);
+
+        if ("ongoing".equalsIgnoreCase(section)) {
+            return ApiResponse.ok(RentalCode.RENTER_LIST, full.ongoing());
+        }
+        if ("ended".equalsIgnoreCase(section)) {
+            return ApiResponse.ok(RentalCode.RENTER_LIST, full.ended());
+        }
+
+        return ApiResponse.ok(RentalCode.RENTER_LIST, full);
+    }
+
 
 }
