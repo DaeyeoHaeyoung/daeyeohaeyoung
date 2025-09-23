@@ -1,19 +1,12 @@
 import React, { useState } from 'react';
-import {
-  View,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Image,
-  Alert,
-} from 'react-native';
+import { View, StyleSheet, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, X, Plus } from 'lucide-react-native';
 import { ComponentColors } from '@/constants/Theme';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import ImagePicker, { ImageData } from '@/components/ImagePicker';
 import { createItem, ItemCreateRequest } from '@/api/itemApi';
 import { useRouter } from 'expo-router';
 
@@ -27,7 +20,7 @@ interface RentalForm {
   damageCompAmount: string;
   lateFeeAmt: string;
   category: string;
-  images: string[];
+  images: ImageData[];
   location: {
     lat: number;
     lng: number;
@@ -57,13 +50,26 @@ export default function WriteScreen() {
     images: [],
     location: {
       lat: 37.5665, // 서울시 기본 위치
-      lng: 126.9780,
+      lng: 126.978,
     },
   });
 
   const handleSubmit = async () => {
-    if (!form.title || !form.name || !form.dailyRentAmount || !form.damageCompAmount || !form.lateFeeAmt) {
+    if (
+      !form.title ||
+      !form.name ||
+      !form.dailyRentAmount ||
+      !form.damageCompAmount ||
+      !form.lateFeeAmt
+    ) {
       Alert.alert('알림', '필수 항목을 모두 입력해주세요.');
+      return;
+    }
+
+    // 업로드 중인 이미지가 있는지 확인
+    const hasUploadingImages = form.images.some((img) => img.key === null);
+    if (hasUploadingImages) {
+      Alert.alert('알림', '이미지 업로드가 완료될 때까지 기다려주세요.');
       return;
     }
 
@@ -74,6 +80,12 @@ export default function WriteScreen() {
         onPress: async () => {
           setLoading(true);
           try {
+            // 첫 번째 이미지의 key 사용 (업로드된 이미지가 있는 경우)
+            const imageKey =
+              form.images.length > 0 && form.images[0].key
+                ? form.images[0].key
+                : null;
+
             await createItem({
               title: form.title,
               name: form.name,
@@ -81,10 +93,10 @@ export default function WriteScreen() {
               dailyRentAmount: parseInt(form.dailyRentAmount),
               damageCompAmount: parseInt(form.damageCompAmount),
               lateFeeAmt: parseInt(form.lateFeeAmt),
-              imageKey: form.images[0] ? `items/${Date.now()}-${form.name.replace(/\s+/g, '-').toLowerCase()}.jpg` : null,
+              imageKey,
               location: form.location,
             });
-            
+
             Alert.alert('완료', '대여 글이 등록되었습니다.', [
               {
                 text: '확인',
@@ -102,30 +114,8 @@ export default function WriteScreen() {
     ]);
   };
 
-  const addImage = () => {
-    // 실제로는 이미지 선택 기능
-    const sampleImages = [
-      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
-      'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
-      'https://images.pexels.com/photos/735911/pexels-photo-735911.jpeg?auto=compress&cs=tinysrgb&w=400',
-    ];
-
-    if (form.images.length < 5) {
-      setForm((prev) => ({
-        ...prev,
-        images: [
-          ...prev.images,
-          sampleImages[prev.images.length % sampleImages.length],
-        ],
-      }));
-    }
-  };
-
-  const removeImage = (index: number) => {
-    setForm((prev) => ({
-      ...prev,
-      images: prev.images.filter((_, i) => i !== index),
-    }));
+  const handleImagesChange = (images: ImageData[]) => {
+    setForm((prev) => ({ ...prev, images }));
   };
 
   return (
@@ -134,7 +124,7 @@ export default function WriteScreen() {
         title="대여 글쓰기"
         right={
           <Button
-            title={loading ? "등록 중..." : "완료"}
+            title={loading ? '등록 중...' : '완료'}
             onPress={handleSubmit}
             variant="primary"
             size="small"
@@ -145,39 +135,12 @@ export default function WriteScreen() {
 
       <ScrollView style={styles.form}>
         {/* 이미지 업로드 */}
-        <View style={styles.section}>
-          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
-            사진 ({form.images.length}/5)
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.imageContainer}>
-              <TouchableOpacity
-                style={styles.addImageButton}
-                onPress={addImage}
-              >
-                <Camera size={24} color="#9CA3AF" />
-                <Text
-                  variant="body"
-                  weight="medium"
-                  style={styles.addImageText}
-                >
-                  사진 추가
-                </Text>
-              </TouchableOpacity>
-              {form.images.map((image, index) => (
-                <View key={index} style={styles.imageWrapper}>
-                  <Image source={{ uri: image }} style={styles.selectedImage} />
-                  <TouchableOpacity
-                    style={styles.removeImageButton}
-                    onPress={() => removeImage(index)}
-                  >
-                    <X size={16} color="white" />
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        </View>
+        <ImagePicker
+          images={form.images}
+          onImagesChange={handleImagesChange}
+          maxImages={5}
+          title="사진"
+        />
 
         {/* 제목 */}
         <View style={styles.section}>
@@ -308,43 +271,6 @@ const styles = StyleSheet.create({
   },
   sectionTitle: {
     marginBottom: 12,
-  },
-  imageContainer: {
-    flexDirection: 'row',
-  },
-  addImageButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderStyle: 'dashed',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 8,
-  },
-  addImageText: {
-    marginTop: 4,
-  },
-  imageWrapper: {
-    position: 'relative',
-    marginRight: 8,
-  },
-  selectedImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-  },
-  removeImageButton: {
-    position: 'absolute',
-    top: -8,
-    right: -8,
-    backgroundColor: '#EF4444',
-    borderRadius: 12,
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   categoryContainer: {
     flexDirection: 'row',
