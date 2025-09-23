@@ -7,8 +7,10 @@ import * as Location from 'expo-location';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
-import RentalPostCard, { RentalPostCardData } from '@/components/RentalPostCard';
-import { getItem, ItemResponse } from '@/api/itemApi';
+import RentalPostCard, {
+  RentalPostCardData,
+} from '@/components/RentalPostCard';
+import { getItem, getItems, ItemResponse } from '@/api/itemApi';
 
 const Text = AppText;
 
@@ -91,29 +93,33 @@ export default function HomeScreen() {
     setLoading(true);
     setError(null);
     try {
-      // ID 7번 아이템을 가져와서 표시
-      const item7 = await getItem(7);
-      setItems([item7]);
-      
-      // ItemResponse를 RentalPost 형식으로 변환
-      const convertedPost: RentalPost = {
-        id: item7.id.toString(),
-        title: item7.title,
-        price: `${item7.dailyRentAmount.toLocaleString()}원/일`,
+      // 전체 아이템 목록을 가져와서 표시
+      const itemList = await getItems(undefined, 20); // 20개까지 조회
+      setItems(itemList);
+
+      // ItemResponse 배열을 RentalPost 형식으로 변환
+      const convertedPosts: RentalPost[] = itemList.map((item) => ({
+        id: item.id.toString(),
+        title: item.title,
+        price: `${item.dailyRentAmount.toLocaleString()}원/일`,
         period: '1일~7일',
-        location: '서울시 강남구',
-        distance: '0.3km',
-        image: item7.imageUrl || 'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+        location: '서울시 강남구', // 실제로는 위치 정보 변환 필요
+        distance: '0.3km', // 실제로는 거리 계산 필요
+        image:
+          item.imageUrl ||
+          'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
         views: 0,
-        timeAgo: '방금 전',
-        userId: item7.ownerId.toString(),
-      };
-      
-      setPosts([convertedPost]);
-      console.log('📝 [HOME] 아이템 목록 조회 성공:', [item7]);
+        timeAgo: '방금 전', // 실제로는 시간 계산 필요
+        userId: item.ownerId.toString(),
+      }));
+
+      setPosts(convertedPosts);
+      console.log('📝 [HOME] 아이템 목록 조회 성공:', itemList.length, '개');
     } catch (error) {
       console.error('❌ [HOME] 아이템 목록 조회 실패:', error);
-      setError(error instanceof Error ? error.message : '아이템 목록 조회 실패');
+      setError(
+        error instanceof Error ? error.message : '아이템 목록 조회 실패'
+      );
     } finally {
       setLoading(false);
     }
