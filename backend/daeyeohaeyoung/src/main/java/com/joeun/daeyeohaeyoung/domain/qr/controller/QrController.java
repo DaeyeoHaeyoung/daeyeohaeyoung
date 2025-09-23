@@ -41,10 +41,11 @@ public class QrController implements QrApi {
     @Override
     @PostMapping("/return")
     public ApiResponse<QrIssueResponse> issueReturnQr(
-            @Valid @RequestBody ReturnQrIssueRequest req,
-            @AuthenticationPrincipal CustomUserDetails userDetails
+            @Valid @RequestBody ReturnQrIssueRequest req
+//            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        Long userId = userDetails.getId();
+//        Long userId = userDetails.getId();
+        Long userId = 1L;
         QrIssueResponse res = qrCommandService.issueReturnQrByItem(req.itemId(), userId);
         return ApiResponse.ok(QrCode.RETURN_QR_ISSUED, res);
     }

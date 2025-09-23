@@ -34,4 +34,23 @@ public interface QrTokenRepository extends JpaRepository<QrToken, Long> {
               and q.expiresAt > CURRENT_TIMESTAMP
            """)
     int expireActiveReturnTokens(@Param("rentalId") Long rentalId);
+
+
+    //RETURN 토큰 조회/잠금 & 소모 처리
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select q from QrToken q
+         where q.tokenHash = :tokenHash
+           and q.act = com.joeun.daeyeohaeyoung.domain.qr.entity.QrAct.RETURN
+    """)
+    Optional<QrToken> findReturnByHashForUpdate(@Param("tokenHash") String tokenHash);
+
+    @Modifying
+    @Query("""
+        update QrToken q
+           set q.consumedAt = CURRENT_TIMESTAMP
+         where q.id = :qrId
+           and q.consumedAt is null
+    """)
+    int markConsumed(@Param("qrId") Long qrId);
 }

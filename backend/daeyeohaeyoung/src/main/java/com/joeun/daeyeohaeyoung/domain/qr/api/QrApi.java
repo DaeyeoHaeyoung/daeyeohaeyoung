@@ -122,8 +122,8 @@ public interface QrApi {
     })
     ApiResponse<QrIssueResponse> issueReturnQr(
             @Parameter(description = "반납 QR 발급 요청 바디 (itemId만 필요)")
-            ReturnQrIssueRequest request,
-            @Parameter(hidden = true) CustomUserDetails userDetails
+            ReturnQrIssueRequest request
+//            @Parameter(hidden = true) CustomUserDetails userDetails
     );
 
 }
