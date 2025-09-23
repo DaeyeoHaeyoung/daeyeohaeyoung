@@ -294,7 +294,7 @@ export default function LoginScreen() {
           reviewCount: 10,
           accountNumber: `${userIdNumber}234-56-789012 (국민은행)`,
         };
-        
+
         // setUser와 updateUser 둘 다 시도
         setUser(fallbackUserData);
         updateUser(fallbackUserData);

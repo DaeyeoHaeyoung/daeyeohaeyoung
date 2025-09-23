@@ -589,11 +589,8 @@ export default function HomeScreen() {
     setIsLoadingLocation(true);
 
     // 위치 정보와 아이템 목록 새로고침
-    await Promise.all([
-      fetchItems(),
-      getLocation()
-    ]);
-    
+    await Promise.all([fetchItems(), getLocation()]);
+
     setRefreshing(false);
   }, []);
 

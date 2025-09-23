@@ -4,6 +4,7 @@
  */
 
 import { postRequest, deleteRequest } from './requests';
+import config from '@/config/environment';
 
 // 로그인 API
 export const login = async (data: { email: string; password: string }) => {
@@ -28,7 +29,6 @@ export const signup = async (data: {
 // 토큰 리프레시 API (직접 fetch 사용, 순환 참조 방지)
 export const refreshToken = async (refreshToken: string) => {
   // axios 인터셉터를 거치지 않고 직접 fetch 사용
-  const { default: config } = await import('@/config/environment');
 
   const response = await fetch(`${config.apiUrl}/v1/auth/refresh`, {
     method: 'POST',
