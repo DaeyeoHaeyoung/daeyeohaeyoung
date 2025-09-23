@@ -16,6 +16,7 @@ import Header from '@/components/Header';
 import RentalPostCard, {
   RentalPostCardData,
 } from '@/components/RentalPostCard';
+import { getItem, getItems, ItemResponse } from '@/api/itemApi';
 import { useAuth } from '@/stores/authStore';
 import {
   generateKeyPair,
@@ -297,7 +298,10 @@ const SAMPLE_POSTS: RentalPost[] = [
 ];
 
 export default function HomeScreen() {
-  const [posts, setPosts] = useState<RentalPost[]>(SAMPLE_POSTS);
+  const [posts, setPosts] = useState<RentalPost[]>([]);
+  const [items, setItems] = useState<ItemResponse[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
@@ -331,7 +335,44 @@ export default function HomeScreen() {
 
   useEffect(() => {
     getLocation();
+    fetchItems();
   }, []);
+
+  const fetchItems = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      // 전체 아이템 목록을 가져와서 표시
+      const itemList = await getItems(undefined, 20); // 20개까지 조회
+      setItems(itemList);
+
+      // ItemResponse 배열을 RentalPost 형식으로 변환
+      const convertedPosts: RentalPost[] = itemList.map((item) => ({
+        id: item.id.toString(),
+        title: item.title,
+        price: `${item.dailyRentAmount.toLocaleString()}원/일`,
+        period: '1일~7일',
+        location: '서울시 강남구', // 실제로는 위치 정보 변환 필요
+        distance: '0.3km', // 실제로는 거리 계산 필요
+        image:
+          item.imageUrl ||
+          'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
+        views: 0,
+        timeAgo: '방금 전', // 실제로는 시간 계산 필요
+        userId: item.ownerId.toString(),
+      }));
+
+      setPosts(convertedPosts);
+      console.log('📝 [HOME] 아이템 목록 조회 성공:', itemList.length, '개');
+    } catch (error) {
+      console.error('❌ [HOME] 아이템 목록 조회 실패:', error);
+      setError(
+        error instanceof Error ? error.message : '아이템 목록 조회 실패'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // 🔐 로그인 상태일 때 키 존재 확인 및 백그라운드 생성 (중복 실행 방지)
   useEffect(() => {
@@ -543,17 +584,14 @@ export default function HomeScreen() {
     }
   };
 
-  const onRefresh = React.useCallback(() => {
+  const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     setIsLoadingLocation(true);
 
-    // 위치 정보 새로고침
-    getLocation().finally(() => {
-      // 실제 API 호출 시뮬레이션
-      setTimeout(() => {
-        setRefreshing(false);
-      }, 1000);
-    });
+    // 위치 정보와 아이템 목록 새로고침
+    await Promise.all([fetchItems(), getLocation()]);
+
+    setRefreshing(false);
   }, []);
 
   const formatNumber = (num: number) => {
@@ -610,20 +648,30 @@ export default function HomeScreen() {
         }
       />
 
-      <ScrollView
-        style={styles.scrollView}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-      >
-        {posts.map((post) => (
-          <RentalPostCard
-            key={post.id}
-            post={post}
-            onPress={() => handlePostPress(post.id)}
-          />
-        ))}
-      </ScrollView>
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <Text>아이템을 불러오는 중...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.errorContainer}>
+          <Text color="error">{error}</Text>
+        </View>
+      ) : (
+        <ScrollView
+          style={styles.scrollView}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
+          {posts.map((post) => (
+            <RentalPostCard
+              key={post.id}
+              post={post}
+              onPress={() => handlePostPress(post.id)}
+            />
+          ))}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }
@@ -678,5 +726,17 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
 });

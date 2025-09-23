@@ -1,53 +1,143 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
   Image,
+  RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
 import { useChat } from '@/stores/chatStore';
 import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import {
+  getChatRooms,
+  getAllUserChatRooms,
+  ChatRoomResponse,
+} from '@/api/chatApi';
 const Text = AppText;
 
 export default function ChatScreen() {
   const { getChatRoomsForUser, markAsRead } = useChat();
   const { currentUser } = useUser();
   const router = useRouter();
+  const [chatRooms, setChatRooms] = useState<ChatRoomResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // 현재 사용자 ID에 따른 채팅방 가져오기
+  // 현재 사용자 ID에 따른 채팅방 가져오기 (로컬 스토어에서)
   const chats = getChatRoomsForUser(currentUser.id);
 
-  console.log(
-    '💬 [CHAT] 현재 사용자:',
-    currentUser.name,
-    '(ID:',
-    currentUser.id,
-    ')'
+  // 페이지에 포커스가 돌아올 때마다 채팅방 목록 새로고침
+  useFocusEffect(
+    React.useCallback(() => {
+      console.log('📱 [CHAT LIST] 페이지 포커스 - 채팅방 목록 새로고침');
+      fetchChatRooms();
+    }, [])
   );
-  console.log('💬 [CHAT] 표시할 채팅방 수:', chats.length);
 
-  if (chats.length > 0) {
-    console.log('💬 [CHAT] 채팅 상대:', chats[0].otherUser.name);
-    console.log('💬 [CHAT] 마지막 메시지:', chats[0].lastMessage);
-  }
+  const fetchChatRooms = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      console.log('📝 [CHAT] 채팅방 목록 조회 시작');
 
-  const handleChatPress = (chatId: string) => {
-    markAsRead(chatId);
-    router.push(`/chat-room/${chatId}`);
+      // 실제 API 호출 시도
+      console.log('🌐 [CHAT] API 호출 시도: /v1/items/chat/rooms');
+      const chatRoomsData = await getAllUserChatRooms();
+      console.log('✅ [CHAT] API 응답 성공:', chatRoomsData);
+
+      if (chatRoomsData && Array.isArray(chatRoomsData)) {
+        setChatRooms(chatRoomsData);
+        console.log(
+          '✅ [CHAT] 채팅방 목록 조회 성공:',
+          chatRoomsData.length,
+          '개'
+        );
+      } else {
+        console.log('⚠️ [CHAT] 빈 채팅방 목록 또는 잘못된 형식');
+        setChatRooms([]);
+      }
+    } catch (error: any) {
+      console.error('❌ [CHAT] 채팅방 목록 조회 실패:', error);
+      console.error('❌ [CHAT] 에러 메시지:', error.message);
+      console.error('❌ [CHAT] 에러 응답:', error.response?.data);
+
+      // API 실패 시 샘플 데이터로 폴백
+      console.log('🔄 [CHAT] API 실패로 샘플 데이터 로드');
+      const sampleChatRooms: ChatRoomResponse[] = [
+        {
+          chatRoomId: 1,
+          itemId: 1,
+          chatRoomName: '캠핑 텐트 대여',
+          lastMessage: '내일 오후 3시에 만날까요?',
+          otherUserId: 2,
+          otherUserName: '민수님',
+          itemImageUrl:
+            'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
+          opponentProfileImageUrl:
+            'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+          lastMessageTime: new Date().toISOString(),
+          unreadCount: 2,
+        },
+        {
+          chatRoomId: 2,
+          itemId: 2,
+          chatRoomName: '전동드릴 대여',
+          lastMessage: '전동드릴 사용법 알려주세요',
+          otherUserId: 3,
+          otherUserName: '영희님',
+          itemImageUrl:
+            'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=100',
+          opponentProfileImageUrl:
+            'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=100',
+          lastMessageTime: new Date(Date.now() - 3600000).toISOString(),
+          unreadCount: 0,
+        },
+      ];
+
+      setChatRooms(sampleChatRooms);
+      setError(
+        error instanceof Error ? error.message : '채팅방 목록 조회 실패'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchChatRooms();
+    setRefreshing(false);
+  };
+
+  const handleChatPress = (chatRoomId: number | string) => {
+    // 로컬 스토어의 채팅방일 경우 markAsRead 호출
+    if (typeof chatRoomId === 'string') {
+      markAsRead(chatRoomId);
+    }
+    router.push(`/chat-room/${chatRoomId}`);
   };
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header title="채팅" />
 
-      {chats.length === 0 ? (
+      {loading ? (
+        <View style={styles.loadingContainer}>
+          <Text>채팅방 목록을 불러오는 중...</Text>
+        </View>
+      ) : error ? (
+        <View style={styles.errorContainer}>
+          <Text color="error">{error}</Text>
+        </View>
+      ) : chatRooms.length === 0 ? (
         <View style={styles.emptyContainer}>
           <MessageCircle size={64} color="#D1D5DB" />
           <Text variant="subtitle" weight="medium" style={styles.emptyTitle}>
@@ -63,21 +153,38 @@ export default function ChatScreen() {
           </Text>
         </View>
       ) : (
-        <ScrollView style={styles.chatList}>
-          {chats.map((chat) => (
+        <ScrollView
+          style={styles.chatList}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+          }
+        >
+          {chatRooms.map((chat) => (
             <TouchableOpacity
-              key={chat.id}
+              key={chat.chatRoomId}
               style={styles.chatItem}
-              onPress={() => handleChatPress(chat.id)}
+              onPress={() => handleChatPress(chat.chatRoomId)}
             >
+              {/* 물품 이미지 */}
               <Image
-                source={{ uri: chat.itemImage }}
+                source={{ uri: chat.itemImageUrl }}
                 style={styles.itemImage}
               />
-              <Image
-                source={{ uri: chat.otherUser.avatar }}
-                style={styles.avatar}
-              />
+
+              {/* 상대방 프로필 이미지 */}
+              {chat.opponentProfileImageUrl ? (
+                <Image
+                  source={{ uri: chat.opponentProfileImageUrl }}
+                  style={styles.avatarImage}
+                />
+              ) : (
+                <View style={styles.avatarContainer}>
+                  <Text style={styles.avatarText}>
+                    {chat.otherUserName.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
+
               <View style={styles.chatContent}>
                 <View style={styles.chatHeader}>
                   <Text
@@ -85,24 +192,24 @@ export default function ChatScreen() {
                     weight="semibold"
                     style={styles.userName}
                   >
-                    {chat.otherUser.name}
+                    {chat.otherUserName}
                   </Text>
                   <Text
                     variant="caption"
                     color="tertiary"
                     style={styles.timestamp}
                   >
-                    {chat.timestamp}
+                    {new Date(chat.lastMessageTime).toLocaleTimeString(
+                      'ko-KR',
+                      {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      }
+                    )}
                   </Text>
                 </View>
-                <Text
-                  variant="caption"
-                  color="secondary"
-                  style={styles.itemTitle}
-                  numberOfLines={1}
-                >
-                  {chat.itemTitle}
-                </Text>
+
+                {/* 채팅방 이름 제거, 마지막 메시지만 표시 */}
                 <Text
                   variant="body"
                   style={styles.lastMessage}
@@ -111,6 +218,8 @@ export default function ChatScreen() {
                   {chat.lastMessage}
                 </Text>
               </View>
+
+              {/* unreadCount 뱃지 */}
               {chat.unreadCount > 0 && (
                 <View style={styles.unreadBadge}>
                   <Text
@@ -160,13 +269,33 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F3F4F6',
   },
-  itemImage: {
-    width: 40,
-    height: 40,
-    borderRadius: 6,
-    marginRight: 8,
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
-  avatar: {
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  avatarContainer: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  avatarText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: 'bold',
+  },
+  avatarImage: {
     width: 48,
     height: 48,
     borderRadius: 24,
@@ -182,6 +311,11 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   userName: {},
+  itemImage: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+  },
   timestamp: {},
   itemTitle: {
     marginBottom: 4,

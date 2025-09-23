@@ -34,7 +34,7 @@ const Text = AppText;
 export default function LoginScreen() {
   const router = useRouter();
   const { login, isAuthenticated, accessToken } = useAuth();
-  const { setUser } = useUser();
+  const { updateUser, setUser } = useUser();
   const [showWebView, setShowWebView] = useState(false);
   const [userId, setUserId] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -280,19 +280,24 @@ export default function LoginScreen() {
       } catch (userError) {
         console.warn('⚠️ [DEV LOGIN] 유저 정보 조회 실패:', userError);
 
-        // 실패 시 기본 사용자 정보 설정
-        setUser({
+        // 실패 시 기본 사용자 정보 설정 (updateUser 방식으로 fallback)
+        const fallbackUserData = {
           id: userIdNumber,
-          name: `개발자${userIdNumber}`,
-          email: `dev${userIdNumber}@example.com`,
-          profileImage: '',
+          name: `사용자 ${userIdNumber}`,
+          email: `user${userIdNumber}@example.com`,
+          profileImage:
+            'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
           role: 'USER',
-          location: '개발 환경',
-          joinDate: new Date().toISOString().slice(0, 7),
-          rating: 5.0,
-          reviewCount: 0,
-          accountNumber: '개발용 계좌',
-        });
+          location: '서울시 강남구',
+          joinDate: '2023.03',
+          rating: 4.5,
+          reviewCount: 10,
+          accountNumber: `${userIdNumber}234-56-789012 (국민은행)`,
+        };
+
+        // setUser와 updateUser 둘 다 시도
+        setUser(fallbackUserData);
+        updateUser(fallbackUserData);
 
         console.log('✅ [DEV LOGIN] 기본 사용자 정보 설정 완료');
       }

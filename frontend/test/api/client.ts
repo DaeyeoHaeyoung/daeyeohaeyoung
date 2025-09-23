@@ -1,5 +1,7 @@
 import axios from 'axios';
 import config from '@/config/environment';
+import { useAuthStore } from '@/stores/authStore';
+import { refreshToken as refreshTokenFn } from './auth';
 
 // Axios 설정 확장
 declare module 'axios' {
@@ -91,7 +93,6 @@ api.interceptors.request.use(async (config) => {
 
   // 일반 API에는 자동으로 accessToken 추가
   try {
-    const { useAuthStore } = await import('@/stores/authStore');
     const { accessToken } = useAuthStore.getState();
 
     if (accessToken) {
@@ -185,7 +186,6 @@ api.interceptors.response.use(
 
       try {
         // 토큰 갱신 요청 (순환 참조 방지를 위해 직접 fetch 사용)
-        const { useAuthStore } = await import('@/stores/authStore');
         const { refreshToken } = useAuthStore.getState();
         if (!refreshToken) {
           throw new Error('No refresh token available');
@@ -193,7 +193,6 @@ api.interceptors.response.use(
 
         // 토큰 갱신 API 호출 (auth.ts의 refreshToken 함수 사용)
         console.log('🔄 [TOKEN REFRESH] 토큰 갱신 시작');
-        const { refreshToken: refreshTokenFn } = await import('./auth');
         const response = await refreshTokenFn(refreshToken);
         console.log('✅ [TOKEN REFRESH] 토큰 갱신 성공');
 
@@ -211,7 +210,6 @@ api.interceptors.response.use(
         processQueue(err);
 
         try {
-          const { useAuthStore } = await import('@/stores/authStore');
           useAuthStore.getState().logout();
         } catch {
           // logout 에러는 무시

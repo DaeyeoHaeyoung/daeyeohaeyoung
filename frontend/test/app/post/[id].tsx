@@ -28,6 +28,8 @@ import Header from '@/components/Header';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
 import ProfileSection from '@/components/ProfileSection';
+import { getItem, ItemResponse } from '@/api/itemApi';
+import { createChatRoom, getChatRooms } from '@/api/chatApi';
 
 const Text = AppText;
 
@@ -111,55 +113,126 @@ export default function PostDetailScreen() {
   const { addChatRoom } = useChat();
   const insets = useSafeAreaInsets();
   const [post, setPost] = useState<RentalPost>(SAMPLE_POST);
+  const [item, setItem] = useState<ItemResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
 
-  const handleChat = () => {
-    // 자신의 게시물인지 확인
-    if (post.owner.id === currentUser.id) {
-      Alert.alert('알림', '본인의 게시물에는 채팅을 보낼 수 없습니다.');
+  useEffect(() => {
+    if (id && typeof id === 'string') {
+      fetchItem(parseInt(id));
+    }
+  }, [id]);
+
+  const fetchItem = async (itemId: number) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const itemData = await getItem(itemId);
+      setItem(itemData);
+
+      // ItemResponse를 RentalPost 형식으로 변환
+      const convertedPost: RentalPost = {
+        id: itemData.id.toString(),
+        title: itemData.title,
+        price: `${itemData.dailyRentAmount.toLocaleString()}원/일`,
+        period: '1일~7일', // 기본값
+        location: '서울시 강남구', // 기본값, 실제로는 위치 정보 변환 필요
+        distance: '0.3km', // 기본값
+        images: itemData.imageUrl
+          ? [itemData.imageUrl]
+          : [
+              'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800',
+            ],
+        views: 0, // 기본값
+        timeAgo: '방금 전', // 기본값, 실제로는 시간 계산 필요
+        description: itemData.description || '상세 설명이 없습니다.',
+        category: '일반', // 기본값
+        owner: {
+          id: itemData.ownerId.toString(),
+          name: `사용자 ${itemData.ownerId}`, // ownerId 기반으로 이름 생성
+          profileImage:
+            'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+          rating: 4.5, // 기본값
+          reviewCount: 10, // 기본값
+        },
+      };
+
+      setPost(convertedPost);
+    } catch (error) {
+      console.error('❌ [POST DETAIL] 아이템 조회 실패:', error);
+      setError(error instanceof Error ? error.message : '아이템 조회 실패');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChat = async () => {
+    if (!item) {
+      Alert.alert('오류', '아이템 정보를 불러오는 중입니다.');
       return;
     }
 
-    Alert.alert('채팅하기', `${post.owner.name}님과 채팅을 시작하시겠습니까?`, [
+    // 모든 사용자가 채팅을 보낼 수 있도록 제한 제거
+    Alert.alert('채팅하기', '채팅을 시작하시겠습니까?', [
       { text: '취소', style: 'cancel' },
       {
         text: '채팅하기',
-        onPress: () => {
-          // 채팅방 ID를 현재 사용자와 게시물 작성자의 조합으로 생성
-          const chatRoomId = `${currentUser.id}_${post.owner.id}_${post.id}`;
+        onPress: async () => {
+          try {
+            console.log('📝 [POST DETAIL] 채팅방 확인 시작');
 
-          // 새로운 채팅방을 채팅 목록에 추가
-          addChatRoom({
-            id: chatRoomId,
-            otherUser: {
-              id: post.owner.id,
-              name: post.owner.name,
-              profileImage: post.owner.profileImage,
-            },
-            lastMessage: '채팅을 시작했습니다.',
-            timestamp: new Date().toLocaleTimeString('ko-KR', {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
-            unreadCount: 0,
-            itemTitle: post.title,
-            itemImage: post.images[0],
-            postId: post.id,
-          });
+            // 1. 먼저 기존 채팅방이 있는지 확인
+            const existingChatRooms = await getChatRooms(item.id);
+            console.log(
+              '🔍 [POST DETAIL] 기존 채팅방 조회 결과:',
+              existingChatRooms
+            );
 
-          router.push({
-            pathname: `/chat-room/[id]`,
-            params: {
-              id: chatRoomId,
-              postId: post.id,
-              ownerId: post.owner.id,
-              ownerName: post.owner.name,
-              ownerAvatar: post.owner.profileImage,
-              itemTitle: post.title,
-              itemImage: post.images[0],
-            },
-          });
+            let chatRoomId: number;
+
+            if (existingChatRooms && existingChatRooms.length > 0) {
+              // 기존 채팅방이 있으면 첫 번째 채팅방 사용
+              chatRoomId = existingChatRooms[0].chatRoomId;
+              console.log('✅ [POST DETAIL] 기존 채팅방 사용:', chatRoomId);
+            } else {
+              // 기존 채팅방이 없으면 새로 생성
+              console.log('🆕 [POST DETAIL] 새 채팅방 생성 시도');
+              await createChatRoom(item.id, item.ownerId, {
+                name: `${item.title} 채팅방`,
+              });
+
+              // 생성 후 다시 조회하여 실제 채팅방 ID 획득
+              const newChatRooms = await getChatRooms(item.id);
+              if (newChatRooms && newChatRooms.length > 0) {
+                chatRoomId = newChatRooms[0].chatRoomId;
+                console.log(
+                  '✅ [POST DETAIL] 새 채팅방 생성 완료:',
+                  chatRoomId
+                );
+              } else {
+                throw new Error('채팅방 생성 후 조회 실패');
+              }
+            }
+
+            // 2. 실제 채팅방 ID로 이동
+            router.push({
+              pathname: `/chat-room/[id]`,
+              params: {
+                id: chatRoomId.toString(), // 실제 채팅방 ID 사용
+                postId: item.id.toString(),
+                ownerId: item.ownerId.toString(),
+                ownerName: '사용자', // 실제로는 사용자 정보 API에서 가져와야 함
+                ownerAvatar: '',
+                itemTitle: item.title,
+                itemImage: item.imageUrl || '',
+              },
+            });
+          } catch (error) {
+            console.error('❌ [POST DETAIL] 채팅방 처리 실패:', error);
+            Alert.alert('오류', '채팅방을 불러오는데 실패했습니다.');
+          }
         },
       },
     ]);
@@ -172,6 +245,28 @@ export default function PostDetailScreen() {
   const handleLike = () => {
     setIsLiked(!isLiked);
   };
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <Header showBack />
+        <View style={styles.loadingContainer}>
+          <Text>게시글을 불러오는 중...</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.container} edges={['top']}>
+        <Header showBack />
+        <View style={styles.errorContainer}>
+          <Text color="error">{error}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
@@ -253,18 +348,27 @@ export default function PostDetailScreen() {
           <Text style={styles.description}>{post.description}</Text>
         </View>
 
-        {/* 판매자 정보 */}
+        {/* 대여자 정보 */}
         <View style={styles.ownerSection}>
           <Text style={styles.sectionTitle}>대여자 정보</Text>
           <ProfileSection
             variant="compact"
             user={{
-              name: post.owner.name,
-              profileImage: post.owner.profileImage,
+              id: item?.ownerId || 0,
+              name: `사용자 ${item?.ownerId}`,
+              email: `user${item?.ownerId}@example.com`,
+              profileImage:
+                'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+              role: 'USER',
               location: post.location,
-              joinDate: '2023.01',
-              rating: post.owner.rating.toString(),
-              reviewCount: post.owner.reviewCount,
+              joinDate: new Date(item?.createdAt || '')
+                .toLocaleDateString('ko-KR', {
+                  year: 'numeric',
+                  month: '2-digit',
+                })
+                .replace(/\//g, '.'),
+              rating: 4.5,
+              reviewCount: 10,
             }}
           />
         </View>
@@ -437,5 +541,17 @@ const styles = StyleSheet.create({
   bottomPeriod: {
     fontSize: 12,
     color: '#6B7280',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
   },
 });
