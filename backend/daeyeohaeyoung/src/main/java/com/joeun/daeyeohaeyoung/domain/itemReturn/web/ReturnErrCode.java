@@ -19,7 +19,9 @@ public enum ReturnErrCode implements StatusCode {
     ITEM_NOT_FOUND("RETURN-ERR-ITEM1", "아이템을 찾을 수 없습니다."),
 
     // 중복 처리
-    RETURN_ALREADY_EXISTS("RETURN-ERR-RET2", "해당 대여는 이미 반납 처리되었습니다.");
+    RETURN_ALREADY_EXISTS("RETURN-ERR-RET2", "해당 대여는 이미 반납 처리되었습니다."),
+
+    RELIABILITY_UPDATE_FAILED("RETURN-ERR-RLB1", "신뢰도/지표 업데이트에 실패했습니다.");
 
     private final String code;
     private final String message;

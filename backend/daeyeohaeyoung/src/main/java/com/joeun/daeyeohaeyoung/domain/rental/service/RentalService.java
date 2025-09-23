@@ -22,6 +22,7 @@ import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalContractSignature
 import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.SignatureRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.web.RentalErrCode;
+import com.joeun.daeyeohaeyoung.domain.user.service.UserReliabilityService;
 import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
 import com.joeun.daeyeohaeyoung.global.util.TokenUtil;
@@ -59,6 +60,7 @@ public class RentalService {
     private String deepLinkPrefix;
 
     private final S3ImageMetaService s3ImageMetaService;
+    private final UserReliabilityService userReliabilityService;
 
     // 1) QR 스캔 → PENDING_SIGN 생성 + 서명 업로드 presign 함께 응답
     @Transactional
@@ -285,6 +287,10 @@ public class RentalService {
         rental.setStartAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
         rental.setTotalRentAmount(total);
         rental.setStatus(RentalStatus.ACTIVE);
+        Long borrowerId = rental.getRenterId();
+        if (borrowerId != null) {
+            userReliabilityService.onBorrowStarted(borrowerId);
+        }
 
         var rcs = RentalContractSignature.builder()
                 .rentalId(rentalId)

@@ -11,4 +11,8 @@ public class ReturnException extends RuntimeException {
         super(statusCode.getMessage());
         this.statusCode = statusCode;
     }
+    public ReturnException(StatusCode statusCode, Throwable cause) {
+        super(statusCode.getMessage(), cause);
+        this.statusCode = statusCode;
+    }
 }

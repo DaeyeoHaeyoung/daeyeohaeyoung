@@ -11,6 +11,7 @@ import com.joeun.daeyeohaeyoung.domain.qr.repository.QrTokenRepository;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.Rental;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus;
 import com.joeun.daeyeohaeyoung.domain.rental.repository.RentalRepository;
+import com.joeun.daeyeohaeyoung.domain.user.service.UserReliabilityService;
 import com.joeun.daeyeohaeyoung.global.util.TokenUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+
 
 import static com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus.AVAILABLE;
 
@@ -29,6 +31,7 @@ public class ReturnCommandService {
     private final RentalRepository rentalRepository;
     private final ReturnRepository returnRepository;
     private final ItemRepository itemRepository;
+    private final UserReliabilityService userReliabilityService;
 
     @Transactional
     public ReturnConfirmResponse confirmReturnFromQr(String opaqueToken, Long userId) {
@@ -65,6 +68,7 @@ public class ReturnCommandService {
         Optional<Return> existingOpt = returnRepository.findByRentalIdForUpdate(rental.getId());
         if (existingOpt.isPresent()) {
             Return existing = existingOpt.get();
+            applyReliability(existing, rental);
             return new ReturnConfirmResponse(
                     existing.getId(), existing.getRentalId(), rental.getItemId(),
                     existing.getReturnQrId(), existing.getReturnedAt(), existing.getLateFeeTotal()
@@ -95,11 +99,13 @@ public class ReturnCommandService {
 
         // 7) Rental 상태 변경
         rental.markReturned();
-        // 엔티티에 도메인 메서드 없으면 setter 또는 서비스 로직으로 변경
         // item도 AVAILABLE로 원복
         itemRepository.findById(rental.getItemId())
                 .ifPresent(item -> item.changeStatus(AVAILABLE));
         qrTokenRepository.markConsumed(qr.getId());
+
+        applyReliability(saved, rental);
+
         return new ReturnConfirmResponse(
                 saved.getId(),
                 rental.getId(),
@@ -108,5 +114,22 @@ public class ReturnCommandService {
                 saved.getReturnedAt(),
                 saved.getLateFeeTotal()
         );
+    }
+    private void applyReliability(Return ret, Rental rental) {
+        Long renterId = rental.getRenterId();
+        Long ownerId  = rental.getSellerId();
+        try {
+            if (renterId != null) {
+                userReliabilityService.onBorrowReturned(renterId);
+                if (ret.getLateFeeTotal() != null && ret.getLateFeeTotal() > 0) {
+                    userReliabilityService.onLateOccurred(renterId);
+                }
+            }
+            if (ownerId != null) {
+                userReliabilityService.onLendReturned(ownerId);
+            }
+        } catch (Exception e) {
+            throw new ReturnException(ReturnErrCode.RELIABILITY_UPDATE_FAILED, e);
+        }
     }
 }
