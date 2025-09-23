@@ -388,7 +388,6 @@ export default function HomeScreen() {
             image:
               item.imageUrl ||
               'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
-            views: 0,
             timeAgo: '방금 전', // 실제로는 시간 계산 필요
             userId: item.ownerId.toString(),
           };

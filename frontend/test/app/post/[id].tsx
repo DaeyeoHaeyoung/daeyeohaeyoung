@@ -16,7 +16,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   MapPin,
   Clock,
-  Eye,
   Heart,
   MessageCircle,
   Share,
@@ -44,7 +43,6 @@ interface RentalPost {
   location: string;
   distance: string;
   images: string[];
-  views: number;
   timeAgo: string;
   description: string;
   category: string;
@@ -69,7 +67,6 @@ const SAMPLE_POST: RentalPost = {
     'https://images.pexels.com/photos/2398220/pexels-photo-2398220.jpeg?auto=compress&cs=tinysrgb&w=800',
     'https://images.pexels.com/photos/2662816/pexels-photo-2662816.jpeg?auto=compress&cs=tinysrgb&w=800',
   ],
-  views: 23,
   timeAgo: '5분 전',
   description: `4인용 캠핑 텐트 대여해드립니다.
 
@@ -189,7 +186,6 @@ export default function PostDetailScreen() {
           : [
               'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800',
             ],
-        views: 0, // 기본값
         timeAgo: '방금 전', // 기본값, 실제로는 시간 계산 필요
         description: itemData.description || '상세 설명이 없습니다.',
         category: '일반', // 기본값
@@ -364,11 +360,7 @@ export default function PostDetailScreen() {
           <View style={styles.postHeader}>
             <Text style={styles.category}>{post.category}</Text>
             <View style={styles.postMeta}>
-              <View style={styles.viewCount}>
-                <Eye size={12} color="#6B7280" />
-                <Text style={styles.viewText}>{post.views}</Text>
-              </View>
-              <Text style={styles.timeAgo}> • {post.timeAgo}</Text>
+              <Text style={styles.timeAgo}>{post.timeAgo}</Text>
             </View>
           </View>
 
@@ -497,15 +489,6 @@ const styles = StyleSheet.create({
   postMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  viewCount: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  viewText: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginLeft: 2,
   },
   timeAgo: {
     fontSize: 12,
