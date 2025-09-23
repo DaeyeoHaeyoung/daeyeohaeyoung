@@ -37,4 +37,8 @@ public interface RentalRepository extends JpaRepository<Rental, Long> {
     List<Rental> findByRenterIdAndStatusIn(Long renterId, Collection<RentalStatus> statuses);
     List<Rental> findBySellerIdAndStatus(Long sellerId, RentalStatus status);
     List<Rental> findBySellerIdAndStatusIn(Long sellerId, Collection<RentalStatus> statuses);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select r from Rental r where r.itemId = :itemId and r.status = com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus.ACTIVE")
+  Optional<Rental> findActiveByItemIdForUpdate(@Param("itemId") Long itemId);
 }

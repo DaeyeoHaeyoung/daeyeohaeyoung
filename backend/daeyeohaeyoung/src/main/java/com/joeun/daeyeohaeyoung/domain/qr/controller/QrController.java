@@ -4,6 +4,7 @@ package com.joeun.daeyeohaeyoung.domain.qr.controller;
 import com.joeun.daeyeohaeyoung.domain.qr.api.QrApi;
 import com.joeun.daeyeohaeyoung.domain.qr.dto.PickupQrIssueRequest;
 import com.joeun.daeyeohaeyoung.domain.qr.dto.QrIssueResponse;
+import com.joeun.daeyeohaeyoung.domain.qr.dto.ReturnQrIssueRequest;
 import com.joeun.daeyeohaeyoung.domain.qr.service.QrCommandService;
 import com.joeun.daeyeohaeyoung.domain.qr.web.QrCode;
 import com.joeun.daeyeohaeyoung.global.security.CustomUserDetails;
@@ -35,5 +36,17 @@ public class QrController implements QrApi {
         Long userId = userDetails.getId();
         QrIssueResponse data = qrCommandService.issuePickupQr(userId, req);
         return ApiResponse.ok(QrCode.CREATE_RENTAL_QR, data);
+    }
+
+    @Override
+    @PostMapping("/return")
+    public ApiResponse<QrIssueResponse> issueReturnQr(
+            @Valid @RequestBody ReturnQrIssueRequest req
+//            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+//        Long userId = userDetails.getId();
+        Long userId = 1L;
+        QrIssueResponse res = qrCommandService.issueReturnQrByItem(req.itemId(), userId);
+        return ApiResponse.ok(QrCode.RETURN_QR_ISSUED, res);
     }
 }

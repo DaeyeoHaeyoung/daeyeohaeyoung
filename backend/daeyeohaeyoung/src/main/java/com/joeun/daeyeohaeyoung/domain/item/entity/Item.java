@@ -84,6 +84,7 @@ public class Item {
         return this;
     }
 
+
     /** 이미지 키 제거 */
     public Item removeImageKey() {
         this.imageKey = null;
