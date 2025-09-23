@@ -1,16 +1,21 @@
 package com.joeun.daeyeohaeyoung.domain.finance.dto.MicroDeposit;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.time.Instant;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
 @Data
 @AllArgsConstructor
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class VerifyMicroDepositResponse {
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
   private DataBody data;
 
   @Data
   @AllArgsConstructor
+  @JsonIgnoreProperties(ignoreUnknown = true)
   public static class DataBody {
     private String accountNoMasked;  // "001****51239"
     private String status;           // "VERIFIED" | "FAILED"
