@@ -41,6 +41,7 @@ public interface ItemApi {
                   "damageCompAmount": 400000,
                   "lateFeeAmt": 3000,
                   "imageKey": "items/123-macbook.jpg",
+                  "maxRentalDays":5,
                   "location": {
                     "lat": 37.5665,
                     "lng": 126.9780
@@ -71,6 +72,7 @@ public interface ItemApi {
                         "damageCompAmount": 400000,
                         "lateFeeAmt": 3000,
                         "status": "AVAILABLE",
+                        "maxRentalDays":5,
                         "location": {
                           "lat": 37.5665,
                           "lng": 126.9780
@@ -122,6 +124,7 @@ public interface ItemApi {
                         "damageCompAmount": 400000,
                         "lateFeeAmt": 3000,
                         "status": "AVAILABLE",
+                        "maxRentalDays":5,
                         "location": {
                           "lat": 37.5665,
                           "lng": 126.9780
@@ -134,7 +137,9 @@ public interface ItemApi {
                     )
             )
     })
-    public ApiResponse<ItemResponse> getItem(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails userDetails);
+    public ApiResponse<ItemResponse> getItem(@PathVariable Long id,
+                                             @AuthenticationPrincipal CustomUserDetails userDetails
+                                             );
 
     @Operation(summary = "아이템 목록 조회", description = "아이템(게시글) 목록을 커서 기반 페이지네이션으로 조회합니다.")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(

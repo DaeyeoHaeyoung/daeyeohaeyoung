@@ -66,6 +66,9 @@ public class Item {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "max_rental_days", nullable = false)
+    private Integer maxRentalDays;
+
     @PrePersist
     void prePersist() {
         LocalDateTime now = LocalDateTime.now();
@@ -102,7 +105,8 @@ public class Item {
     /** 부분 수정 (null 값은 유지) — in-place 업데이트 */
     public Item applyUpdate(String title, String name, String description,
                             Long dailyRentAmount, Long damageCompAmount, Long lateFeeAmt,
-                            String imageKey, ItemStatus status, Double latitude, Double longitude) {
+                            String imageKey, ItemStatus status, Double latitude, Double longitude,
+                            Integer maxRentalDays) {
 
         if (title != null) this.title = title;
         if (name != null) this.name = name;
@@ -110,11 +114,11 @@ public class Item {
         if (dailyRentAmount != null) this.dailyRentAmount = dailyRentAmount;
         if (damageCompAmount != null) this.damageCompAmount = damageCompAmount;
         if (lateFeeAmt != null) this.lateFeeAmt = lateFeeAmt;
-        if (imageKey != null) this.imageKey = imageKey;     // ← presigned 업로드 후 받은 key 저장
+        if (imageKey != null) this.imageKey = imageKey;
         if (status != null) this.status = status;
         if (latitude != null) this.latitude = latitude;
         if (longitude != null) this.longitude = longitude;
-
+        if (maxRentalDays != null) this.maxRentalDays = maxRentalDays;
         return this;
     }
 }
