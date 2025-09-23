@@ -8,7 +8,10 @@ import {
   Alert,
   Dimensions,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   MapPin,
@@ -19,6 +22,7 @@ import {
   Share,
 } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
+import { useChat } from '@/stores/chatStore';
 import Colors from '@/constants/Theme';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
@@ -57,7 +61,7 @@ const SAMPLE_POST: RentalPost = {
   title: '캠핑 텐트 대여해드립니다 (4인용)',
   price: '15,000원/일',
   period: '1일~7일',
-  location: '서울시 강남구',
+  location: '대전시 유성구 덕명동',
   distance: '0.3km',
   images: [
     'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800',
@@ -76,7 +80,7 @@ const SAMPLE_POST: RentalPost = {
 
 📋 대여 조건
 - 최소 1일부터 최대 7일까지
-- 픽업/반납: 강남구 역삼동
+- 픽업/반납: 유성구 덕명동
 - 보증금: 50,000원 (반납 시 환불)
 
 ✅ 포함 사항
@@ -106,6 +110,8 @@ export default function PostDetailScreen() {
   const { id } = useLocalSearchParams();
   const router = useRouter();
   const { currentUser } = useUser();
+  const { addChatRoom } = useChat();
+  const insets = useSafeAreaInsets();
   const [post, setPost] = useState<RentalPost>(SAMPLE_POST);
   const [item, setItem] = useState<ItemResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -263,7 +269,7 @@ export default function PostDetailScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <Header
         right={
           <View style={styles.headerActions}>
@@ -519,6 +525,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
+    paddingBottom: 20, // 하단 탭 메뉴와의 겹침 방지
     borderTopWidth: 1,
     borderTopColor: '#E5E7EB',
     backgroundColor: '#FFFFFF',

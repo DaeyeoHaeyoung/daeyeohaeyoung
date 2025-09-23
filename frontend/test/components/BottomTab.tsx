@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import {
   Chrome as Home,
@@ -8,10 +8,40 @@ import {
 } from 'lucide-react-native';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { ComponentColors } from '@/constants/Theme';
+import { useAuth } from '@/stores/authStore';
 
 export default function BottomTab() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { isAuthenticated, accessToken } = useAuth();
+
+  // 로그인 상태 확인 (약간의 지연을 두어 회원가입 후 토큰 저장 대기)
+  useEffect(() => {
+    const checkAuthStatus = () => {
+      console.log('🔍 [BOTTOM TAB] 인증 상태 확인:', {
+        isAuthenticated,
+        hasAccessToken: !!accessToken,
+        accessToken: accessToken
+          ? `${accessToken.substring(0, 10)}...`
+          : 'None',
+      });
+
+      if (!isAuthenticated || !accessToken) {
+        console.log(
+          '❌ [BOTTOM TAB] 로그인되지 않음 - 로그인 화면으로 리다이렉트'
+        );
+        router.replace('/login');
+      } else {
+        console.log('✅ [BOTTOM TAB] 인증 확인 완료 - 메인 화면 유지');
+      }
+    };
+
+    // 약간의 지연 후 인증 상태 확인 (회원가입 완료 후 토큰 저장 대기)
+    const timer = setTimeout(checkAuthStatus, 100);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated, accessToken, router]);
 
   return (
     <Tabs

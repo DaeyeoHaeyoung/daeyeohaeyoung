@@ -27,43 +27,53 @@ interface ChatState {
     timestamp: string
   ) => void;
   markAsRead: (chatRoomId: string) => void;
+  getChatRoomsForUser: (userId: number) => ChatRoom[];
 }
 
-// 샘플 채팅방 데이터
-const INITIAL_CHAT_ROOMS: ChatRoom[] = [
-  {
-    id: 'sample_chat_1',
-    otherUser: {
-      id: 'user_minsu',
-      name: '민수님',
-      avatar:
-        'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+// 사용자별 채팅방 데이터
+const CHAT_ROOMS_BY_USER: { [userId: number]: ChatRoom[] } = {
+  // 김철수 (user1) - 영희와의 채팅방만 표시 (철수 관점)
+  1: [
+    {
+      id: 'chat_chulsoo_younghee',
+      otherUser: {
+        id: 'user2',
+        name: '이영희',
+        avatar:
+          'https://images.pexels.com/photos/774909/pexels-photo-774909.jpeg?auto=compress&cs=tinysrgb&w=100',
+      },
+      lastMessage: '캠핑 텐트 언제 빌려주실 수 있나요?', // 영희가 보낸 메시지
+      timestamp: '오후 2:30',
+      unreadCount: 2,
+      itemTitle: '캠핑 텐트 대여',
+      itemImage:
+        'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
+      postId: 'post_1',
     },
-    lastMessage: '내일 오후 3시에 만날까요?',
-    timestamp: '오후 2:30',
-    unreadCount: 2,
-    itemTitle: '캠핑 텐트 대여',
-    itemImage:
-      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
-    postId: 'post_1',
-  },
-  {
-    id: 'sample_chat_2',
-    otherUser: {
-      id: 'user_younghee',
-      name: '영희님',
-      avatar:
-        'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=100',
+  ],
+  // 이영희 (user2) - 철수와의 채팅방만 표시 (영희 관점)
+  2: [
+    {
+      id: 'chat_younghee_chulsoo',
+      otherUser: {
+        id: 'user1',
+        name: '김철수',
+        avatar:
+          'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
+      },
+      lastMessage: '네, 언제든지 가능합니다!', // 철수가 보낸 메시지
+      timestamp: '오전 11:20',
+      unreadCount: 0,
+      itemTitle: '캠핑 텐트 대여',
+      itemImage:
+        'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=100',
+      postId: 'post_1',
     },
-    lastMessage: '전동드릴 사용법 알려주세요',
-    timestamp: '오전 11:20',
-    unreadCount: 0,
-    itemTitle: '전동드릴 대여',
-    itemImage:
-      'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=100',
-    postId: 'post_2',
-  },
-];
+  ],
+};
+
+// 기본 채팅방 데이터 (사용자 ID가 없을 때)
+const INITIAL_CHAT_ROOMS: ChatRoom[] = [];
 
 export const useChatStore = create<ChatState>()(
   persist(
@@ -111,6 +121,13 @@ export const useChatStore = create<ChatState>()(
             return room;
           }),
         })),
+
+      getChatRoomsForUser: (userId: number) => {
+        console.log('💬 [CHAT] 사용자별 채팅방 조회:', userId);
+        const userChatRooms = CHAT_ROOMS_BY_USER[userId] || [];
+        console.log('💬 [CHAT] 반환할 채팅방 수:', userChatRooms.length);
+        return userChatRooms;
+      },
     }),
     {
       name: 'chat-store',
@@ -124,12 +141,16 @@ export function useChat() {
   const addChatRoom = useChatStore((state) => state.addChatRoom);
   const updateLastMessage = useChatStore((state) => state.updateLastMessage);
   const markAsRead = useChatStore((state) => state.markAsRead);
+  const getChatRoomsForUser = useChatStore(
+    (state) => state.getChatRoomsForUser
+  );
 
   return {
     chatRooms,
     addChatRoom,
     updateLastMessage,
     markAsRead,
+    getChatRoomsForUser,
   };
 }
 

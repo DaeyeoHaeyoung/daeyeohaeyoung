@@ -24,7 +24,11 @@ export default function ProfileSection({
         style={[styles.profileHeader, isCompact && styles.profileHeaderCompact]}
       >
         <Image
-          source={{ uri: user.profileImage }}
+          source={{
+            uri:
+              user.profileImage ||
+              'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+          }}
           style={[styles.avatar, isCompact && styles.avatarCompact]}
         />
         <View style={styles.profileInfo}>
@@ -33,7 +37,7 @@ export default function ProfileSection({
             weight="bold"
             style={[styles.userName, isCompact && styles.userNameCompact]}
           >
-            {user.name}
+            {user.name || '사용자'}
           </Text>
           {!isCompact && (
             <>

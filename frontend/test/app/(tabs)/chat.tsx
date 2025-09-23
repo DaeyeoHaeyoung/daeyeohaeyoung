@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { MessageCircle, Clock } from 'lucide-react-native';
+import { useChat } from '@/stores/chatStore';
 import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
@@ -22,12 +23,16 @@ import {
 const Text = AppText;
 
 export default function ChatScreen() {
+  const { getChatRoomsForUser, markAsRead } = useChat();
   const { currentUser } = useUser();
   const router = useRouter();
   const [chatRooms, setChatRooms] = useState<ChatRoomResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+
+  // 현재 사용자 ID에 따른 채팅방 가져오기 (로컬 스토어에서)
+  const chats = getChatRoomsForUser(currentUser.id);
 
   // 페이지에 포커스가 돌아올 때마다 채팅방 목록 새로고침
   useFocusEffect(
@@ -112,7 +117,11 @@ export default function ChatScreen() {
     setRefreshing(false);
   };
 
-  const handleChatPress = (chatRoomId: number) => {
+  const handleChatPress = (chatRoomId: number | string) => {
+    // 로컬 스토어의 채팅방일 경우 markAsRead 호출
+    if (typeof chatRoomId === 'string') {
+      markAsRead(chatRoomId);
+    }
     router.push(`/chat-room/${chatRoomId}`);
   };
 
