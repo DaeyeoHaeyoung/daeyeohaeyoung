@@ -3,6 +3,8 @@ package com.joeun.daeyeohaeyoung.domain.rental.repository;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.Rental;
 import com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus;
 import java.time.LocalDateTime;
+
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -33,8 +35,14 @@ public interface RentalRepository extends JpaRepository<Rental, Long> {
   @Query("select r.sellerId from Rental r where r.id = :rentalId")
   Long findOwnerUserIdByRentalId(@Param("rentalId") Long rentalId);
 
+
+
     //목록 불러오기
     List<Rental> findByRenterIdAndStatusIn(Long renterId, Collection<RentalStatus> statuses);
     List<Rental> findBySellerIdAndStatus(Long sellerId, RentalStatus status);
     List<Rental> findBySellerIdAndStatusIn(Long sellerId, Collection<RentalStatus> statuses);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select r from Rental r where r.itemId = :itemId and r.status = com.joeun.daeyeohaeyoung.domain.rental.entity.RentalStatus.ACTIVE")
+  Optional<Rental> findActiveByItemIdForUpdate(@Param("itemId") Long itemId);
 }

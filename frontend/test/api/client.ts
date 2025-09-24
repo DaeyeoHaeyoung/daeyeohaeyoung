@@ -1,7 +1,6 @@
 import axios from 'axios';
 import config from '@/config/environment';
 import { useAuthStore } from '@/stores/authStore';
-import { refreshToken as refreshTokenFn } from './auth';
 
 // Axios 설정 확장
 declare module 'axios' {
@@ -191,12 +190,25 @@ api.interceptors.response.use(
           throw new Error('No refresh token available');
         }
 
-        // 토큰 갱신 API 호출 (auth.ts의 refreshToken 함수 사용)
+        // 토큰 갱신 API 호출 (직접 fetch 사용하여 순환 참조 방지)
         console.log('🔄 [TOKEN REFRESH] 토큰 갱신 시작');
-        const response = await refreshTokenFn(refreshToken);
+
+        const response = await fetch(`${config.apiUrl}/v1/auth/refresh`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            refresh_token: refreshToken,
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(`토큰 리프레시 실패: ${response.status}`);
+        }
+
+        const responseData = await response.json();
         console.log('✅ [TOKEN REFRESH] 토큰 갱신 성공');
 
-        const { accessToken: newAccessToken } = response.data;
+        const { accessToken: newAccessToken } = responseData.data;
         useAuthStore.getState().refreshAccessToken(newAccessToken);
 
         // 원래 요청에 새 토큰 적용

@@ -4,6 +4,8 @@ import com.joeun.daeyeohaeyoung.domain.item.entity.Item;
 import com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import java.math.BigDecimal;
+
 import static com.joeun.daeyeohaeyoung.domain.item.entity.QItem.item;
 
 @Schema(description = "아이템 응답")
@@ -19,14 +21,17 @@ public record ItemResponse(
         String imageKey,
         String imageUrl,
         ItemStatus status,
+        Integer maxRentalDays,
         Location location,
         String createdAt,
-        String updatedAt
+        String updatedAt,
+        String ownerName,
+        BigDecimal ownerReliabilityTemp
 ) {
     public static ItemResponse from(Item i) {
-        return from(i, null); // 이미지 URL 없이
+        return from(i, null, null, null); // 이미지 URL 없이
     }
-    public static ItemResponse from(Item e, String imageUrl) {
+    public static ItemResponse from(Item e, String imageUrl, String ownerName, BigDecimal ownerReliabilityTemp) {
         return new ItemResponse(
                 e.getId(),
                 e.getOwnerId(),
@@ -39,9 +44,12 @@ public record ItemResponse(
                 e.getImageKey(),
                 imageUrl,
                 e.getStatus(),
+                e.getMaxRentalDays(),
                 new Location(e.getLatitude(), e.getLongitude()),
                 e.getCreatedAt() == null ? null : e.getCreatedAt().toString(),
-                e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString()
+                e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString(),
+                ownerName,
+                ownerReliabilityTemp
         );
     }
 }

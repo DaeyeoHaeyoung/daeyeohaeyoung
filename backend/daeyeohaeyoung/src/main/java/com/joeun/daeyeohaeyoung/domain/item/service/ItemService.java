@@ -13,6 +13,9 @@ import com.joeun.daeyeohaeyoung.domain.item.repository.CustomItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.web.ItemErrCode;
 import com.joeun.daeyeohaeyoung.domain.user.entity.ActionType;
+import com.joeun.daeyeohaeyoung.domain.user.entity.UserReliability;
+import com.joeun.daeyeohaeyoung.domain.user.repository.UserReliabilityRepository;
+import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.common.event.UserActionEvent;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
@@ -22,6 +25,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,7 +37,8 @@ public class ItemService {
     private final ImageStoragePort imageStorage;
     private final ApplicationEventPublisher publisher;
     private final CustomItemRepository customItemRepository;
-
+    private final UserRepository userRepository;
+    private final UserReliabilityRepository userReliabilityRepository;
     @Transactional
     public ItemResponse create(Long ownerId, ItemCreateRequest req) {
         validateAmounts(req.dailyRentAmount(), req.damageCompAmount(), req.lateFeeAmt());
@@ -49,8 +54,12 @@ public class ItemService {
                 .longitude(req.location().lng())
                 .imageKey(req.imageKey())
                 .status(ItemStatus.AVAILABLE)
+                .maxRentalDays(req.maxRentalDays())
                 .build();
-        return ItemResponse.from(itemRepository.save(item));
+
+        Item saved = itemRepository.save(item);
+        OwnerView owner = loadOwnerView(ownerId);
+        return ItemResponse.from(saved, null, owner.name(), owner.temp());
     }
 
     @Transactional(readOnly = true)
@@ -63,18 +72,18 @@ public class ItemService {
                         .itemId(item.getId())
                         .userId(userId)
                         .actionType(ActionType.CLICK)
+                        .build()
         );
-
+        OwnerView owner = loadOwnerView(item.getOwnerId());
         String key = item.getImageKey();
         if (key == null || key.isBlank()) {
-            return ItemResponse.from(item, null);
+            return ItemResponse.from(item, null, owner.name(), owner.temp());
         }
 
         try {
             String url = imageStorage.getDownloadPresignedUrl(key);
-            return ItemResponse.from(item, url);
+            return ItemResponse.from(item, url, owner.name(), owner.temp());
         } catch (FileException e) {
-            // 이미 FileErrCode를 포함하고 있으므로 그대로 전파
             throw e;
         } catch (RuntimeException e) {
             throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
@@ -92,16 +101,19 @@ public class ItemService {
                             .itemId(item.getId())
                             .userId(userId)
                             .actionType(ActionType.VIEW)
+                            .build()
             );
+            OwnerView owner = loadOwnerView(item.getOwnerId());
+
             String key = item.getImageKey();
             if (key == null || key.isBlank()) {
-                responses.add(ItemResponse.from(item, null));
+                responses.add(ItemResponse.from(item, null, owner.name(), owner.temp()));
                 continue;
             }
 
             try {
                 String url = imageStorage.getDownloadPresignedUrl(key);
-                responses.add(ItemResponse.from(item, url));
+                responses.add(ItemResponse.from(item, url, owner.name(), owner.temp()));
             } catch (FileException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -132,7 +144,7 @@ public class ItemService {
         Item updated = item.applyUpdate(
                 req.title(), req.name(), req.description(),
                 req.dailyRentAmount(), req.damageCompAmount(), req.lateFeeAmt(),
-                req.imageKey(), req.status(),req.location().lat(), req.location().lng()
+                req.imageKey(), req.status(),req.location().lat(), req.location().lng(),req.maxRentalDays()
         );
 
         return ItemResponse.from(itemRepository.save(updated));
@@ -175,5 +187,18 @@ public class ItemService {
 
     public PresignResponse issueUploadUrl(Long userId, String filename) {
         return imageStorage.getUploadPresignedUrl(userId, filename);
+    }
+
+    private record OwnerView(String name, BigDecimal temp) {}
+
+    private OwnerView loadOwnerView(Long ownerId) {
+        var owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new ItemException(ItemErrCode.ITEM_OWNER_NOT_FOUND, HttpStatus.NOT_FOUND));
+
+        var temp = userReliabilityRepository.findByUser_Id(ownerId)
+                .map(UserReliability::getReliabilityTemp)
+                .orElse(new BigDecimal("36.5")); // 기본값
+
+        return new OwnerView(owner.getName(), temp);
     }
 }
