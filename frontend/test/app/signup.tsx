@@ -101,8 +101,8 @@ export default function SignupScreen() {
     },
     {
       id: 2,
-      title: '전화번호 인증',
-      description: '본인 확인을 위한 전화번호 인증',
+      title: '전화번호 입력',
+      description: '전화번호를 입력해주세요',
     },
     {
       id: 3,
@@ -112,7 +112,7 @@ export default function SignupScreen() {
     {
       id: 4,
       title: '1원 송금 인증',
-      description: '계좌 확인을 위한 1원 송금 인증',
+      description: '"대여해영 OOOO"형태의\n4자리 번호를 입력해주세요',
     },
   ];
 
@@ -639,10 +639,6 @@ export default function SignupScreen() {
       case 1:
         return (
           <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>이메일 주소를 입력해주세요</Text>
-            <Text style={styles.stepDescription}>
-              로그인 시 사용할 이메일 주소를 입력해주세요
-            </Text>
             <Input
               placeholder="example@email.com"
               variant="filled"
@@ -651,18 +647,13 @@ export default function SignupScreen() {
               onChangeText={(text) => updateFormData('email', text)}
             />
             <Text style={styles.helperText}>
-              • 올바른 이메일 형식으로 입력해주세요{'\n'}• 이메일 인증 메일이
-              발송됩니다
+              • 올바른 이메일 형식으로 입력해주세요
             </Text>
           </View>
         );
       case 2:
         return (
           <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>전화번호를 입력해주세요</Text>
-            <Text style={styles.stepDescription}>
-              본인 확인을 위한 휴대폰 번호를 입력해주세요
-            </Text>
             <Input
               placeholder="010-1234-5678"
               variant="filled"
@@ -670,37 +661,15 @@ export default function SignupScreen() {
               value={formData.phoneNumber}
               onChangeText={(text) => updateFormData('phoneNumber', text)}
             />
-            <Button
-              title="인증번호 발송"
-              onPress={() => {
-                // TODO: 인증번호 발송 API 호출
-                console.log('인증번호 발송:', formData.phoneNumber);
-              }}
-              variant="primary"
-              size="small"
-              fullWidth
-            />
-            <Input
-              placeholder="인증번호 6자리"
-              variant="filled"
-              keyboardType="numeric"
-              maxLength={6}
-              value={formData.verificationCode}
-              onChangeText={(text) => updateFormData('verificationCode', text)}
-            />
+
             <Text style={styles.helperText}>
-              • SMS로 인증번호가 발송됩니다{'\n'}• 3분 내에 입력해주세요
+              • 본인 명의의 전화번호를 입력해주세요
             </Text>
           </View>
         );
       case 3:
         return (
           <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>계좌 정보를 입력해주세요</Text>
-            <Text style={styles.stepDescription}>
-              거래를 위한 본인 계좌 정보를 등록해주세요
-            </Text>
-
             {/* 은행 선택 */}
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>은행</Text>
@@ -769,45 +738,10 @@ export default function SignupScreen() {
       case 4:
         return (
           <View style={styles.stepContent}>
-            {/* 메인 카드 */}
-            <View style={styles.mainCard}>
-              <Text style={styles.mainTitle}>재차인증</Text>
+            {/* 인증코드 입력 */}
+            <View style={styles.verificationSection}>
+              <Text style={styles.verificationLabel}>인증코드 4자리</Text>
 
-              {/* 1원을 보냈습니다 섹션 */}
-              <View style={styles.amountSection}>
-                <Text style={styles.amountText}>1원을 보냈습니다.</Text>
-                <Text style={styles.descriptionText}>
-                  입금자명에 표시된 숫자 4자리를 입력해주세요.
-                </Text>
-              </View>
-
-              {/* 예금주 정보 */}
-              <View style={styles.accountInfoSection}>
-                <View style={styles.accountRow}>
-                  <Text style={styles.accountLabel}>예금주</Text>
-                  <Text style={styles.accountValue}>
-                    {formData.accountHolderName}
-                  </Text>
-                </View>
-              </View>
-
-              {/* 계좌번호 */}
-              <View style={styles.accountNumberSection}>
-                <View style={styles.bankIconContainer}>
-                  <CreditCard size={20} color={Colors.primary} />
-                </View>
-                <Text style={styles.accountNumberText}>
-                  {formData.accountNumber}
-                </Text>
-                <Text style={styles.bankNameText}>
-                  {
-                    bankList.find((bank) => bank.code === formData.bankCode)
-                      ?.name
-                  }
-                </Text>
-              </View>
-
-              {/* 4자리 입력 박스들 */}
               <View style={styles.codeInputContainer}>
                 {[0, 1, 2, 3].map((index) => (
                   <TextInput
@@ -832,12 +766,6 @@ export default function SignupScreen() {
                 ))}
               </View>
 
-              {/* 안내 텍스트 */}
-              <Text style={styles.guidanceText}>
-                입금자명에 표시된 4자리 숫자를 입력해주세요.
-              </Text>
-
-              {/* 검증 버튼 */}
               <Button
                 title={
                   verificationStatus === 'verified' ? '검증 완료됨' : '검증하기'
@@ -863,20 +791,36 @@ export default function SignupScreen() {
               />
             </View>
 
-            {/* 검증 상태 메시지 */}
-            {verificationStatus === 'verified' && (
-              <View style={styles.successMessage}>
-                <Text style={styles.successText}>✓ 검증이 완료되었습니다!</Text>
+            {/* 계좌 정보 - 검증 버튼 아래로 이동 */}
+            <View style={styles.accountSection}>
+              <View style={styles.accountHeader}>
+                <CreditCard size={20} color={Colors.primary} />
+                <Text style={styles.accountHeaderText}>등록된 계좌</Text>
               </View>
-            )}
-
-            {verificationStatus === 'failed' && (
-              <View style={styles.errorMessage}>
-                <Text style={styles.errorText}>
-                  ✗ 검증에 실패했습니다. 다시 시도해주세요.
-                </Text>
+              <View style={styles.accountDetails}>
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountLabel}>예금주</Text>
+                  <Text style={styles.accountValue}>
+                    {formData.accountHolderName}
+                  </Text>
+                </View>
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountLabel}>계좌번호</Text>
+                  <Text style={styles.accountValue}>
+                    {formData.accountNumber}
+                  </Text>
+                </View>
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountLabel}>은행</Text>
+                  <Text style={styles.accountValue}>
+                    {
+                      bankList.find((bank) => bank.code === formData.bankCode)
+                        ?.name
+                    }
+                  </Text>
+                </View>
               </View>
-            )}
+            </View>
 
             {/* 계좌 조회 버튼 */}
             <TouchableOpacity
@@ -906,18 +850,24 @@ export default function SignupScreen() {
         }
       />
 
-      {/* 단계 정보 */}
-      <View style={styles.stepInfo}>
-        <Text style={styles.stepNumber}>STEP {currentStep}</Text>
-        <Text style={styles.stepTitleMain}>{steps[currentStep - 1].title}</Text>
-        <Text style={styles.stepDescriptionMain}>
-          {steps[currentStep - 1].description}
-        </Text>
-      </View>
+      {/* 통합된 스크롤뷰 - 스텝 정보와 콘텐츠를 함께 */}
+      <ScrollView
+        style={styles.scrollContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 단계 정보 */}
+        <View style={styles.stepInfoInline}>
+          <Text style={styles.stepNumber}>STEP {currentStep}</Text>
+          <Text style={styles.stepTitleMain}>
+            {steps[currentStep - 1].title}
+          </Text>
+          <Text style={styles.stepDescriptionMain}>
+            {steps[currentStep - 1].description}
+          </Text>
+        </View>
 
-      {/* 컨텐츠 */}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {renderStepContent()}
+        {/* 컨텐츠 */}
+        <View style={styles.contentInline}>{renderStepContent()}</View>
       </ScrollView>
 
       {/* 하단 버튼 - Step 4에서는 검증 완료 후에만 표시 */}
@@ -928,7 +878,7 @@ export default function SignupScreen() {
               isLoading
                 ? '처리 중...'
                 : currentStep === 3
-                ? '계좌 등록 완료'
+                ? '1원 송금 요청'
                 : currentStep === 4 && verificationStatus === 'verified'
                 ? '회원가입 완료'
                 : currentStep === totalSteps
@@ -955,9 +905,13 @@ const styles = StyleSheet.create({
   backButton: {
     padding: 8,
   },
-  stepInfo: {
+  scrollContainer: {
+    flex: 1,
+  },
+  stepInfoInline: {
     paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingTop: 20,
+    paddingBottom: 32,
   },
   stepNumber: {
     fontSize: 12,
@@ -976,9 +930,9 @@ const styles = StyleSheet.create({
     color: '#666666',
     lineHeight: 24,
   },
-  content: {
-    flex: 1,
+  contentInline: {
     paddingHorizontal: 20,
+    paddingBottom: 40,
   },
   stepContent: {
     paddingBottom: 40,
@@ -1151,30 +1105,22 @@ const styles = StyleSheet.create({
     flex: 2,
     textAlign: 'right',
   },
-  // 계좌 조회 버튼 스타일
+  // 계좌 조회 버튼 스타일 - 기본적이고 반투명한 형태
   accountInquiryButton: {
-    backgroundColor: Colors.primary + '15',
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: Colors.primary + '40',
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    marginTop: 24,
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.1)',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginTop: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: Colors.primary,
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
   },
   accountInquiryButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: Colors.primary,
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#666666',
     textAlign: 'center',
   },
   // 검증 상태 메시지 스타일
@@ -1219,50 +1165,50 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 8,
   },
-  // 새로운 카드 스타일
-  mainCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
-    padding: 24,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 4,
-    },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  mainTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#333333',
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  amountSection: {
+  // 새로운 깔끔한 스타일들
+  depositNotification: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    padding: 20,
     marginBottom: 24,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.primary,
   },
-  amountText: {
+  depositTitle: {
     fontSize: 18,
     fontWeight: '600',
     color: '#333333',
     marginBottom: 8,
   },
-  descriptionText: {
+  depositDescription: {
     fontSize: 14,
     color: '#666666',
     lineHeight: 20,
   },
-  accountInfoSection: {
-    marginBottom: 24,
+  accountSection: {
+    marginBottom: 32,
+  },
+  accountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  accountHeaderText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginLeft: 8,
+  },
+  accountDetails: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    padding: 16,
   },
   accountRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
   accountLabel: {
     fontSize: 14,
@@ -1273,26 +1219,15 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#333333',
   },
-  accountNumberSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8F9FA',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 32,
+  verificationSection: {
+    marginBottom: 24,
   },
-  bankIconContainer: {
-    marginRight: 12,
-  },
-  accountNumberText: {
-    flex: 1,
+  verificationLabel: {
     fontSize: 16,
     fontWeight: '600',
     color: '#333333',
-  },
-  bankNameText: {
-    fontSize: 12,
-    color: '#666666',
+    marginBottom: 20,
+    textAlign: 'center',
   },
   codeInputContainer: {
     flexDirection: 'row',
