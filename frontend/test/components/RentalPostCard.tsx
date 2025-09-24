@@ -6,7 +6,6 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { Eye } from 'lucide-react-native';
 import AppText from '@/components/AppText';
 
 const Text = AppText;
@@ -19,7 +18,6 @@ export interface RentalPostCardData {
   location: string;
   distance: string;
   image: string;
-  views: number;
   timeAgo: string;
   userId?: string;
 }
@@ -30,7 +28,11 @@ interface RentalPostCardProps {
   style?: ViewStyle;
 }
 
-export default function RentalPostCard({ post, onPress, style }: RentalPostCardProps) {
+export default function RentalPostCard({
+  post,
+  onPress,
+  style,
+}: RentalPostCardProps) {
   return (
     <TouchableOpacity
       style={[styles.card, style]}
@@ -40,12 +42,22 @@ export default function RentalPostCard({ post, onPress, style }: RentalPostCardP
     >
       <Image source={{ uri: post.image }} style={styles.image} />
       <View style={styles.content}>
-        <Text variant="body" weight="semibold" style={styles.title} numberOfLines={2}>
+        <Text
+          variant="body"
+          weight="semibold"
+          style={styles.title}
+          numberOfLines={2}
+        >
           {post.title}
         </Text>
 
         <View style={styles.infoRow}>
-          <Text variant="body" weight="semibold" color="brand" style={styles.price}>
+          <Text
+            variant="body"
+            weight="semibold"
+            color="brand"
+            style={styles.price}
+          >
             {post.price}
           </Text>
           <Text variant="label" color="secondary" style={styles.period}>
@@ -64,12 +76,6 @@ export default function RentalPostCard({ post, onPress, style }: RentalPostCardP
           </View>
 
           <View style={styles.statsRow}>
-            <View style={styles.viewCount}>
-              <Eye size={12} color="#6B7280" />
-              <Text variant="caption" color="secondary" style={styles.viewText}>
-                {post.views}
-              </Text>
-            </View>
             <Text variant="caption" color="tertiary" style={styles.timeAgo}>
               {post.timeAgo}
             </Text>
@@ -123,13 +129,6 @@ const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  viewCount: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  viewText: {
-    marginLeft: 2,
   },
   timeAgo: {
     marginLeft: 2,

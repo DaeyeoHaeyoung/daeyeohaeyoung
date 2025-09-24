@@ -20,6 +20,7 @@ import Header from '@/components/Header';
 import Input from '@/components/Input';
 import QRScanner from '@/components/QRScanner';
 import AppText from '@/components/AppText';
+import { useImageUrl } from '@/hooks/useImageUrl';
 import {
   getChatMessages,
   getAllUserChatRooms,
@@ -327,7 +328,11 @@ export default function ChatRoomScreen() {
   const [chatRoom, setChatRoom] = useState<ChatRoomData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showQRScanner, setShowQRScanner] = useState(false);
+
+  // 아이템 이미지 URL 발급
+  const { imageUrl: itemImageUrl, loading: itemImageLoading } = useImageUrl(
+    chatRoom?.itemImage
+  );
   const flatListRef = useRef<FlatList>(null);
 
   const chatRoomId = parseInt(id as string);
@@ -937,11 +942,20 @@ export default function ChatRoomScreen() {
         ]}
       >
         {!isMe && (
-          <View style={styles.otherUserAvatar}>
-            <Text style={styles.avatarText}>
-              {item.userName.charAt(0).toUpperCase()}
-            </Text>
-          </View>
+          <>
+            {chatRoom?.otherUser.avatar ? (
+              <Image
+                source={{ uri: chatRoom.otherUser.avatar }}
+                style={styles.otherUserAvatarImage}
+              />
+            ) : (
+              <View style={styles.otherUserAvatar}>
+                <Text style={styles.avatarText}>
+                  {item.userName.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+          </>
         )}
         <View
           style={[
@@ -1001,55 +1015,32 @@ export default function ChatRoomScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <Header
-        title={
-          <View style={styles.headerInfo}>
-            {chatRoom.itemImage ? (
-              <Image
-                source={{ uri: chatRoom.itemImage }}
-                style={styles.headerItemImage}
-              />
-            ) : (
-              <View
-                style={[styles.headerItemImage, { backgroundColor: '#F3F4F6' }]}
-              />
-            )}
-            {chatRoom.isRenting && (
-              <View style={styles.rentingBadge}>
-                <Text style={styles.rentingText}>대여중</Text>
-              </View>
-            )}
-            <View style={styles.headerText}>
-              <Text style={styles.headerTitle}>{chatRoom.otherUser.name}</Text>
-              {/* <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text> */}
-              {!isConnected ? (
-                <Text style={[styles.connectionStatus, { color: '#EF4444' }]}>
-                  연결 중... {connectionError && `(${connectionError})`}
-                </Text>
+      <Header title={chatRoom?.otherUser.name} showBack />
+
+      {/* 아이템 정보 카드 */}
+      {chatRoom && (
+        <View style={styles.itemInfoCard}>
+          {itemImageUrl ? (
+            <Image source={{ uri: itemImageUrl }} style={styles.itemImage} />
+          ) : (
+            <View style={[styles.itemImage, styles.itemImagePlaceholder]}>
+              {itemImageLoading ? (
+                <Text style={styles.itemImagePlaceholderText}>...</Text>
               ) : (
-                <Text style={[styles.connectionStatus, { color: '#10B981' }]}>
-                  연결됨
-                </Text>
+                <Text style={styles.itemImagePlaceholderText}>📷</Text>
               )}
             </View>
+          )}
+          <View style={styles.itemInfo}>
+            <Text style={styles.itemTitle} numberOfLines={1}>
+              {chatRoom.itemTitle}
+            </Text>
+            <Text style={styles.itemSubtitle}>
+              {chatRoom.otherUser.name}님의 물건
+            </Text>
           </View>
-        }
-        // right={
-        //   chatRoom.otherUser.avatar ? (
-        //     <Image
-        //       source={{ uri: chatRoom.otherUser.avatar }}
-        //       style={styles.headerAvatar}
-        //     />
-        //   ) : (
-        //     <View style={styles.headerAvatarPlaceholder}>
-        //       <Text style={styles.headerAvatarText}>
-        //         {chatRoom.otherUser.name.charAt(0).toUpperCase()}
-        //       </Text>
-        //     </View>
-        //   )
-        // }
-        showBack
-      />
+        </View>
+      )}
 
       {/* 메시지 목록 */}
       <KeyboardAvoidingView
@@ -1196,6 +1187,32 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginTop: 2,
   },
+  // 새로운 헤더 스타일 (프로필 이미지가 왼쪽)
+  headerUserInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerAvatarLeft: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 8,
+  },
+  headerAvatarPlaceholderLeft: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: ComponentColors.button.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  headerAvatarTextLeft: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  // 기존 헤더 스타일 (호환성 유지)
   headerAvatar: {
     width: 36,
     height: 36,
@@ -1277,10 +1294,54 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginTop: 4,
   },
+  otherUserAvatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 8,
+    marginTop: 4,
+  },
   avatarText: {
     color: 'white',
     fontSize: 12,
     fontWeight: 'bold',
+  },
+  // 아이템 정보 카드 스타일
+  itemInfoCard: {
+    flexDirection: 'row',
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    alignItems: 'center',
+  },
+  itemImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    marginRight: 12,
+  },
+  itemImagePlaceholder: {
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  itemImagePlaceholderText: {
+    fontSize: 20,
+    color: '#9CA3AF',
+  },
+  itemInfo: {
+    flex: 1,
+  },
+  itemTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  itemSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
   },
   messageBubble: {
     maxWidth: '70%',

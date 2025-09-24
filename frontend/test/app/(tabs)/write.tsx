@@ -1,19 +1,20 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
-  TouchableOpacity,
   ScrollView,
-  Image,
   Alert,
+  TouchableOpacity,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, X, Plus } from 'lucide-react-native';
+import { MapPin, RefreshCw } from 'lucide-react-native';
+import * as Location from 'expo-location';
 import { ComponentColors } from '@/constants/Theme';
 import Button from '@/components/Button';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import ImagePicker, { ImageData } from '@/components/ImagePicker';
 import { createItem, ItemCreateRequest } from '@/api/itemApi';
 import { useRouter } from 'expo-router';
 
@@ -27,7 +28,7 @@ interface RentalForm {
   damageCompAmount: string;
   lateFeeAmt: string;
   category: string;
-  images: string[];
+  images: ImageData[];
   location: {
     lat: number;
     lng: number;
@@ -46,6 +47,11 @@ const CATEGORIES = [
 export default function WriteScreen() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const [location, setLocation] = useState<Location.LocationObject | null>(
+    null
+  );
+  const [address, setAddress] = useState<string>('위치 확인 중...');
+  const [isLoadingLocation, setIsLoadingLocation] = useState(true);
   const [form, setForm] = useState<RentalForm>({
     title: '',
     name: '',
@@ -56,14 +62,44 @@ export default function WriteScreen() {
     category: '',
     images: [],
     location: {
-      lat: 37.5665, // 서울시 기본 위치
-      lng: 126.9780,
+      lat: 37.5665, // 기본 위치 (GPS로 업데이트됨)
+      lng: 126.978,
     },
   });
 
+  useEffect(() => {
+    getLocation();
+  }, []);
+
   const handleSubmit = async () => {
-    if (!form.title || !form.name || !form.dailyRentAmount || !form.damageCompAmount || !form.lateFeeAmt) {
+    if (
+      !form.title ||
+      !form.name ||
+      !form.dailyRentAmount ||
+      !form.damageCompAmount ||
+      !form.lateFeeAmt
+    ) {
       Alert.alert('알림', '필수 항목을 모두 입력해주세요.');
+      return;
+    }
+
+    // 위치 정보 확인
+    if (
+      !location ||
+      address === '위치 권한이 필요합니다' ||
+      address === '위치 정보를 가져올 수 없습니다'
+    ) {
+      Alert.alert(
+        '위치 정보 필요',
+        '정확한 위치 정보가 필요합니다. 새로고침 버튼을 눌러 위치를 다시 가져오세요.'
+      );
+      return;
+    }
+
+    // 업로드 중인 이미지가 있는지 확인
+    const hasUploadingImages = form.images.some((img) => img.key === null);
+    if (hasUploadingImages) {
+      Alert.alert('알림', '이미지 업로드가 완료될 때까지 기다려주세요.');
       return;
     }
 
@@ -74,6 +110,12 @@ export default function WriteScreen() {
         onPress: async () => {
           setLoading(true);
           try {
+            // 첫 번째 이미지의 key 사용 (업로드된 이미지가 있는 경우)
+            const imageKey =
+              form.images.length > 0 && form.images[0].key
+                ? form.images[0].key
+                : null;
+
             await createItem({
               title: form.title,
               name: form.name,
@@ -81,10 +123,10 @@ export default function WriteScreen() {
               dailyRentAmount: parseInt(form.dailyRentAmount),
               damageCompAmount: parseInt(form.damageCompAmount),
               lateFeeAmt: parseInt(form.lateFeeAmt),
-              imageKey: form.images[0] ? `items/${Date.now()}-${form.name.replace(/\s+/g, '-').toLowerCase()}.jpg` : null,
+              imageKey,
               location: form.location,
             });
-            
+
             Alert.alert('완료', '대여 글이 등록되었습니다.', [
               {
                 text: '확인',
@@ -102,30 +144,88 @@ export default function WriteScreen() {
     ]);
   };
 
-  const addImage = () => {
-    // 실제로는 이미지 선택 기능
-    const sampleImages = [
-      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
-      'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
-      'https://images.pexels.com/photos/735911/pexels-photo-735911.jpeg?auto=compress&cs=tinysrgb&w=400',
-    ];
+  const handleImagesChange = (images: ImageData[]) => {
+    setForm((prev) => ({ ...prev, images }));
+  };
 
-    if (form.images.length < 5) {
+  const getLocation = async () => {
+    try {
+      console.log('📍 [WRITE] 위치 권한 요청 시작');
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        console.log('❌ [WRITE] 위치 권한이 거부됨');
+        setAddress('위치 권한이 필요합니다');
+        setIsLoadingLocation(false);
+        return;
+      }
+
+      console.log('✅ [WRITE] 위치 권한 허용됨');
+      console.log('📍 [WRITE] 현재 위치 가져오기 시작');
+
+      let currentLocation = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        timeout: 10000,
+        maximumAge: 300000, // 5분
+      });
+
+      console.log('📍 [WRITE] 위치 정보 획득:', {
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+        accuracy: currentLocation.coords.accuracy,
+      });
+
+      setLocation(currentLocation);
+
+      // 폼의 위치 정보 업데이트
       setForm((prev) => ({
         ...prev,
-        images: [
-          ...prev.images,
-          sampleImages[prev.images.length % sampleImages.length],
-        ],
+        location: {
+          lat: currentLocation.coords.latitude,
+          lng: currentLocation.coords.longitude,
+        },
       }));
+
+      // 주소로 변환
+      console.log('🏠 [WRITE] 주소 변환 시작');
+      const addresses = await Location.reverseGeocodeAsync(
+        {
+          latitude: currentLocation.coords.latitude,
+          longitude: currentLocation.coords.longitude,
+        },
+        {
+          useGoogleMaps: false,
+        }
+      );
+
+      if (addresses.length > 0) {
+        const addr = addresses[0];
+        const addressParts = [];
+
+        if (addr.city) addressParts.push(addr.city);
+        if (addr.district) addressParts.push(addr.district);
+        if (addr.street) addressParts.push(addr.street);
+
+        const formattedAddress =
+          addressParts.length > 0 ? addressParts.join(' ') : '주소 정보 없음';
+
+        console.log('🏠 [WRITE] 주소 변환 완료:', formattedAddress);
+        setAddress(formattedAddress);
+      } else {
+        console.log('⚠️ [WRITE] 주소 변환 실패');
+        setAddress('주소 정보를 가져올 수 없습니다');
+      }
+    } catch (error) {
+      console.error('❌ [WRITE] 위치 정보 가져오기 실패:', error);
+      setAddress('위치 정보를 가져올 수 없습니다');
+    } finally {
+      setIsLoadingLocation(false);
     }
   };
 
-  const removeImage = (index: number) => {
-    setForm((prev) => ({
-      ...prev,
-      images: prev.images.filter((_, i) => i !== index),
-    }));
+  const refreshLocation = async () => {
+    setIsLoadingLocation(true);
+    setAddress('위치 확인 중...');
+    await getLocation();
   };
 
   return (
@@ -134,7 +234,7 @@ export default function WriteScreen() {
         title="대여 글쓰기"
         right={
           <Button
-            title={loading ? "등록 중..." : "완료"}
+            title={loading ? '등록 중...' : '완료'}
             onPress={handleSubmit}
             variant="primary"
             size="small"
@@ -145,39 +245,12 @@ export default function WriteScreen() {
 
       <ScrollView style={styles.form}>
         {/* 이미지 업로드 */}
-        <View style={styles.section}>
-          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
-            사진 ({form.images.length}/5)
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.imageContainer}>
-              <TouchableOpacity
-                style={styles.addImageButton}
-                onPress={addImage}
-              >
-                <Camera size={24} color="#9CA3AF" />
-                <Text
-                  variant="body"
-                  weight="medium"
-                  style={styles.addImageText}
-                >
-                  사진 추가
-                </Text>
-              </TouchableOpacity>
-              {form.images.map((image, index) => (
-                <View key={index} style={styles.imageWrapper}>
-                  <Image source={{ uri: image }} style={styles.selectedImage} />
-                  <TouchableOpacity
-                    style={styles.removeImageButton}
-                    onPress={() => removeImage(index)}
-                  >
-                    <X size={16} color="white" />
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        </View>
+        <ImagePicker
+          images={form.images}
+          onImagesChange={handleImagesChange}
+          maxImages={5}
+          title="사진"
+        />
 
         {/* 제목 */}
         <View style={styles.section}>
@@ -289,6 +362,41 @@ export default function WriteScreen() {
             height={120}
           />
         </View>
+
+        {/* 위치 정보 */}
+        <View style={styles.section}>
+          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
+            위치 정보
+          </Text>
+          <View style={styles.locationContainer}>
+            <View style={styles.locationInfo}>
+              <MapPin size={20} color="#6B7280" />
+              <Text
+                variant="body"
+                style={[
+                  styles.locationText,
+                  { color: isLoadingLocation ? '#9CA3AF' : '#374151' },
+                ]}
+              >
+                {address}
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={styles.refreshButton}
+              onPress={refreshLocation}
+              disabled={isLoadingLocation}
+            >
+              <RefreshCw
+                size={18}
+                color={isLoadingLocation ? '#9CA3AF' : '#6B7280'}
+              />
+            </TouchableOpacity>
+          </View>
+          <Text variant="caption" color="secondary" style={styles.locationHint}>
+            현재 위치가 자동으로 설정됩니다. 새로고침 버튼으로 위치를 다시
+            가져올 수 있습니다.
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -309,48 +417,37 @@ const styles = StyleSheet.create({
   sectionTitle: {
     marginBottom: 12,
   },
-  imageContainer: {
-    flexDirection: 'row',
-  },
-  addImageButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#D1D5DB',
-    borderStyle: 'dashed',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 8,
-  },
-  addImageText: {
-    marginTop: 4,
-  },
-  imageWrapper: {
-    position: 'relative',
-    marginRight: 8,
-  },
-  selectedImage: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-  },
-  removeImageButton: {
-    position: 'absolute',
-    top: -8,
-    right: -8,
-    backgroundColor: '#EF4444',
-    borderRadius: 12,
-    width: 24,
-    height: 24,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   categoryContainer: {
     flexDirection: 'row',
     gap: 8,
   },
   categoryButton: {
     borderRadius: 20,
+  },
+  locationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  locationInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  locationText: {
+    marginLeft: 8,
+    flex: 1,
+  },
+  refreshButton: {
+    padding: 4,
+  },
+  locationHint: {
+    marginTop: 8,
+    lineHeight: 16,
   },
 });
