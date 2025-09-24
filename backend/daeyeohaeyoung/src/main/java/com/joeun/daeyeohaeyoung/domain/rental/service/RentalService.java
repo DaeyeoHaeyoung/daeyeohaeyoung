@@ -4,6 +4,12 @@ import com.joeun.daeyeohaeyoung.domain.crypto.entity.SignatureStatus;
 import com.joeun.daeyeohaeyoung.domain.crypto.service.UserPublicKeyService;
 import com.joeun.daeyeohaeyoung.domain.crypto.sign.ServerSigner;
 import com.joeun.daeyeohaeyoung.domain.crypto.verify.CryptoVerifier;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.FinAccount.AccountBalanceDto;
+import com.joeun.daeyeohaeyoung.domain.finance.exception.PaymentException;
+import com.joeun.daeyeohaeyoung.domain.finance.service.FinAccountService;
+import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.DbAccountResolver;
+import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.DbUserKeyResolver;
+import com.joeun.daeyeohaeyoung.domain.finance.web.PaymentErrCode;
 import com.joeun.daeyeohaeyoung.domain.item.entity.Item;
 import com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
@@ -29,9 +35,11 @@ import com.joeun.daeyeohaeyoung.global.util.TokenUtil;
 import com.joeun.daeyeohaeyoung.infra.S3.S3ImageMetaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
@@ -61,6 +69,9 @@ public class RentalService {
 
     private final S3ImageMetaService s3ImageMetaService;
     private final UserReliabilityService userReliabilityService;
+    private final FinAccountService finAccountService;
+    private final DbUserKeyResolver dbUserKeyResolver;
+    private final DbAccountResolver dbAccountResolver;
 
     // 1) QR 스캔 → PENDING_SIGN 생성 + 서명 업로드 presign 함께 응답
     @Transactional
@@ -89,6 +100,27 @@ public class RentalService {
         Long daily = item.getDailyRentAmount();
         Long late = item.getLateFeeAmt();
         Long comp = item.getDamageCompAmount();
+
+        //총 대여료 계산
+        LocalDate startDate = LocalDate.now(ZoneId.of("Asia/Seoul"));
+        long days = Math.max(1, ChronoUnit.DAYS.between(startDate, qr.getProposedDueAt()) + 1);
+
+        BigDecimal dailyAmount = BigDecimal.valueOf(daily); // daily: 일 대여료(원)
+        BigDecimal totalAmount = dailyAmount.multiply(BigDecimal.valueOf(days));
+
+        //통장 잔고 확인(대여료 총액과 비교)
+        String userKey = dbUserKeyResolver.resolve(renterId);
+        String accountNo = dbAccountResolver.resolveWithdrawalAccountNo(renterId);
+        AccountBalanceDto balResp = finAccountService.inquireBalance(userKey, accountNo);
+
+        if (balResp == null || balResp.getBalance() == null) {
+            throw new PaymentException(PaymentErrCode.BALANCE_INQUIRY_FAILED, HttpStatus.BAD_GATEWAY);
+        }
+
+        BigDecimal balance = balResp.getBalance();
+        if (balance.compareTo(totalAmount) < 0) {
+            throw new PaymentException(PaymentErrCode.INSUFFICIENT_BALANCE, HttpStatus.PAYMENT_REQUIRED);
+        }
 
         // 렌탈 생성 (PENDING_SIGN)
         Rental rental = Rental.builder()
