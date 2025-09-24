@@ -51,7 +51,10 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus.PENDING;
+import static com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus.POSTED;
 import static java.time.LocalTime.now;
+import static javax.management.remote.JMXConnectionNotification.FAILED;
 
 
 @Service
@@ -320,6 +323,9 @@ public class RentalService {
         LocalDate dueDate   = rental.getDueAt().toLocalDate();
         long days = Math.max(1, ChronoUnit.DAYS.between(startDate, dueDate) + 1);
         long total = days * rental.getDailyRentAmount();
+        if (total <= 0) {
+            throw new PaymentException(PaymentErrCode.INVALID_HOLD_AMOUNT, HttpStatus.BAD_REQUEST);
+        }
 
         rental.setStartAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
         rental.setTotalRentAmount(total);
@@ -337,8 +343,8 @@ public class RentalService {
             .build();
 
         CreateHoldResponse holdResp = paymentService.createHold(holdRequest);
-        if(holdResp.getData().getStatus().equals(LedgerStatus.FAILED)) {
-            // 예외 처리해주세요 지혜님
+        if (holdResp.getData().getStatus().equals(LedgerStatus.FAILED)) {
+            throw new PaymentException(PaymentErrCode.HOLD_FAILED, HttpStatus.BAD_GATEWAY);
         }
 
         var rcs = RentalContractSignature.builder()
@@ -385,5 +391,4 @@ public class RentalService {
     private static String randomChallenge() {
         return UUID.randomUUID().toString().replace("-", "");
     }
-
 }
