@@ -30,6 +30,7 @@ import AppText from '@/components/AppText';
 import ProfileSection from '@/components/ProfileSection';
 import { getItem, ItemResponse } from '@/api/itemApi';
 import { createChatRoom, getChatRooms } from '@/api/chatApi';
+import { getTimeAgo } from '@/utils/timeUtils';
 
 const Text = AppText;
 
@@ -186,7 +187,7 @@ export default function PostDetailScreen() {
           : [
               'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800',
             ],
-        timeAgo: '방금 전', // 기본값, 실제로는 시간 계산 필요
+        timeAgo: getTimeAgo(itemData.createdAt), // 실제 시간 계산
         description: itemData.description || '상세 설명이 없습니다.',
         category: '일반', // 기본값
         owner: {

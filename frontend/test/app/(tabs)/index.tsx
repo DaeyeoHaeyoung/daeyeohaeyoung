@@ -27,6 +27,7 @@ import {
   forceRegenerateKeys,
 } from '@/utils/crypto';
 import { registerPublicKey } from '@/api/signature';
+import { getTimeAgo } from '@/utils/timeUtils';
 
 const Text = AppText;
 
@@ -388,7 +389,7 @@ export default function HomeScreen() {
             image:
               item.imageUrl ||
               'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
-            timeAgo: '방금 전', // 실제로는 시간 계산 필요
+            timeAgo: getTimeAgo(item.createdAt), // 실제 시간 계산
             userId: item.ownerId.toString(),
           };
         })
