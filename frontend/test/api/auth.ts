@@ -45,12 +45,4 @@ export const refreshToken = async (refreshToken: string) => {
   return response.json();
 };
 
-// 로그아웃 API (토큰 수동 전달)
-export const logout = async (accessToken: string, refreshToken: string) => {
-  return deleteRequest('/v1/auth/logout', {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      refresh_token: refreshToken,
-    },
-  });
-};
+// 로그아웃 API는 authStore에서 직접 처리 (순환 참조 방지)

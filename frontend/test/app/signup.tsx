@@ -1,21 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   StyleSheet,
   TouchableOpacity,
   ScrollView,
   Alert,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, CheckCircle } from 'lucide-react-native';
+import {
+  ChevronLeft,
+  CheckCircle,
+  CreditCard,
+  Send,
+} from 'lucide-react-native';
 import { postRequest } from '@/api/requests';
 import { useAuth } from '@/stores/authStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  requestMicroDeposit,
+  verifyMicroDeposit,
+} from '@/api/bankVerification';
 // 전자서명 키 생성은 홈페이지에서 백그라운드로 처리
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
-import Stepper from '@/components/Stepper';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
@@ -28,16 +37,61 @@ export default function SignupScreen() {
   const [currentStep, setCurrentStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [tempToken, setTempToken] = useState<string | null>(null);
-  const totalSteps = 2; // 이메일, 전화번호만
+  const totalSteps = 4; // 이메일, 전화번호, 계좌등록, 1원송금인증
 
-  // 회원가입 폼 데이터 (사용자 입력값)
+  // 회원가입 폼 데이터 (기본값 설정)
   const [formData, setFormData] = useState({
-    email: '',
+    email: 'user22@ssafy.co.kr',
     phoneNumber: '',
-    accountNumber: '1234567890', // 계좌 관련은 더미 유지 (나중에 구현)
-    bankCode: '001',
+    accountNumber: '0017432703013317',
+    bankCode: '001', // 한국은행
+    accountHolderName: '',
     verificationCode: '123456',
+    depositVerificationCode: '', // 4자리 인증코드
   });
+
+  // 은행 목록
+  const bankList = [
+    { code: '001', name: '한국은행' },
+    { code: '002', name: '산업은행' },
+    { code: '003', name: '기업은행' },
+    { code: '004', name: '국민은행' },
+    { code: '007', name: '수협중앙회' },
+    { code: '008', name: '수출입은행' },
+    { code: '011', name: '농협은행' },
+    { code: '012', name: '지역농축협' },
+    { code: '020', name: '우리은행' },
+    { code: '023', name: 'SC제일은행' },
+    { code: '027', name: '한국씨티은행' },
+    { code: '031', name: '대구은행' },
+    { code: '032', name: '부산은행' },
+    { code: '034', name: '광주은행' },
+    { code: '035', name: '제주은행' },
+    { code: '037', name: '전북은행' },
+    { code: '039', name: '경남은행' },
+    { code: '045', name: '새마을금고' },
+    { code: '048', name: '신협' },
+    { code: '050', name: '상호저축은행' },
+    { code: '052', name: '모간스탠리은행' },
+    { code: '054', name: 'HSBC은행' },
+    { code: '055', name: '도이치은행' },
+    { code: '057', name: 'JP모간체이스은행' },
+    { code: '058', name: '미즈호은행' },
+    { code: '059', name: '미쓰비시도쿄UFJ은행' },
+    { code: '060', name: 'BOA은행' },
+    { code: '071', name: '우체국' },
+    { code: '081', name: 'KEB하나은행' },
+    { code: '088', name: '신한은행' },
+    { code: '089', name: '케이뱅크' },
+    { code: '090', name: '카카오뱅크' },
+    { code: '092', name: '토스뱅크' },
+  ];
+
+  const [isSendingDeposit, setIsSendingDeposit] = useState(false);
+  const [depositSent, setDepositSent] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState<
+    'pending' | 'verified' | 'failed'
+  >('pending');
 
   const steps = [
     {
@@ -47,17 +101,22 @@ export default function SignupScreen() {
     },
     {
       id: 2,
-      title: '전화번호 인증',
-      description: '본인 확인을 위한 전화번호 인증',
+      title: '전화번호 입력',
+      description: '전화번호를 입력해주세요',
     },
     {
       id: 3,
-      title: '전자서명 설정',
-      description: '안전한 거래를 위한 전자서명 키쌍 생성',
+      title: '계좌 등록',
+      description: '거래를 위한 본인 계좌를 등록해주세요',
+    },
+    {
+      id: 4,
+      title: '1원 송금 인증',
+      description: '"대여해영 OOOO"형태의\n4자리 번호를 입력해주세요',
     },
   ];
 
-  const stepNames = ['이메일', '전화번호'];
+  const stepNames = ['이메일', '전화번호', '계좌등록', '송금인증'];
 
   // temp_token 로드
   useEffect(() => {
@@ -115,11 +174,233 @@ export default function SignupScreen() {
       }
       value = formatted;
     }
+    // 계좌번호 숫자만 허용
+    else if (field === 'accountNumber') {
+      value = value.replace(/[^0-9]/g, '');
+    }
+    // 인증코드 4자리 숫자만 허용
+    else if (field === 'depositVerificationCode') {
+      value = value.replace(/[^0-9]/g, '').slice(0, 4); // 4자리로 제한
+    }
 
     setFormData((prev) => ({
       ...prev,
       [field]: value,
     }));
+  };
+
+  // 1원 송금 요청 함수
+  const handleSendDeposit = async () => {
+    try {
+      setIsSendingDeposit(true);
+
+      console.log('1원 송금 요청:', {
+        bankCode: formData.bankCode,
+        accountNumber: formData.accountNumber,
+        accountHolderName: formData.accountHolderName,
+        email: formData.email,
+      });
+
+      // 실제 API 호출
+      const response = await requestMicroDeposit(
+        formData.accountNumber,
+        formData.email
+      );
+
+      // API 응답 처리 (시연용으로 FAILED, PENDING도 성공으로 처리)
+      if (
+        response.data.status === 'SUCCESS' ||
+        response.data.status === 'COMPLETED' ||
+        response.data.status === 'FAILED' || // 시연용: 실패도 성공으로 처리
+        response.data.status === 'PENDING' // 시연용: 대기 상태도 성공으로 처리
+      ) {
+        setDepositSent(true);
+        const statusMessage =
+          response.data.status === 'FAILED'
+            ? '시연용으로 송금 처리되었습니다.'
+            : response.data.status === 'PENDING'
+            ? '1원 송금이 진행 중입니다.'
+            : '입력하신 계좌로 1원을 송금했습니다.';
+
+        Alert.alert(
+          '송금 완료',
+          `${statusMessage}\n계좌: ${response.data.accountNoMasked}\n다음 단계에서 검증을 진행해주세요.`,
+          [
+            {
+              text: '확인',
+              onPress: () => {
+                // 1원 송금 완료 후 Step4로 이동
+                setCurrentStep(4);
+              },
+            },
+          ]
+        );
+      } else {
+        // 송금 실패 처리
+        const errorMsg =
+          response.data.errorMessage || '알 수 없는 오류가 발생했습니다.';
+        Alert.alert(
+          '송금 실패',
+          `솨예: ${errorMsg}\n\n계좌 정보를 다시 확인해주세요.`,
+          [{ text: '확인' }]
+        );
+      }
+    } catch (error: any) {
+      console.error('1원 송금 실패:', error);
+
+      let errorMessage = '송금 요청 중 오류가 발생했습니다.';
+
+      // API 에러 메시지 추출
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.response?.data?.data?.errorMessage) {
+        errorMessage = error.response.data.data.errorMessage;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('송금 실패', `${errorMessage}\n\n다시 시도해주세요.`, [
+        { text: '확인' },
+      ]);
+    } finally {
+      setIsSendingDeposit(false);
+    }
+  };
+
+  // 계좌 조회 페이지로 이동
+  const handleAccountInquiry = () => {
+    router.push('/account-inquiry');
+  };
+
+  // 개별 입력 박스 포커스 관리
+  const [focusedIndex, setFocusedIndex] = useState(0);
+  const inputRefs = [
+    React.useRef<any>(null),
+    React.useRef<any>(null),
+    React.useRef<any>(null),
+    React.useRef<any>(null),
+  ];
+
+  // 개별 박스 입력 처리
+  const handleCodeInput = (value: string, index: number) => {
+    const currentCode = formData.depositVerificationCode.split('');
+
+    // 숫자만 허용
+    const numericValue = value.replace(/[^0-9]/g, '');
+    if (numericValue.length > 1) return; // 한 자리만 허용
+
+    currentCode[index] = numericValue;
+    const newCode = currentCode.join('');
+    updateFormData('depositVerificationCode', newCode);
+
+    // 입력 후 다음 칸으로 이동
+    if (numericValue && index < 3) {
+      setFocusedIndex(index + 1);
+      setTimeout(() => {
+        inputRefs[index + 1].current?.focus();
+      }, 50);
+    }
+
+    console.log('🔢 입력 상태:', {
+      index,
+      inputValue: numericValue,
+      currentCode,
+      newCode,
+      codeLength: newCode.length,
+    });
+  };
+
+  // 백스페이스 처리
+  const handleCodeKeyPress = (key: string, index: number) => {
+    if (key === 'Backspace') {
+      const currentCode = formData.depositVerificationCode.split('');
+
+      if (currentCode[index]) {
+        // 현재 칸에 값이 있으면 삭제
+        currentCode[index] = '';
+      } else if (index > 0) {
+        // 현재 칸이 비어있으면 이전 칸으로 이동하고 삭제
+        currentCode[index - 1] = '';
+        setFocusedIndex(index - 1);
+        setTimeout(() => {
+          inputRefs[index - 1].current?.focus();
+        }, 50);
+      }
+
+      const newCode = currentCode.join('');
+      updateFormData('depositVerificationCode', newCode);
+    }
+  };
+
+  // 1원 송금 검증 함수
+  const handleVerification = async () => {
+    // 4자리가 모두 입력되었는지 확인
+    if (formData.depositVerificationCode.length !== 4) {
+      console.log('❌ 검증 실패: 4자리가 모두 입력되지 않음', {
+        currentLength: formData.depositVerificationCode.length,
+        code: formData.depositVerificationCode,
+      });
+      Alert.alert('입력 오류', '4자리 인증코드를 모두 입력해주세요.');
+      return;
+    }
+
+    try {
+      console.log('검증 요청:', {
+        accountNo: formData.accountNumber,
+        email: formData.email,
+        authCode: formData.depositVerificationCode,
+      });
+
+      // 실제 검증 API 호출
+      const response = await verifyMicroDeposit(
+        formData.accountNumber,
+        formData.email,
+        formData.depositVerificationCode
+      );
+
+      // API 응답 처리
+      if (
+        response.data.status === 'SUCCESS' ||
+        response.data.status === 'COMPLETED' ||
+        response.data.status === 'VERIFIED'
+      ) {
+        setVerificationStatus('verified');
+        Alert.alert(
+          '검증 완료',
+          '인증코드 검증이 완료되었습니다!\n회원가입을 진행합니다.',
+          [
+            {
+              text: '확인',
+              onPress: () => {
+                // 검증 완료 후 회원가입 진행
+                handleSignupSubmit();
+              },
+            },
+          ]
+        );
+      } else {
+        setVerificationStatus('failed');
+        const errorMsg =
+          response.data.errorMessage || '인증코드가 일치하지 않습니다.';
+        Alert.alert('검증 실패', errorMsg);
+      }
+    } catch (error: any) {
+      console.error('검증 실패:', error);
+      setVerificationStatus('failed');
+
+      let errorMessage = '검증 요청 중 오류가 발생했습니다.';
+
+      // API 에러 메시지 추출
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.response?.data?.data?.errorMessage) {
+        errorMessage = error.response.data.data.errorMessage;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+
+      Alert.alert('검증 실패', `${errorMessage}\n\n다시 시도해주세요.`);
+    }
   };
 
   const handleNext = async () => {
@@ -142,6 +423,30 @@ export default function SignupScreen() {
         Alert.alert('입력 오류', '올바른 전화번호를 입력해주세요.');
         return;
       }
+    } else if (currentStep === 3) {
+      if (!formData.bankCode) {
+        Alert.alert('입력 오류', '은행을 선택해주세요.');
+        return;
+      }
+      if (!formData.accountNumber.trim()) {
+        Alert.alert('입력 오류', '계좌번호를 입력해주세요.');
+        return;
+      }
+      if (!formData.accountHolderName.trim()) {
+        Alert.alert('입력 오류', '예금주명을 입력해주세요.');
+        return;
+      }
+      // Step3 완료 시 1원 송금 실행
+      await handleSendDeposit();
+      return; // 1원 송금 완료 후 자동으로 Step4로 이동
+    } else if (currentStep === 4) {
+      if (verificationStatus !== 'verified') {
+        Alert.alert('인증 오류', '먼저 1원 송금 검증을 완료해주세요.');
+        return;
+      }
+      // Step 4에서 검증 완료 후 회원가입 진행
+      await handleSignupSubmit();
+      return;
     }
 
     if (currentStep < totalSteps) {
@@ -231,16 +536,16 @@ export default function SignupScreen() {
 
       // 회원가입 성공 시 토큰 저장 (응답에 토큰이 포함된 경우)
       console.log('🔍 [SIGNUP] 응답 토큰 확인:', {
-        hasAccessToken: !!response.accessToken,
-        hasRefreshToken: !!response.refreshToken,
-        accessToken: response.accessToken
-          ? `${response.accessToken.substring(0, 10)}...`
+        hasAccessToken: !!response.data.accessToken,
+        hasRefreshToken: !!response.data.refreshToken,
+        accessToken: response.data.accessToken
+          ? `${response.data.accessToken.substring(0, 10)}...`
           : 'None',
       });
 
-      if (response.accessToken && response.refreshToken) {
+      if (response.data.accessToken && response.data.refreshToken) {
         console.log('✅ [SIGNUP] 토큰 저장 중...');
-        login(response.accessToken, response.refreshToken);
+        login(response.data.accessToken, response.data.refreshToken);
         console.log('✅ [SIGNUP] 토큰 저장 완료');
 
         // 잠시 대기하여 authStore 상태 업데이트 완료 보장
@@ -334,10 +639,6 @@ export default function SignupScreen() {
       case 1:
         return (
           <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>이메일 주소를 입력해주세요</Text>
-            <Text style={styles.stepDescription}>
-              로그인 시 사용할 이메일 주소를 입력해주세요
-            </Text>
             <Input
               placeholder="example@email.com"
               variant="filled"
@@ -346,18 +647,13 @@ export default function SignupScreen() {
               onChangeText={(text) => updateFormData('email', text)}
             />
             <Text style={styles.helperText}>
-              • 올바른 이메일 형식으로 입력해주세요{'\n'}• 이메일 인증 메일이
-              발송됩니다
+              • 올바른 이메일 형식으로 입력해주세요
             </Text>
           </View>
         );
       case 2:
         return (
           <View style={styles.stepContent}>
-            <Text style={styles.stepTitle}>전화번호를 입력해주세요</Text>
-            <Text style={styles.stepDescription}>
-              본인 확인을 위한 휴대폰 번호를 입력해주세요
-            </Text>
             <Input
               placeholder="010-1234-5678"
               variant="filled"
@@ -365,27 +661,177 @@ export default function SignupScreen() {
               value={formData.phoneNumber}
               onChangeText={(text) => updateFormData('phoneNumber', text)}
             />
-            <Button
-              title="인증번호 발송"
-              onPress={() => {
-                // TODO: 인증번호 발송 API 호출
-                console.log('인증번호 발송:', formData.phoneNumber);
-              }}
-              variant="primary"
-              size="small"
-              fullWidth
-            />
-            <Input
-              placeholder="인증번호 6자리"
-              variant="filled"
-              keyboardType="numeric"
-              maxLength={6}
-              value={formData.verificationCode}
-              onChangeText={(text) => updateFormData('verificationCode', text)}
-            />
+
             <Text style={styles.helperText}>
-              • SMS로 인증번호가 발송됩니다{'\n'}• 3분 내에 입력해주세요
+              • 본인 명의의 전화번호를 입력해주세요
             </Text>
+          </View>
+        );
+      case 3:
+        return (
+          <View style={styles.stepContent}>
+            {/* 은행 선택 */}
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>은행</Text>
+              <TouchableOpacity
+                style={styles.bankSelector}
+                onPress={() => {
+                  // TODO: 은행 선택 모달 열기
+                  Alert.alert(
+                    '은행 선택',
+                    '은행 선택 모달이 여에 만들어질 예정입니다.\n현재는 한국은행이 기본 선택됩니다.',
+                    [
+                      {
+                        text: '확인',
+                        onPress: () => updateFormData('bankCode', '001'),
+                      },
+                    ]
+                  );
+                }}
+              >
+                <CreditCard size={20} color="#666666" />
+                <Text style={styles.bankSelectorText}>
+                  {formData.bankCode
+                    ? bankList.find((bank) => bank.code === formData.bankCode)
+                        ?.name || '은행 선택'
+                    : '은행을 선택해주세요'}
+                </Text>
+                <ChevronLeft
+                  size={20}
+                  color="#666666"
+                  style={{ transform: [{ rotate: '180deg' }] }}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* 계좌번호 */}
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>계좌번호</Text>
+              <Input
+                placeholder="계좌번호를 입력해주세요"
+                variant="filled"
+                keyboardType="numeric"
+                value={formData.accountNumber}
+                onChangeText={(text) => updateFormData('accountNumber', text)}
+              />
+            </View>
+
+            {/* 예금주명 */}
+            <View style={styles.inputContainer}>
+              <Text style={styles.inputLabel}>예금주명</Text>
+              <Input
+                placeholder="예금주명을 입력해주세요"
+                variant="filled"
+                value={formData.accountHolderName}
+                onChangeText={(text) =>
+                  updateFormData('accountHolderName', text)
+                }
+              />
+            </View>
+
+            <Text style={styles.helperText}>
+              • 본인 명의의 계좌만 등록 가능합니다{'\n'}• 입력한 정보는 1원 송금
+              인증에 사용됩니다
+            </Text>
+          </View>
+        );
+      case 4:
+        return (
+          <View style={styles.stepContent}>
+            {/* 인증코드 입력 */}
+            <View style={styles.verificationSection}>
+              <Text style={styles.verificationLabel}>인증코드 4자리</Text>
+
+              <View style={styles.codeInputContainer}>
+                {[0, 1, 2, 3].map((index) => (
+                  <TextInput
+                    key={index}
+                    ref={inputRefs[index]}
+                    style={[
+                      styles.codeBox,
+                      focusedIndex === index && styles.codeBoxFocused,
+                    ]}
+                    value={formData.depositVerificationCode[index] || ''}
+                    onChangeText={(text) => handleCodeInput(text, index)}
+                    onKeyPress={({ nativeEvent }) =>
+                      handleCodeKeyPress(nativeEvent.key, index)
+                    }
+                    onFocus={() => setFocusedIndex(index)}
+                    keyboardType="numeric"
+                    maxLength={1}
+                    textAlign="center"
+                    returnKeyType="next"
+                    blurOnSubmit={false}
+                  />
+                ))}
+              </View>
+
+              <Button
+                title={
+                  verificationStatus === 'verified' ? '검증 완료됨' : '검증하기'
+                }
+                onPress={handleVerification}
+                variant={
+                  verificationStatus === 'verified' ? 'secondary' : 'primary'
+                }
+                size="large"
+                fullWidth
+                disabled={
+                  formData.depositVerificationCode.length !== 4 ||
+                  verificationStatus === 'verified'
+                }
+                icon={
+                  verificationStatus === 'verified' ? CheckCircle : undefined
+                }
+                iconColor={
+                  verificationStatus === 'verified' ? Colors.primary : undefined
+                }
+                iconSize={20}
+                style={styles.verificationButton}
+              />
+            </View>
+
+            {/* 계좌 정보 - 검증 버튼 아래로 이동 */}
+            <View style={styles.accountSection}>
+              <View style={styles.accountHeader}>
+                <CreditCard size={20} color={Colors.primary} />
+                <Text style={styles.accountHeaderText}>등록된 계좌</Text>
+              </View>
+              <View style={styles.accountDetails}>
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountLabel}>예금주</Text>
+                  <Text style={styles.accountValue}>
+                    {formData.accountHolderName}
+                  </Text>
+                </View>
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountLabel}>계좌번호</Text>
+                  <Text style={styles.accountValue}>
+                    {formData.accountNumber}
+                  </Text>
+                </View>
+                <View style={styles.accountRow}>
+                  <Text style={styles.accountLabel}>은행</Text>
+                  <Text style={styles.accountValue}>
+                    {
+                      bankList.find((bank) => bank.code === formData.bankCode)
+                        ?.name
+                    }
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* 계좌 조회 버튼 */}
+            <TouchableOpacity
+              style={styles.accountInquiryButton}
+              onPress={handleAccountInquiry}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.accountInquiryButtonText}>
+                📊 계좌 조회 보기
+              </Text>
+            </TouchableOpacity>
           </View>
         );
       default:
@@ -404,40 +850,49 @@ export default function SignupScreen() {
         }
       />
 
-      {/* 진행률 */}
-      <Stepper steps={stepNames} currentStep={currentStep - 1} />
+      {/* 통합된 스크롤뷰 - 스텝 정보와 콘텐츠를 함께 */}
+      <ScrollView
+        style={styles.scrollContainer}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 단계 정보 */}
+        <View style={styles.stepInfoInline}>
+          <Text style={styles.stepNumber}>STEP {currentStep}</Text>
+          <Text style={styles.stepTitleMain}>
+            {steps[currentStep - 1].title}
+          </Text>
+          <Text style={styles.stepDescriptionMain}>
+            {steps[currentStep - 1].description}
+          </Text>
+        </View>
 
-      {/* 단계 정보 */}
-      <View style={styles.stepInfo}>
-        <Text style={styles.stepNumber}>STEP {currentStep}</Text>
-        <Text style={styles.stepTitleMain}>{steps[currentStep - 1].title}</Text>
-        <Text style={styles.stepDescriptionMain}>
-          {steps[currentStep - 1].description}
-        </Text>
-      </View>
-
-      {/* 컨텐츠 */}
-      <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        {renderStepContent()}
+        {/* 컨텐츠 */}
+        <View style={styles.contentInline}>{renderStepContent()}</View>
       </ScrollView>
 
-      {/* 하단 버튼 */}
-      <View style={styles.bottomContainer}>
-        <Button
-          title={
-            isLoading
-              ? '처리 중...'
-              : currentStep === totalSteps
-              ? '회원가입 완료'
-              : '다음'
-          }
-          onPress={handleNext}
-          variant="primary"
-          size="large"
-          fullWidth
-          disabled={isLoading}
-        />
-      </View>
+      {/* 하단 버튼 - Step 4에서는 검증 완료 후에만 표시 */}
+      {(currentStep !== 4 || verificationStatus === 'verified') && (
+        <View style={styles.bottomContainer}>
+          <Button
+            title={
+              isLoading
+                ? '처리 중...'
+                : currentStep === 3
+                ? '1원 송금 요청'
+                : currentStep === 4 && verificationStatus === 'verified'
+                ? '회원가입 완료'
+                : currentStep === totalSteps
+                ? '검증 완료 필요'
+                : '다음'
+            }
+            onPress={handleNext}
+            variant="primary"
+            size="large"
+            fullWidth
+            disabled={isLoading}
+          />
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -450,9 +905,13 @@ const styles = StyleSheet.create({
   backButton: {
     padding: 8,
   },
-  stepInfo: {
+  scrollContainer: {
+    flex: 1,
+  },
+  stepInfoInline: {
     paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingTop: 20,
+    paddingBottom: 32,
   },
   stepNumber: {
     fontSize: 12,
@@ -471,9 +930,9 @@ const styles = StyleSheet.create({
     color: '#666666',
     lineHeight: 24,
   },
-  content: {
-    flex: 1,
+  contentInline: {
     paddingHorizontal: 20,
+    paddingBottom: 40,
   },
   stepContent: {
     paddingBottom: 40,
@@ -582,5 +1041,224 @@ const styles = StyleSheet.create({
     color: '#1E40AF',
     marginLeft: 8,
     flex: 1,
+  },
+  // 계좌 등록 관련 스타일
+  inputContainer: {
+    marginBottom: 16,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  bankSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  bankSelectorText: {
+    flex: 1,
+    fontSize: 16,
+    color: '#333333',
+    marginLeft: 12,
+  },
+  // 계좌 정보 카드 스타일
+  accountInfoCard: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 16,
+    padding: 20,
+    marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  accountInfoHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  accountInfoTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginLeft: 8,
+  },
+  accountInfoContent: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  accountInfoLabel: {
+    fontSize: 14,
+    color: '#666666',
+    flex: 1,
+  },
+  accountInfoValue: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#333333',
+    flex: 2,
+    textAlign: 'right',
+  },
+  // 계좌 조회 버튼 스타일 - 기본적이고 반투명한 형태
+  accountInquiryButton: {
+    backgroundColor: 'rgba(0, 0, 0, 0.05)',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 0, 0, 0.1)',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    marginTop: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  accountInquiryButtonText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#666666',
+    textAlign: 'center',
+  },
+  // 검증 상태 메시지 스타일
+  successMessage: {
+    backgroundColor: '#F0FDF4',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: '#22C55E',
+    alignItems: 'center',
+  },
+  successText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#16A34A',
+  },
+  errorMessage: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 16,
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    alignItems: 'center',
+  },
+  errorText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#DC2626',
+  },
+  // 인증코드 입력 스타일
+  authCodeInput: {
+    textAlign: 'center',
+    fontSize: 24,
+    fontWeight: '700',
+    letterSpacing: 8,
+  },
+  authCodeHelper: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    marginTop: 8,
+  },
+  // 새로운 깔끔한 스타일들
+  depositNotification: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 24,
+    borderLeftWidth: 4,
+    borderLeftColor: Colors.primary,
+  },
+  depositTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 8,
+  },
+  depositDescription: {
+    fontSize: 14,
+    color: '#666666',
+    lineHeight: 20,
+  },
+  accountSection: {
+    marginBottom: 32,
+  },
+  accountHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  accountHeaderText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginLeft: 8,
+  },
+  accountDetails: {
+    backgroundColor: '#F8F9FA',
+    borderRadius: 12,
+    padding: 16,
+  },
+  accountRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  accountLabel: {
+    fontSize: 14,
+    color: '#666666',
+  },
+  accountValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#333333',
+  },
+  verificationSection: {
+    marginBottom: 24,
+  },
+  verificationLabel: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333333',
+    marginBottom: 20,
+    textAlign: 'center',
+  },
+  codeInputContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginBottom: 32,
+    gap: 12,
+  },
+  codeBox: {
+    width: 48,
+    height: 56,
+    borderWidth: 2,
+    borderColor: '#E5E7EB',
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '700',
+    color: '#333333',
+    textAlign: 'center',
+  },
+  codeBoxFocused: {
+    borderColor: Colors.primary,
+    backgroundColor: '#F8FAFF',
+  },
+  guidanceText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    lineHeight: 16,
+    marginBottom: 24,
+  },
+  verificationButton: {
+    marginTop: 8,
   },
 });

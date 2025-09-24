@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteKeyPair } from '@/utils/crypto';
-import { logout as logoutAPI } from '@/api/auth';
+import config from '@/config/environment';
 
 export interface AuthState {
   isAuthenticated: boolean;
@@ -55,8 +55,22 @@ export const useAuthStore = create<AuthState>()(
         try {
           if (currentAccessToken) {
             console.log('🌐 [LOGOUT] 서버 로그아웃 API 호출 시작');
-            await logoutAPI(currentAccessToken, currentRefreshToken || '');
-            console.log('✅ [LOGOUT] 서버 로그아웃 성공');
+
+            // 직접 fetch를 사용하여 순환 참조 방지
+            const response = await fetch(`${config.apiUrl}/v1/auth/logout`, {
+              method: 'DELETE',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${currentAccessToken}`,
+                refresh_token: currentRefreshToken || '',
+              },
+            });
+
+            if (response.ok) {
+              console.log('✅ [LOGOUT] 서버 로그아웃 성공');
+            } else {
+              console.warn('⚠️ [LOGOUT] 서버 로그아웃 실패:', response.status);
+            }
           } else {
             console.log('⚠️ [LOGOUT] 토큰이 없어서 서버 로그아웃 건너뜀');
           }
