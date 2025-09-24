@@ -92,6 +92,13 @@ export default function QRPaymentScreen() {
 
   const signatureRef = useRef<any>(null);
 
+  // QR 자동 생성 useEffect (컴포넌트 최상위 레벨에 배치)
+  React.useEffect(() => {
+    if (step === 'qr-generate' && !qrToken && !isLoading) {
+      generateQR();
+    }
+  }, [step, qrToken, isLoading]);
+
   // 날짜 선택기 핸들러
   const handleDateChange = (event: any, selectedDate?: Date) => {
     setShowDatePicker(Platform.OS === 'ios');
@@ -149,22 +156,7 @@ export default function QRPaymentScreen() {
       setIsLoading(true);
       console.log('🔐 [QR-PAYMENT] QR 생성 시작');
 
-      // 1. 계약 초안 작성
-      const contractData = {
-        itemId: parseInt(rentalData.itemId),
-        dueAt: new Date(rentalData.returnDate).toISOString(),
-        dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
-        lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
-        damageCompAmount: 300000, // 기본값
-      };
-
-      console.log('📝 [QR-PAYMENT] 계약 초안 작성:', contractData);
-      const draftResponse = await draftContract(contractData);
-      const newRentalId = draftResponse.data.rentalId;
-      setRentalId(newRentalId);
-      console.log('✅ [QR-PAYMENT] 계약 초안 생성 완료:', newRentalId);
-
-      // 2. QR 발급
+      // QR 발급 (드래프트 과정 생략하고 바로 QR 생성)
       const qrData = {
         itemId: parseInt(rentalData.itemId),
         proposedDueAt: new Date(rentalData.returnDate).toISOString(),
@@ -261,11 +253,6 @@ export default function QRPaymentScreen() {
 
   // QR 생성 단계 (바로 QR 표시)
   const renderQRGenerateStep = () => {
-    // QR이 생성되지 않았으면 자동으로 생성
-    if (!qrToken) {
-      generateQR();
-    }
-
     return (
       <ScrollView
         style={styles.scrollContainer}

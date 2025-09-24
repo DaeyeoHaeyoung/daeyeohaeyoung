@@ -12,12 +12,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import { Send, QrCode } from 'lucide-react-native';
+import { Send, QrCode, Camera } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
 import { useAuth } from '@/stores/authStore';
 import { ComponentColors } from '@/constants/Theme';
 import Header from '@/components/Header';
 import Input from '@/components/Input';
+import QRScanner from '@/components/QRScanner';
 import AppText from '@/components/AppText';
 import {
   getChatMessages,
@@ -326,6 +327,7 @@ export default function ChatRoomScreen() {
   const [chatRoom, setChatRoom] = useState<ChatRoomData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showQRScanner, setShowQRScanner] = useState(false);
   const flatListRef = useRef<FlatList>(null);
 
   const chatRoomId = parseInt(id as string);
@@ -866,17 +868,54 @@ export default function ChatRoomScreen() {
 
   // QR 스캔 핸들러 (구매자용)
   const handleQRScan = () => {
-    // QR 스캔 시뮬레이션 - 구매자용 페이지로 이동
-    router.push({
-      pathname: '/qr-rental',
-      params: {
-        postId: postId,
-        itemTitle: chatRoom?.itemTitle || itemTitle,
-        itemImage: chatRoom?.itemImage || itemImage,
-        ownerName: chatRoom?.otherUser.name || ownerName,
-        chatRoomId: id,
-      },
-    });
+    console.log('📱 [CHAT] QR 스캔 버튼 클릭 - 카메라 열기');
+    setShowQRScanner(true);
+  };
+
+  // QR 스캔 성공 핸들러
+  const handleQRScanSuccess = (qrData: string) => {
+    console.log('✅ [CHAT] QR 스캔 성공:', qrData);
+
+    // QR 데이터에서 토큰 추출 (daeyo://qr?token=xxx 형태)
+    try {
+      const url = new URL(qrData);
+      if (url.protocol === 'daeyo:' && url.pathname === '//qr') {
+        const token = url.searchParams.get('token');
+        if (token) {
+          console.log('📱 [CHAT] QR 토큰 추출 성공:', token);
+
+          // QR 렌탈 페이지로 이동 (토큰과 함께)
+          router.push({
+            pathname: '/qr-rental',
+            params: {
+              qrToken: token,
+              postId: postId,
+              itemTitle: chatRoom?.itemTitle || itemTitle,
+              itemImage: chatRoom?.itemImage || itemImage,
+              ownerName: chatRoom?.otherUser.name || ownerName,
+              chatRoomId: id,
+            },
+          });
+        } else {
+          throw new Error('토큰이 없습니다');
+        }
+      } else {
+        throw new Error('잘못된 QR 형식입니다');
+      }
+    } catch (error) {
+      console.error('❌ [CHAT] QR 데이터 파싱 실패:', error);
+      Alert.alert(
+        'QR 스캔 실패',
+        '유효하지 않은 QR 코드입니다. 올바른 대여 QR 코드를 스캔해주세요.',
+        [{ text: '확인' }]
+      );
+    }
+  };
+
+  // QR 스캐너 닫기 핸들러
+  const handleQRScannerClose = () => {
+    console.log('📱 [CHAT] QR 스캐너 닫기');
+    setShowQRScanner(false);
   };
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
@@ -1061,12 +1100,12 @@ export default function ChatRoomScreen() {
               />
             </TouchableOpacity>
           ) : (
-            // 영희(구매자) - QR 스캔 버튼
+            // 영희(구매자) - QR 스캔 버튼 (카메라 아이콘)
             <TouchableOpacity
               style={styles.qrScanButton}
               onPress={handleQRScan}
             >
-              <QrCode size={20} color={ComponentColors.button.secondary} />
+              <Camera size={20} color={ComponentColors.button.secondary} />
             </TouchableOpacity>
           )}
           <Input
@@ -1099,6 +1138,15 @@ export default function ChatRoomScreen() {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {/* QR 스캐너 모달 */}
+      <QRScanner
+        visible={showQRScanner}
+        onClose={handleQRScannerClose}
+        onScan={handleQRScanSuccess}
+        title="대여 QR 스캔"
+        subtitle="판매자가 생성한 QR 코드를 스캔해주세요"
+      />
     </SafeAreaView>
   );
 }

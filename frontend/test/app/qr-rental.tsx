@@ -60,6 +60,7 @@ export default function QRRentalScreen() {
     itemImage,
     ownerName,
     chatRoomId,
+    qrToken, // QR 스캔으로 받은 토큰
     qrData,
     scannedItemId,
     scannedReturnDate,
@@ -219,7 +220,7 @@ export default function QRRentalScreen() {
           console.log('✅ [QR-RENTAL] 서명 이미지 업로드 완료');
         } catch (uploadError) {
           console.warn('⚠️ [QR-RENTAL] 이미지 업로드 실패:', uploadError);
-          uploadedImageKey = undefined; // 이미지 없이 진행
+          uploadedImageKey = ''; // 이미지 없이 진행
         }
       }
 
