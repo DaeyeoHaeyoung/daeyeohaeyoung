@@ -55,5 +55,7 @@ export default ({ config }) => ({
     apiBaseUrl: process.env.API_BASE_URL || 'http://j13b208.p.ssafy.io:8082',
     apiUrl: process.env.API_URL || 'http://j13b208.p.ssafy.io:8082/api',
     environment: process.env.NODE_ENV || 'development',
+    bankUserKey:
+      process.env.BANK_USER_KEY || '2684d655-d353-4a87-89f2-e0008db2adc9', // 은행 API 사용자 키
   },
 });
