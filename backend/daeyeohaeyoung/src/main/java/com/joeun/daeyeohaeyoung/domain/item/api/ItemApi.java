@@ -77,7 +77,9 @@ public interface ItemApi {
                           "lat": 37.5665,
                           "lng": 126.9780
                         },
-                        "createdAt": "2025-09-11T10:00:00Z"
+                        "createdAt": "2025-09-11T10:00:00Z",
+                        "ownerName": "홍길동",
+                        "ownerReliabilityTemp": 36.5
                       }
                     }
                     """
@@ -129,7 +131,9 @@ public interface ItemApi {
                           "lat": 37.5665,
                           "lng": 126.9780
                         },
-                        "createdAt": "2025-09-11T10:00:00Z"
+                        "createdAt": "2025-09-11T10:00:00Z",
+                        "ownerName": "홍길동",
+                        "ownerReliabilityTemp": 36.5
                       }
                     }
                     """
@@ -203,7 +207,9 @@ public interface ItemApi {
                           "lat": 37.5651,
                           "lng": 126.9895
                         },
-                        "updatedAt": "2025-09-12T10:00:00Z"
+                        "updatedAt": "2025-09-12T10:00:00Z",
+                        "ownerName": "홍길동",
+                        "ownerReliabilityTemp": 36.5
                       }
                     }
                     """

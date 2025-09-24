@@ -3,8 +3,10 @@ package com.joeun.daeyeohaeyoung.domain.user.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 
+import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(
@@ -18,6 +20,7 @@ import lombok.Getter;
     }
 )
 @Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserReliability {
 
   @Id

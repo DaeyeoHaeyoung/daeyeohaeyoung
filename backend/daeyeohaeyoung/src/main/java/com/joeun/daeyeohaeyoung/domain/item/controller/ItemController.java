@@ -25,22 +25,20 @@ public class ItemController implements ItemApi {
     @Override
     @PostMapping
     public ApiResponse<ItemResponse> createItem(
-            @Valid @RequestBody ItemCreateRequest req, @AuthenticationPrincipal CustomUserDetails userDetails
+            @Valid @RequestBody ItemCreateRequest req,
+            @AuthenticationPrincipal CustomUserDetails userDetails
             ) {
         Long userId = userDetails.getId();
         ItemResponse data = itemService.create(userId, req);
         return ApiResponse.ok(ItemCode.CREATE_ITEM, data);
     }
 
-//    @Override
-//    @GetMapping("/{id}")
-//    public ApiResponse<ItemResponse> getItem(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails userDetails) {
-//        return ApiResponse.ok(ItemCode.DETAIL_ITEM,itemService.get(id, userDetails.getId()));
-//    }
-
     @GetMapping("/{id}")
-    public ApiResponse<ItemResponse> getItem(@PathVariable Long id, @AuthenticationPrincipal CustomUserDetails userDetails) {
-        return ApiResponse.ok(ItemCode.DETAIL_ITEM,itemService.get(id, userDetails.getId()));
+    public ApiResponse<ItemResponse> getItem(@PathVariable Long id,
+                                             @AuthenticationPrincipal CustomUserDetails userDetails
+                                             ) {
+        Long userId = userDetails.getId();
+        return ApiResponse.ok(ItemCode.DETAIL_ITEM,itemService.get(id, userId));
     }
 
     @GetMapping
