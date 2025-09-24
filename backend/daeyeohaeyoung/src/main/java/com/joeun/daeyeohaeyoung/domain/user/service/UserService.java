@@ -2,6 +2,9 @@ package com.joeun.daeyeohaeyoung.domain.user.service;
 
 import com.joeun.daeyeohaeyoung.domain.auth.entity.UserOAuth;
 import com.joeun.daeyeohaeyoung.domain.auth.repository.UserOAuthRepository;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.UserKeyLookUp.UserKeyLookupRequest;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.UserKeyLookUp.UserKeyLookupResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.service.UserKeyLookupService;
 import com.joeun.daeyeohaeyoung.domain.user.dto.RegistUserTempDto;
 import com.joeun.daeyeohaeyoung.domain.user.dto.request.UserProfileCreateRequest;
 import com.joeun.daeyeohaeyoung.domain.user.dto.request.UserProfileEditRequest;
@@ -9,6 +12,7 @@ import com.joeun.daeyeohaeyoung.domain.user.dto.response.UserResponse;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.ValidEmailResponse;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.domain.user.entity.UserRole;
+import com.joeun.daeyeohaeyoung.domain.user.repository.UserReliabilityRepository;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserTempRedisRepository;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +28,8 @@ public class UserService {
     private final UserRepository userRepository;
     private final UserOAuthRepository userOAuthRepository;
     private final UserTempRedisRepository userTempRedisRepository;
+    private final UserKeyLookupService userKeyLookupService;
+    private final UserReliabilityService userReliabilityService;
 
     @Transactional(readOnly = true)
     public Optional<User> findById(Long userId) {
@@ -45,22 +51,29 @@ public class UserService {
         if (dto == null) {
             throw new IllegalStateException("Temporary user not found");
         }
+
+        UserKeyLookupRequest userKeyReq = new UserKeyLookupRequest(request.email());
+        UserKeyLookupResponse userKeyResp = userKeyLookupService.lookup(userKeyReq);
+        String userKey = userKeyResp.getUserKey();
+
         User user = User.builder()
-                .name(dto.name())
-                .email(request.email())
-                .profileImage(dto.profileImage())
-                .role(UserRole.USER)
-                .phoneNumber(request.phoneNumber())
-                .build();
+            .name(dto.name())
+            .email(request.email())
+            .profileImage(dto.profileImage())
+            .role(UserRole.USER)
+            .phoneNumber(request.phoneNumber())
+            .userKey(userKey)
+            .build();
 
         UserOAuth userOAuth = UserOAuth.builder()
-                .sub(dto.sub())
-                .provider(dto.provider())
-                .user(user)
-                .build();
+            .sub(dto.sub())
+            .provider(dto.provider())
+            .user(user)
+            .build();
 
         user = userRepository.save(user);
         userOAuthRepository.save(userOAuth);
+        userReliabilityService.ensureCreated(user.getId());
 
         return user.getId();
     }

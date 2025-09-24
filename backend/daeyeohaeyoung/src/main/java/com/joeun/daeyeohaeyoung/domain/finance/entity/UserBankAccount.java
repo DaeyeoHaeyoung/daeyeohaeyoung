@@ -30,8 +30,4 @@ public class UserBankAccount {
   @Column(nullable = false, length = 50)
   private String accountNo;
 
-  /** SSAFY 발급 사용자 키 */
-  @Column(length = 64)
-  private String userKey;
-
 }
