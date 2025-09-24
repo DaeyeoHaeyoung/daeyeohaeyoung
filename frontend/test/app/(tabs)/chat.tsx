@@ -18,6 +18,7 @@ import { useUser } from '@/stores/userStore';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import { useImageUrl } from '@/hooks/useImageUrl';
 import {
   getChatRooms,
   getAllUserChatRooms,
@@ -40,6 +41,11 @@ function SwipeableChatItem({
 }: SwipeableChatItemProps) {
   const translateX = new Animated.Value(0);
   const [isSwipeOpen, setIsSwipeOpen] = useState(false);
+
+  // 아이템 이미지 URL 발급
+  const { imageUrl: itemImageUrl, loading: imageLoading } = useImageUrl(
+    chat.itemImageUrl
+  );
 
   const onGestureEvent = Animated.event(
     [{ nativeEvent: { translationX: translateX } }],
@@ -109,25 +115,40 @@ function SwipeableChatItem({
               }
             }}
           >
-            {/* 물품 이미지 */}
-            <Image
-              source={{ uri: chat.itemImageUrl }}
-              style={styles.itemImage}
-            />
+            {/* 겹쳐진 이미지 컨테이너 */}
+            <View style={styles.overlappedImageContainer}>
+              {/* 물품 이미지 (뒤쪽) */}
+              {itemImageUrl ? (
+                <Image
+                  source={{ uri: itemImageUrl }}
+                  style={styles.itemImageLarge}
+                />
+              ) : (
+                <View
+                  style={[styles.itemImageLarge, styles.itemImagePlaceholder]}
+                >
+                  {imageLoading ? (
+                    <Text style={styles.itemImagePlaceholderText}>...</Text>
+                  ) : (
+                    <Text style={styles.itemImagePlaceholderText}>📷</Text>
+                  )}
+                </View>
+              )}
 
-            {/* 상대방 프로필 이미지 */}
-            {chat.opponentProfileImageUrl ? (
-              <Image
-                source={{ uri: chat.opponentProfileImageUrl }}
-                style={styles.avatarImage}
-              />
-            ) : (
-              <View style={styles.avatarContainer}>
-                <Text style={styles.avatarText}>
-                  {chat.otherUserName.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            )}
+              {/* 상대방 프로필 이미지 (앞쪽, 겹쳐짐) */}
+              {chat.opponentProfileImageUrl ? (
+                <Image
+                  source={{ uri: chat.opponentProfileImageUrl }}
+                  style={styles.avatarImageOverlapped}
+                />
+              ) : (
+                <View style={styles.avatarContainerOverlapped}>
+                  <Text style={styles.avatarTextSmall}>
+                    {chat.otherUserName.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              )}
+            </View>
 
             <View style={styles.chatContent}>
               <View style={styles.chatHeader}>
@@ -203,11 +224,18 @@ export default function ChatScreen() {
       console.log('✅ [CHAT] API 응답 성공:', chatRoomsData);
 
       if (chatRoomsData && Array.isArray(chatRoomsData)) {
-        setChatRooms(chatRoomsData);
+        // 최신순으로 정렬 (lastMessageTime 기준)
+        const sortedChatRooms = chatRoomsData.sort((a, b) => {
+          const timeA = new Date(a.lastMessageTime).getTime();
+          const timeB = new Date(b.lastMessageTime).getTime();
+          return timeB - timeA; // 내림차순 (최신순)
+        });
+
+        setChatRooms(sortedChatRooms);
         console.log(
           '✅ [CHAT] 채팅방 목록 조회 성공:',
-          chatRoomsData.length,
-          '개'
+          sortedChatRooms.length,
+          '개 (최신순 정렬)'
         );
       } else {
         console.log('⚠️ [CHAT] 빈 채팅방 목록 또는 잘못된 형식');
@@ -266,12 +294,25 @@ export default function ChatScreen() {
     setRefreshing(false);
   };
 
-  const handleChatPress = (chatRoomId: number | string) => {
+  const handleChatPress = (chat: ChatRoomResponse) => {
     // 로컬 스토어의 채팅방일 경우 markAsRead 호출
-    if (typeof chatRoomId === 'string') {
-      markAsRead(chatRoomId);
+    if (typeof chat.chatRoomId === 'string') {
+      markAsRead(chat.chatRoomId);
     }
-    router.push(`/chat-room/${chatRoomId}`);
+
+    // 채팅방으로 이동하면서 프로필 이미지 URL도 함께 전달
+    router.push({
+      pathname: `/chat-room/[id]`,
+      params: {
+        id: chat.chatRoomId.toString(),
+        postId: chat.itemId.toString(),
+        ownerId: chat.otherUserId.toString(),
+        ownerName: chat.otherUserName,
+        ownerAvatar: chat.opponentProfileImageUrl || '', // 프로필 이미지 URL 전달
+        itemTitle: chat.chatRoomName,
+        itemImage: chat.itemImageUrl || '',
+      },
+    });
   };
 
   const handleDeleteChatRoom = async (chatRoomId: number) => {
@@ -338,7 +379,7 @@ export default function ChatScreen() {
             <SwipeableChatItem
               key={chat.chatRoomId}
               chat={chat}
-              onPress={() => handleChatPress(chat.chatRoomId)}
+              onPress={() => handleChatPress(chat)}
               onDelete={() => handleDeleteChatRoom(chat.chatRoomId)}
             />
           ))}
@@ -419,17 +460,67 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   userName: {},
+  // 겹쳐진 이미지 컨테이너 스타일
+  overlappedImageContainer: {
+    position: 'relative',
+    width: 60,
+    height: 60,
+    marginRight: 12,
+  },
+  itemImageLarge: {
+    width: 60,
+    height: 60,
+    borderRadius: 12,
+  },
+  avatarImageOverlapped: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  avatarContainerOverlapped: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  avatarTextSmall: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  // 기존 스타일 (호환성 유지)
   itemImage: {
     width: 50,
     height: 50,
     borderRadius: 8,
+  },
+  itemImagePlaceholder: {
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  itemImagePlaceholderText: {
+    fontSize: 16,
+    color: '#9CA3AF',
   },
   timestamp: {},
   itemTitle: {
     marginBottom: 4,
   },
   lastMessage: {
-    color: '#374151',
+    color: '#9CA3AF', // 회색으로 변경
   },
   unreadBadge: {
     backgroundColor: Colors.primary,
