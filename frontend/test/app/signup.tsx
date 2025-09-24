@@ -373,7 +373,7 @@ export default function SignupScreen() {
               text: '확인',
               onPress: () => {
                 // 검증 완료 후 회원가입 진행
-                handleSignup();
+                handleSignupSubmit();
               },
             },
           ]
@@ -445,7 +445,7 @@ export default function SignupScreen() {
         return;
       }
       // Step 4에서 검증 완료 후 회원가입 진행
-      await handleSignup();
+      await handleSignupSubmit();
       return;
     }
 
@@ -536,16 +536,16 @@ export default function SignupScreen() {
 
       // 회원가입 성공 시 토큰 저장 (응답에 토큰이 포함된 경우)
       console.log('🔍 [SIGNUP] 응답 토큰 확인:', {
-        hasAccessToken: !!response.accessToken,
-        hasRefreshToken: !!response.refreshToken,
-        accessToken: response.accessToken
-          ? `${response.accessToken.substring(0, 10)}...`
+        hasAccessToken: !!response.data.accessToken,
+        hasRefreshToken: !!response.data.refreshToken,
+        accessToken: response.data.accessToken
+          ? `${response.data.accessToken.substring(0, 10)}...`
           : 'None',
       });
 
-      if (response.accessToken && response.refreshToken) {
+      if (response.data.accessToken && response.data.refreshToken) {
         console.log('✅ [SIGNUP] 토큰 저장 중...');
-        login(response.accessToken, response.refreshToken);
+        login(response.data.accessToken, response.data.refreshToken);
         console.log('✅ [SIGNUP] 토큰 저장 완료');
 
         // 잠시 대기하여 authStore 상태 업데이트 완료 보장
