@@ -5,8 +5,12 @@ import com.joeun.daeyeohaeyoung.domain.crypto.service.UserPublicKeyService;
 import com.joeun.daeyeohaeyoung.domain.crypto.sign.ServerSigner;
 import com.joeun.daeyeohaeyoung.domain.crypto.verify.CryptoVerifier;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.FinAccount.AccountBalanceDto;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldRequest;
+import com.joeun.daeyeohaeyoung.domain.finance.dto.Hold.CreateHoldResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus;
 import com.joeun.daeyeohaeyoung.domain.finance.exception.PaymentException;
 import com.joeun.daeyeohaeyoung.domain.finance.service.FinAccountService;
+import com.joeun.daeyeohaeyoung.domain.finance.service.PaymentService;
 import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.DbAccountResolver;
 import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.DbUserKeyResolver;
 import com.joeun.daeyeohaeyoung.domain.finance.web.PaymentErrCode;
@@ -47,7 +51,10 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus.PENDING;
+import static com.joeun.daeyeohaeyoung.domain.finance.entity.enums.LedgerStatus.POSTED;
 import static java.time.LocalTime.now;
+import static javax.management.remote.JMXConnectionNotification.FAILED;
 
 
 @Service
@@ -72,6 +79,7 @@ public class RentalService {
     private final FinAccountService finAccountService;
     private final DbUserKeyResolver dbUserKeyResolver;
     private final DbAccountResolver dbAccountResolver;
+    private final PaymentService paymentService;
 
     // 1) QR 스캔 → PENDING_SIGN 생성 + 서명 업로드 presign 함께 응답
     @Transactional
@@ -315,6 +323,9 @@ public class RentalService {
         LocalDate dueDate   = rental.getDueAt().toLocalDate();
         long days = Math.max(1, ChronoUnit.DAYS.between(startDate, dueDate) + 1);
         long total = days * rental.getDailyRentAmount();
+        if (total <= 0) {
+            throw new PaymentException(PaymentErrCode.INVALID_HOLD_AMOUNT, HttpStatus.BAD_REQUEST);
+        }
 
         rental.setStartAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
         rental.setTotalRentAmount(total);
@@ -322,6 +333,18 @@ public class RentalService {
         Long borrowerId = rental.getRenterId();
         if (borrowerId != null) {
             userReliabilityService.onBorrowStarted(borrowerId);
+        }
+
+        // 9) /payment/hold 생성
+        CreateHoldRequest holdRequest = CreateHoldRequest.builder()
+            .rentalId(rentalId)
+            .payerUserId(userId)
+            .amount(Long.valueOf(total))
+            .build();
+
+        CreateHoldResponse holdResp = paymentService.createHold(holdRequest);
+        if (holdResp.getData().getStatus().equals(LedgerStatus.FAILED)) {
+            throw new PaymentException(PaymentErrCode.HOLD_FAILED, HttpStatus.BAD_GATEWAY);
         }
 
         var rcs = RentalContractSignature.builder()
@@ -368,5 +391,4 @@ public class RentalService {
     private static String randomChallenge() {
         return UUID.randomUUID().toString().replace("-", "");
     }
-
 }
