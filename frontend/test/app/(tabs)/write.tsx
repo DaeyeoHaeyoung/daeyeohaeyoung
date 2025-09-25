@@ -27,6 +27,7 @@ interface RentalForm {
   dailyRentAmount: string;
   damageCompAmount: string;
   lateFeeAmt: string;
+  maxRentalDays: string;
   category: string;
   images: ImageData[];
   location: {
@@ -59,6 +60,7 @@ export default function WriteScreen() {
     dailyRentAmount: '',
     damageCompAmount: '',
     lateFeeAmt: '',
+    maxRentalDays: '7', // 기본값 7일
     category: '',
     images: [],
     location: {
@@ -77,7 +79,8 @@ export default function WriteScreen() {
       !form.name ||
       !form.dailyRentAmount ||
       !form.damageCompAmount ||
-      !form.lateFeeAmt
+      !form.lateFeeAmt ||
+      !form.maxRentalDays
     ) {
       Alert.alert('알림', '필수 항목을 모두 입력해주세요.');
       return;
@@ -123,6 +126,7 @@ export default function WriteScreen() {
               dailyRentAmount: parseInt(form.dailyRentAmount),
               damageCompAmount: parseInt(form.damageCompAmount),
               lateFeeAmt: parseInt(form.lateFeeAmt),
+              maxRentalDays: parseInt(form.maxRentalDays),
               imageKey,
               location: form.location,
             });
@@ -345,6 +349,22 @@ export default function WriteScreen() {
             keyboardType="numeric"
             variant="price"
             suffix="원/일"
+            required
+          />
+        </View>
+
+        {/* 최대 대여 기간 */}
+        <View style={styles.section}>
+          <Input
+            label="최대 대여 기간"
+            placeholder="7"
+            value={form.maxRentalDays}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, maxRentalDays: text }))
+            }
+            keyboardType="numeric"
+            variant="price"
+            suffix="일"
             required
           />
         </View>

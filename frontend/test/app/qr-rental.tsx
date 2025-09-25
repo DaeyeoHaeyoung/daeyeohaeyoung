@@ -109,12 +109,16 @@ export default function QRRentalScreen() {
     });
   };
 
-  // 전자서명 키쌍 확인 (홈페이지에서 생성된 키 사용)
+  // 전자서명 키쌍 확인 (백그라운드에서 비동기 확인)
   const checkAndGenerateKeys = async () => {
     try {
       console.log('🔐 [QR-RENTAL] 키쌍 확인 시작');
-      const keyId = await getKeyId();
-      const privateKey = await getPrivateKey();
+
+      // 비동기로 키 확인 (UI 블로킹 방지)
+      const [keyId, privateKey] = await Promise.all([
+        getKeyId(),
+        getPrivateKey(),
+      ]);
 
       if (keyId && privateKey) {
         console.log('✅ [QR-RENTAL] 기존 키쌍 발견');
@@ -122,20 +126,30 @@ export default function QRRentalScreen() {
         return true;
       }
 
-      console.log('❌ [QR-RENTAL] 키쌍이 없음 - 홈페이지에서 생성 필요');
-      Alert.alert(
-        '전자서명 키 없음',
-        '전자서명 키가 아직 생성되지 않았습니다. 홈페이지로 이동하여 잠시 기다려주세요.',
-        [{ text: '확인', onPress: () => router.push('/(tabs)') }]
-      );
+      console.log('⏳ [QR-RENTAL] 키쌍이 없거나 생성 중 - 백그라운드 대기');
+
+      // 키가 없으면 잠시 대기 후 재확인 (백그라운드 키 생성 고려)
+      setTimeout(async () => {
+        const [retryKeyId, retryPrivateKey] = await Promise.all([
+          getKeyId(),
+          getPrivateKey(),
+        ]);
+
+        if (retryKeyId && retryPrivateKey) {
+          console.log('✅ [QR-RENTAL] 백그라운드 키 생성 완료 - 자동 진행');
+          setHasKeyPair(true);
+        } else {
+          Alert.alert(
+            '전자서명 키 생성 중',
+            '전자서명 키가 백그라운드에서 생성 중입니다. 홈에서 잠시 기다려주세요.',
+            [{ text: '홈으로', onPress: () => router.push('/(tabs)') }]
+          );
+        }
+      }, 2000); // 2초 후 재확인
+
       return false;
     } catch (error) {
       console.error('❌ [QR-RENTAL] 키쌍 확인 실패:', error);
-      Alert.alert(
-        '전자서명 키 확인 실패',
-        '전자서명 키 확인 중 오류가 발생했습니다.',
-        [{ text: '확인' }]
-      );
       return false;
     }
   };

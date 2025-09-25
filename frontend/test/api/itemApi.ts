@@ -25,6 +25,7 @@ export interface ItemCreateRequest {
   lateFeeAmt: number;
   imageKey: string | null;
   location: Location;
+  maxRentalDays: number; // 필수 필드 추가
 }
 
 // 아이템 응답 타입 (백엔드 ItemResponse와 매칭)

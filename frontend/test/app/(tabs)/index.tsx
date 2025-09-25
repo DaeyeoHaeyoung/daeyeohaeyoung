@@ -407,108 +407,102 @@ export default function HomeScreen() {
     }
   };
 
-  // 🔐 로그인 상태일 때 키 존재 확인 및 백그라운드 생성 (중복 실행 방지)
+  // 🔐 로그인 상태일 때 키 존재 확인 및 완전 독립적 백그라운드 생성
   useEffect(() => {
-    if (accessToken && !keyCheckCompleted && !isGeneratingKeys) {
-      console.log('🔍 [HOME] 키 확인 시작 조건 만족 - 실행');
-      checkAndGenerateKeys();
-    } else {
-      console.log('🔍 [HOME] 키 확인 조건 미충족:', {
-        hasAccessToken: !!accessToken,
-        keyCheckCompleted,
-        isGeneratingKeys,
-      });
+    if (accessToken) {
+      console.log('🔍 [HOME] 키 확인 시작 - 완전 독립적 실행');
+      checkAndGenerateKeysIndependent();
     }
-  }, [accessToken, keyCheckCompleted, isGeneratingKeys]);
+  }, [accessToken]); // keyCheckCompleted 의존성 제거로 완전 독립
 
-  // 🔑 키 존재 확인 및 완전 백그라운드 생성 함수
-  const checkAndGenerateKeys = async () => {
+  // 🔑 완전 독립적인 키 확인 및 생성 함수 (UI 블로킹 없음)
+  const checkAndGenerateKeysIndependent = async () => {
     try {
-      console.log('🔐 [HOME] 전자서명 키 존재 확인 시작');
-      setKeyCheckCompleted(false); // 확인 시작
+      console.log('🔐 [HOME] 백그라운드 키 확인 시작 (독립적)');
 
-      // 기존 키 확인
+      // 기존 키 확인 (비동기)
       const existingKeyId = await getKeyId();
       const existingPrivateKey = await getPrivateKey();
 
       if (existingKeyId && existingPrivateKey) {
-        console.log('✅ [HOME] 기존 키쌍 발견 - 키 생성 불필요');
+        console.log('✅ [HOME] 기존 키쌍 발견 - 앱 사용 가능');
         setKeyCheckCompleted(true);
+        setIsGeneratingKeys(false);
         return;
       }
 
-      console.log('🔑 [HOME] 키쌍이 없음 - 완전 백그라운드 생성 시작');
+      console.log('🔑 [HOME] 키쌍 없음 - 완전 독립적 백그라운드 생성');
       setIsGeneratingKeys(true);
+      setKeyCheckCompleted(true); // UI는 즉시 사용 가능하게!
 
-      // 🚀 완전한 백그라운드 처리: UI와 분리된 비동기 실행
-      generateKeysInBackground();
+      // 🚀 완전 독립적 백그라운드 키 생성 (UI와 무관)
+      setTimeout(() => {
+        processKeyGenerationAsync();
+      }, 100); // UI 우선 처리 후 백그라운드에서 조용히 생성
     } catch (error) {
       console.error('❌ [HOME] 키 확인 실패:', error);
+      setKeyCheckCompleted(true); // 에러 시에도 앱 사용 허용
       setIsGeneratingKeys(false);
-      setKeyCheckCompleted(true);
     }
   };
 
-  // 🔧 완전 백그라운드 키 생성 (UI 블로킹 없음)
+  // 🚀 완전 백그라운드 키 생성 (UI 완전 분리)
   const generateKeysInBackground = () => {
-    // 즉시 리턴하여 UI 블로킹 방지
-    Promise.resolve().then(async () => {
-      try {
-        console.log('🔧 [HOME] 백그라운드 키쌍 생성 시작');
+    // 즉시 상태 업데이트 후 완전 비동기 처리
+    setKeyCheckCompleted(true); // UI는 즉시 완료 처리
 
-        // 청크 단위로 나누어 처리하여 UI 반응성 유지
-        await new Promise((resolve) => setTimeout(resolve, 100)); // UI 렌더링 우선권 제공
-
-        const keyPair = await generateKeyPairWithYield();
-
-        console.log('📤 [HOME] 공개키 서버 등록 시작');
-        await new Promise((resolve) => setTimeout(resolve, 50)); // UI 반응성 유지
-
-        const response = await registerPublicKey({
-          algorithm: 'RSA-PSS-2048/SHA-256',
-          publicKeyPem: keyPair.publicKey,
-        });
-
-        console.log('💾 [HOME] 키쌍 로컬 저장 시작');
-        await storePrivateKey(keyPair.privateKey);
-
-        // API 응답 구조 확인 및 키 ID 추출
-        console.log('🔍 [HOME] API 응답 구조 확인:', response);
-        const kid = response.data?.kid || response.kid;
-        console.log('🔑 [HOME] 추출된 키 ID:', kid);
-
-        await storeKeyId(kid);
-
-        console.log('✅ [HOME] 백그라운드 키쌍 생성/등록 완료');
-      } catch (error) {
-        console.error('❌ [HOME] 백그라운드 키 생성 실패:', error);
-      } finally {
-        setIsGeneratingKeys(false);
-        setKeyCheckCompleted(true);
-      }
-    });
+    // 백그라운드에서 완전 독립적으로 키 생성
+    setTimeout(() => {
+      processKeyGenerationAsync();
+    }, 500); // UI 안정화 후 키 생성 시작
   };
 
-  // 🔄 UI 반응성을 위한 yield가 포함된 키 생성
-  const generateKeyPairWithYield = async () => {
-    return new Promise(async (resolve, reject) => {
-      try {
-        // 작업을 작은 청크로 나누어 UI 스레드에 제어권 양보
-        const chunkWork = async (work: () => Promise<any>, delay = 10) => {
-          await new Promise((resolveChunk) => setTimeout(resolveChunk, delay));
-          return await work();
-        };
+  // 🔄 완전 독립적인 키 생성 프로세스
+  const processKeyGenerationAsync = async () => {
+    try {
+      console.log('🚀 [BACKGROUND] RSA-1024 키 생성 시작 (백엔드 지원)');
 
-        console.log('🔧 [BACKGROUND] 청크 단위 키 생성 시작');
+      // 시작 시간 기록
+      const startTime = Date.now();
 
-        const keyPair = await chunkWork(() => generateKeyPair());
+      // UI와 완전 분리된 키 생성
+      const keyPair = await generateKeyPair();
 
-        console.log('✅ [BACKGROUND] 청크 단위 키 생성 완료');
-        resolve(keyPair);
-      } catch (error) {
-        reject(error);
-      }
-    });
+      const generationTime = Date.now() - startTime;
+      console.log(
+        `✅ [BACKGROUND] 키 생성 완료 (${Math.round(
+          generationTime / 1000
+        )}초 소요)`
+      );
+
+      // 서버 등록도 백그라운드에서
+      const response = await registerPublicKey({
+        algorithm: 'RSA-PSS-1024/SHA-256',
+        publicKeyPem: keyPair.publicKey,
+      });
+      console.log('📤 [BACKGROUND] 공개키 등록 완료');
+
+      // 로컬 저장
+      await storePrivateKey(keyPair.privateKey);
+      const kid = response.data?.kid || response.kid;
+      await storeKeyId(kid);
+
+      console.log(
+        '🎉 [BACKGROUND] 모든 키 작업 완료 - 사용자는 이미 앱 사용 중'
+      );
+      console.log('✅ [BACKGROUND] 백그라운드 키 생성 및 등록 완료');
+      console.log(
+        '🎉 [BACKGROUND] 보안키 준비 완료! 이제 모든 기능을 안전하게 사용할 수 있습니다.'
+      );
+    } catch (error) {
+      console.error('❌ [BACKGROUND] 백그라운드 키 생성 실패:', error);
+      console.warn(
+        '⚠️ [BACKGROUND] 키 생성 실패했지만 앱 사용은 계속 가능합니다.'
+      );
+      // 백그라운드 실패는 조용히 처리 (사용자 방해 없음)
+    } finally {
+      setIsGeneratingKeys(false);
+    }
   };
 
   const getLocation = async () => {
@@ -661,7 +655,7 @@ export default function HomeScreen() {
                     color="primary"
                     style={styles.keyGenText}
                   >
-                    🔐 키 생성 중...
+                    🔐 백그라운드 키 생성 중... (~5초)
                   </Text>
                 </View>
               )}

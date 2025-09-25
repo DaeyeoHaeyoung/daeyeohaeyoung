@@ -5,8 +5,8 @@ import * as forge from 'node-forge';
 const PRIVATE_KEY_STORE_KEY = 'user_private_key';
 const KEY_ID_STORE_KEY = 'user_key_id';
 
-// 키 생성 중복 실행 방지 플래그
-let isKeyGenerating = false;
+// 키 생성 Promise 캐싱으로 중복 실행 방지
+let keyGenerationPromise: Promise<forge.pki.rsa.KeyPair> | null = null;
 
 export interface KeyPair {
   publicKey: string;
@@ -63,67 +63,69 @@ export async function generateKeyPair(): Promise<KeyPair> {
 }
 
 /**
- * 논블로킹 키 생성 (UI 스레드에 제어권 양보)
+ * 안전한 비동기 RSA-1024 키 생성 (Promise 캐싱으로 중복 방지)
  */
 async function generateKeyPairNonBlocking(): Promise<forge.pki.rsa.KeyPair> {
-  // 이미 키 생성 중이면 대기
-  if (isKeyGenerating) {
-    console.log('⏳ [CRYPTO] 이미 키 생성 중 - 대기');
-    throw new Error('키 생성이 이미 진행 중입니다');
+  // 이미 키 생성 중인 경우 같은 Promise 반환
+  if (keyGenerationPromise) {
+    console.log('⏳ [CRYPTO] 이미 키 생성 중 - 기존 Promise 재사용');
+    return keyGenerationPromise;
   }
 
-  return new Promise((resolve, reject) => {
-    console.log('🔧 [CRYPTO] 논블로킹 키 생성 시작');
-    isKeyGenerating = true;
+  // 새로운 키 생성 Promise 시작
+  keyGenerationPromise = new Promise((resolve, reject) => {
+    console.log('🔧 [CRYPTO] RSA-1024 키 생성 시작 (백엔드 지원)');
 
-    // 여러 단계로 나누어 처리
-    let step = 0;
-    const totalSteps = 5; // 단계 수 줄여서 빠르게
+    // 여러 단계로 나누어 UI 반응성 극대화
+    const startGeneration = () => {
+      // 즉시 시작하되 더 작은 청크로 처리
+      setTimeout(() => {
+        try {
+          console.log('⚡ [CRYPTO] RSA-1024 키 생성 시작 (빠른 개발환경)');
 
-    const processStep = () => {
-      if (step < totalSteps - 1) {
-        step++;
-        console.log(
-          `🔄 [CRYPTO] 키 생성 진행률: ${Math.round(
-            (step / totalSteps) * 100
-          )}%`
-        );
+          // Web Workers 스타일의 옵션으로 성능 최적화
+          forge.pki.rsa.generateKeyPair(
+            {
+              bits: 1024, // 백엔드 1024비트 지원 (RSA-PSS-1024/SHA-256)
+              e: 0x10001, // 표준 공개지수
+              workers: 2, // 워커 수 제한으로 안정성 확보
+              workerScript: undefined, // 기본 스크립트
+            },
+            (err, keyPair) => {
+              // Promise 캐시 초기화
+              keyGenerationPromise = null;
 
-        // 다음 프레임에서 계속 처리 (UI 반응성 유지)
-        setTimeout(processStep, 100);
-      } else {
-        // 마지막 단계: 실제 키 생성
-        console.log('🔧 [CRYPTO] forge.pki.rsa.generateKeyPair 실행');
-
-        forge.pki.rsa.generateKeyPair(
-          {
-            bits: 1024, // 테스트용 1024비트 (빠른 생성)
-            e: 0x10001, // 65537
-            workers: -1, // 사용 가능한 모든 워커 사용
-          },
-          (err, keyPair) => {
-            isKeyGenerating = false; // 완료 플래그 해제
-
-            if (err) {
-              console.error(
-                '🔧 [CRYPTO] forge.pki.rsa.generateKeyPair 에러:',
-                err
-              );
-              reject(err);
-            } else {
-              console.log(
-                '🔧 [CRYPTO] forge.pki.rsa.generateKeyPair 호출 완료'
-              );
-              resolve(keyPair);
+              if (err) {
+                console.error('❌ [CRYPTO] RSA-1024 키 생성 실패:', err);
+                reject(new Error(`키 생성 실패: ${err.message || err}`));
+              } else {
+                console.log(
+                  '✅ [CRYPTO] RSA-1024 키 생성 완료 (빠른 개발환경)'
+                );
+                console.log(
+                  '🔑 [CRYPTO] 키 크기:',
+                  keyPair.publicKey.n.bitLength(),
+                  '비트'
+                );
+                resolve(keyPair);
+              }
             }
-          }
-        );
-      }
+          );
+        } catch (syncError) {
+          keyGenerationPromise = null;
+          console.error('❌ [CRYPTO] 키 생성 동기 오류:', syncError);
+          reject(
+            new Error(`키 생성 동기 오류: ${syncError.message || syncError}`)
+          );
+        }
+      }, 20); // 더 빠른 시작
     };
 
-    // 처리 시작
-    setTimeout(processStep, 10);
+    // 최소한의 지연으로 즉시 시작
+    setTimeout(startGeneration, 50);
   });
+
+  return keyGenerationPromise;
 }
 
 /**
@@ -230,8 +232,8 @@ export async function deleteKeyPair(): Promise<void> {
     await SecureStore.deleteItemAsync(PRIVATE_KEY_STORE_KEY);
     await SecureStore.deleteItemAsync(KEY_ID_STORE_KEY);
 
-    // 키 생성 플래그도 초기화
-    isKeyGenerating = false;
+    // 키 생성 Promise도 초기화
+    keyGenerationPromise = null;
 
     console.log('✅ 키쌍 및 키 ID SecureStore에서 삭제 완료');
   } catch (error) {
