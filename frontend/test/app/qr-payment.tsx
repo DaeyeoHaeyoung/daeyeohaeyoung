@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -42,6 +42,7 @@ import {
   getKeyId,
   getPrivateKey,
   signWithPrivateKey,
+  signWithPrivateKeyFromData,
   canonicalizeJson,
   sha256Hash,
 } from '@/utils/crypto';
@@ -55,6 +56,7 @@ import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import { useUser } from '@/stores/userStore';
 import { getItem, ItemResponse } from '@/api/itemApi';
+import { useImageUrl } from '@/hooks/useImageUrl';
 
 const Text = AppText;
 
@@ -95,6 +97,7 @@ export default function QRPaymentScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
   const [hasKeyPair, setHasKeyPair] = useState(false);
+  const [qrGenerationFailed, setQrGenerationFailed] = useState(false);
   const [rentalId, setRentalId] = useState<string>('');
   const [rentalData, setRentalData] = useState<RentalQRData>({
     itemId: (postId as string) || '1',
@@ -109,6 +112,21 @@ export default function QRPaymentScreen() {
 
   const [itemDetails, setItemDetails] = useState<ItemResponse | null>(null);
   const [loadingItemDetails, setLoadingItemDetails] = useState(false);
+
+  // 아이템 이미지 URL 가져오기
+  const { imageUrl: itemImageUrl, loading: imageLoading } = useImageUrl(
+    itemDetails?.imageKey || null
+  );
+
+  // 이미지 로딩 상태 디버깅
+  useEffect(() => {
+    console.log('🖼️ [QR-PAYMENT] 이미지 상태:', {
+      imageKey: itemDetails?.imageKey,
+      itemImageUrl,
+      imageLoading,
+      hasItemDetails: !!itemDetails,
+    });
+  }, [itemDetails?.imageKey, itemImageUrl, imageLoading, itemDetails]);
 
   const signatureRef = useRef<any>(null);
 
@@ -131,6 +149,10 @@ export default function QRPaymentScreen() {
 
   // 총 대여료 계산 함수
   const calculateTotalRentalFee = () => {
+    // 반납일이 선택되지 않았으면 null 반환
+    if (!rentalData.returnDate) {
+      return null;
+    }
     const dailyRate =
       itemDetails?.dailyRentAmount || parseInt(rentalData.rentalFee) || 0;
     const days = calculateRentalDays();
@@ -164,7 +186,11 @@ export default function QRPaymentScreen() {
         );
 
         const itemData = await getItem(parseInt(postId as string));
-        console.log('✅ [QR-PAYMENT] 아이템 상세 정보 조회 완료:', itemData);
+        console.log('✅ [QR-PAYMENT] 아이템 상세 정보 조회 완료:', {
+          ...itemData,
+          imageKey: itemData.imageKey,
+          imageUrl: itemData.imageUrl,
+        });
 
         setItemDetails(itemData);
 
@@ -207,10 +233,15 @@ export default function QRPaymentScreen() {
 
   // QR 자동 생성 useEffect (컴포넌트 최상위 레벨에 배치)
   React.useEffect(() => {
-    if (step === 'qr-generate' && !qrToken && !isLoading) {
+    if (
+      step === 'qr-generate' &&
+      !qrToken &&
+      !isLoading &&
+      !qrGenerationFailed
+    ) {
       generateQR();
     }
-  }, [step, qrToken, isLoading]);
+  }, [step, qrToken, isLoading, qrGenerationFailed]);
 
   // 날짜 선택기 핸들러
   const handleDateChange = (event: any, selectedDate?: Date) => {
@@ -274,6 +305,7 @@ export default function QRPaymentScreen() {
   const generateQR = async () => {
     try {
       setIsLoading(true);
+      setQrGenerationFailed(false); // 재시도 시 실패 상태 초기화
       console.log('🔐 [QR-PAYMENT] QR 생성 시작');
 
       // 1. 서명 이미지 업로드 (있는 경우)
@@ -332,14 +364,11 @@ export default function QRPaymentScreen() {
       const standardContract = createStandardContract(contractData);
       console.log('📄 [QR-PAYMENT] 표준 계약서 생성:', standardContract);
 
-      // 4. 계약서를 정규화된 JSON으로 변환 후 해시 생성
+      // 4. 계약서를 정규화된 JSON으로 변환
       const canonicalJson = contractToCanonicalJson(standardContract);
-      const payloadHash = await sha256Hash(canonicalJson);
-
       console.log('🔐 [QR-PAYMENT] 정규화된 JSON:', canonicalJson);
-      console.log('🔐 [QR-PAYMENT] 페이로드 해시:', payloadHash);
 
-      // 4. 실제 서명 시점에 키 재확인
+      // 5. 실제 서명 시점에 키 재확인
       const privateKey = await getPrivateKey();
       const keyId = await getKeyId();
 
@@ -356,7 +385,15 @@ export default function QRPaymentScreen() {
         return;
       }
 
-      const userSignature = await signWithPrivateKey(privateKey, payloadHash);
+      // 6. forge에서 직접 정규화된 JSON을 해시+서명
+      const userSignature = await signWithPrivateKeyFromData(
+        privateKey,
+        canonicalJson
+      );
+
+      // 7. 백엔드 호환을 위해 해시도 생성 (서버에서 검증용)
+      const payloadHash = await sha256Hash(canonicalJson);
+      console.log('🔐 [QR-PAYMENT] 페이로드 해시:', payloadHash);
       console.log('✅ [QR-PAYMENT] 전자서명 생성 완료');
 
       // 5. 계약 초안 제출 (전자서명 포함)
@@ -372,26 +409,70 @@ export default function QRPaymentScreen() {
         imageKey: signatureImageKey,
       };
 
-      console.log('📝 [QR-PAYMENT] 계약 초안 제출:', draftData);
+      console.log('📝 [QR-PAYMENT] 계약 초안 + QR 발급 요청:', draftData);
+
+      // 디버깅: 각 필드 상세 로그
+      console.log('=== 🔍 [DEBUG] QR 생성 요청 데이터 상세 ===');
+      console.log(
+        '📦 itemId:',
+        rentalData.itemId,
+        '(타입:',
+        typeof rentalData.itemId,
+        ')'
+      );
+      console.log('📅 dueAt:', new Date(rentalData.returnDate).toISOString());
+      console.log(
+        '💰 dailyRentAmount:',
+        parseInt(rentalData.rentalFee) || 10000
+      );
+      console.log('⏰ lateFeeAmt:', parseInt(rentalData.lateFee) || 2000);
+      console.log(
+        '🛡️ damageCompAmount:',
+        itemDetails?.damageCompAmount || 300000
+      );
+      console.log('🔑 kid:', keyId, '(길이:', keyId?.length, ')');
+      console.log(
+        '🔐 payloadHash:',
+        payloadHash,
+        '(길이:',
+        payloadHash?.length,
+        ')'
+      );
+      console.log(
+        '✍️ userSigB64u:',
+        userSignature,
+        '(길이:',
+        userSignature?.length,
+        ')'
+      );
+      console.log('🖼️ imageKey:', signatureImageKey || 'empty');
+      console.log('📊 JSON 크기:', JSON.stringify(draftData).length, '바이트');
+      console.log('===============================================');
+
       const draftResponse = await draftContract(draftData);
+
+      console.log('✅ [QR-PAYMENT] 계약 초안 + QR 발급 완료:', draftResponse);
+
+      // 백엔드 스펙에 따라 draftContract에서 바로 QR 정보 반환
       const newRentalId = draftResponse.data.rentalId;
+      const qrUrl = draftResponse.data.qrUrl;
+      const expiresAt = draftResponse.data.expiresAt;
+
       setRentalId(newRentalId);
-      console.log('✅ [QR-PAYMENT] 계약 초안 생성 완료:', newRentalId);
+      setQrUrl(qrUrl);
+      setQrToken(qrUrl); // QR 표시용
 
-      // 2. QR 발급
-      const qrData = {
-        itemId: parseInt(rentalData.itemId),
-        proposedDueAt: new Date(rentalData.returnDate).toISOString(),
-        ttlSeconds: 180, // 3분
-      };
+      // 만료 시간 계산 (초 단위)
+      const expireTime = new Date(expiresAt).getTime();
+      const currentTime = new Date().getTime();
+      const remainingSeconds = Math.max(
+        0,
+        Math.floor((expireTime - currentTime) / 1000)
+      );
+      setTokenExpiry(remainingSeconds);
 
-      console.log('📱 [QR-PAYMENT] QR 발급 요청:', qrData);
-      const qrResponse = await issuePickupQR(qrData);
-      console.log('✅ [QR-PAYMENT] QR 발급 완료:', qrResponse);
-
-      setQrUrl(qrResponse.data.qrUrl);
-      setQrToken(qrResponse.data.qrUrl); // QR 표시용
-      setTokenExpiry(180);
+      console.log('🎯 [QR-PAYMENT] QR URL:', qrUrl);
+      console.log('⏰ [QR-PAYMENT] 남은 시간:', remainingSeconds, '초');
 
       // 타이머 시작
       const timer = setInterval(() => {
@@ -408,12 +489,54 @@ export default function QRPaymentScreen() {
           return prev - 1;
         });
       }, 1000);
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [QR-PAYMENT] QR 생성 실패:', error);
+      setQrGenerationFailed(true); // 실패 상태 설정
+
+      // 상세 에러 분석
+      let errorMessage = '알 수 없는 오류가 발생했습니다.';
+      let debugInfo = '';
+
+      if (error?.response?.status === 500) {
+        errorMessage = '서버 내부 오류 (500)';
+        debugInfo = `응답: ${
+          error?.response?.data ||
+          error?.response?._response ||
+          'No response data'
+        }`;
+
+        // "not found" 관련 에러 체크
+        if (error?.response?._response?.includes('not found')) {
+          errorMessage =
+            '데이터를 찾을 수 없음 - itemId나 사용자 정보를 확인해주세요';
+          debugInfo += `\n아이템 ID: ${rentalData.itemId}`;
+        }
+      } else if (error?.response?.status === 400) {
+        errorMessage = '잘못된 요청 데이터';
+        debugInfo = JSON.stringify(error?.response?.data, null, 2);
+      } else if (error?.response?.status === 401) {
+        errorMessage = '인증 오류 - 로그인을 다시 해주세요';
+      } else if (error?.response?.status === 404) {
+        errorMessage = 'API 엔드포인트를 찾을 수 없음';
+      } else if (error?.message?.includes('Network Error')) {
+        errorMessage = '네트워크 연결 오류';
+      }
+
+      console.error('🔍 [DEBUG] 에러 상세 정보:', {
+        status: error?.response?.status,
+        statusText: error?.response?.statusText,
+        data: error?.response?.data,
+        message: error?.message,
+        itemId: rentalData.itemId,
+      });
+
       Alert.alert(
         'QR 생성 실패',
-        'QR 코드 생성 중 오류가 발생했습니다. 다시 시도해주세요.',
-        [{ text: '확인' }]
+        `${errorMessage}\n\n${debugInfo}\n\n다시 시도하시거나 이전 단계로 돌아가세요.`,
+        [
+          { text: '이전 단계', onPress: () => setStep('signature') },
+          { text: '다시 시도', onPress: () => generateQR() },
+        ]
       );
     } finally {
       setIsLoading(false);
@@ -501,20 +624,35 @@ export default function QRPaymentScreen() {
 
         <View style={styles.qrContainer}>
           <View style={styles.qrCodeBox}>
-            {qrToken ? (
-              <QRCode
-                value={qrToken}
-                size={200}
-                color={Colors.primary}
-                backgroundColor="white"
-                logoSize={30}
-                logoMargin={2}
-                logoBackgroundColor="transparent"
-              />
+            {qrGenerationFailed ? (
+              <>
+                <View style={styles.errorIcon}>
+                  <Text style={styles.errorIconText}>❌</Text>
+                </View>
+                <Text style={styles.errorText}>QR 생성 실패</Text>
+                <Text style={styles.errorSubText}>
+                  다시 시도 버튼을 눌러주세요
+                </Text>
+              </>
+            ) : qrToken ? (
+              <>
+                <QRCode
+                  value={qrToken}
+                  size={200}
+                  color={Colors.primary}
+                  backgroundColor="white"
+                  logoSize={30}
+                  logoMargin={2}
+                  logoBackgroundColor="transparent"
+                />
+                <Text style={styles.qrToken}>Token: {qrToken.slice(-8)}</Text>
+              </>
             ) : (
-              <QrCode size={120} color={Colors.primary} />
+              <>
+                <QrCode size={120} color={Colors.primary} />
+                <Text style={styles.loadingText}>QR 생성 중...</Text>
+              </>
             )}
-            <Text style={styles.qrToken}>Token: {qrToken.slice(-8)}</Text>
           </View>
 
           <View style={styles.timerContainer}>
@@ -525,16 +663,36 @@ export default function QRPaymentScreen() {
           </View>
         </View>
 
-        <Button
-          title="계약 완료"
-          onPress={() => setStep('contract-complete')}
-          variant="primary"
-          size="large"
-          icon={Check}
-          iconSize={20}
-          fullWidth
-          style={styles.completeButton}
-        />
+        {qrGenerationFailed ? (
+          <View style={styles.failureActions}>
+            <Button
+              title="다시 시도"
+              onPress={() => generateQR()}
+              variant="primary"
+              size="large"
+              fullWidth
+              style={{ marginBottom: 12 }}
+            />
+            <Button
+              title="이전 단계로"
+              onPress={() => setStep('signature')}
+              variant="secondary"
+              size="large"
+              fullWidth
+            />
+          </View>
+        ) : (
+          <Button
+            title="계약 완료"
+            onPress={() => setStep('contract-complete')}
+            variant="primary"
+            size="large"
+            icon={Check}
+            iconSize={20}
+            fullWidth
+            style={styles.completeButton}
+          />
+        )}
 
         <View style={styles.buttonGroup}>
           <Button
@@ -657,10 +815,16 @@ export default function QRPaymentScreen() {
               </View>
             ) : (
               <View style={styles.itemCard}>
-                {itemDetails?.images?.[0] || rentalData.itemImage ? (
+                {imageLoading ? (
+                  <View
+                    style={[styles.itemImageLarge, styles.itemImagePlaceholder]}
+                  >
+                    <ActivityIndicator color={Colors.primary} />
+                  </View>
+                ) : itemImageUrl || rentalData.itemImage ? (
                   <Image
                     source={{
-                      uri: itemDetails?.images?.[0] || rentalData.itemImage,
+                      uri: itemImageUrl || rentalData.itemImage,
                     }}
                     style={styles.itemImageLarge}
                     resizeMode="cover"
@@ -733,7 +897,7 @@ export default function QRPaymentScreen() {
                     {rentalData.returnDate ? (
                       <>
                         <Text style={styles.conditionValue}>
-                          {calculateTotalRentalFee().toLocaleString()}원
+                          {calculateTotalRentalFee()?.toLocaleString()}원
                         </Text>
                         <Text style={styles.dailyPriceSmall}>
                           {itemDetails?.dailyRentAmount?.toLocaleString() ||
@@ -752,6 +916,20 @@ export default function QRPaymentScreen() {
                     )}
                   </View>
                 </View>
+
+                {/* 총 대여료 (별도 표시) */}
+                {!rentalData.returnDate && (
+                  <View style={styles.conditionItem}>
+                    <Text style={styles.conditionLabel}>총 대여료</Text>
+                    <View style={styles.priceContainer}>
+                      <Text
+                        style={[styles.conditionValue, styles.placeholderText]}
+                      >
+                        날짜 입력해주세요
+                      </Text>
+                    </View>
+                  </View>
+                )}
 
                 {/* 연체료 */}
                 <View style={styles.conditionItem}>
@@ -1473,17 +1651,6 @@ const styles = StyleSheet.create({
   rentalConditionsSection: {
     marginBottom: 20,
   },
-  loadingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  loadingText: {
-    marginLeft: 10,
-    fontSize: 14,
-    color: '#6B7280',
-  },
   conditionItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1537,5 +1704,36 @@ const styles = StyleSheet.create({
   },
   contractSummarySection: {
     marginBottom: 20,
+  },
+  failureActions: {
+    marginTop: 24,
+  },
+  errorIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  errorIconText: {
+    fontSize: 32,
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#DC2626',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  errorSubText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  placeholderText: {
+    color: '#9CA3AF',
+    fontStyle: 'italic',
   },
 });

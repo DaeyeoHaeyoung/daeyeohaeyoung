@@ -32,6 +32,7 @@ import {
   getKeyId,
   getPrivateKey,
   signWithPrivateKey,
+  signWithPrivateKeyFromData,
   canonicalizeJson,
   sha256Hash,
 } from '@/utils/crypto';
@@ -221,7 +222,11 @@ export default function QRRentalScreen() {
         throw new Error('키 정보를 찾을 수 없습니다.');
       }
 
-      const signature = await signWithPrivateKey(privateKey, payloadHashSha256);
+      // 백엔드 스펙에 따라 정규화된 JSON에서 직접 서명
+      const signature = await signWithPrivateKeyFromData(
+        privateKey,
+        canonicalJson
+      );
       console.log('✅ [QR-RENTAL] 전자서명 생성 완료');
 
       // 서명 이미지 업로드

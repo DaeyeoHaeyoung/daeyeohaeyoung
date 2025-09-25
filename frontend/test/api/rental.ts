@@ -45,6 +45,61 @@ export const draftContract = async (data: {
   userSigB64u: string;
   imageKey?: string;
 }) => {
+  console.log('🚀 [API] draftContract 요청 전 최종 데이터 확인:');
+  console.log('📋 전체 데이터:', JSON.stringify(data, null, 2));
+  console.log('🔍 각 필드 검증:');
+  console.log('  - itemId:', data.itemId, '(타입:', typeof data.itemId, ')');
+  console.log(
+    '  - dueAt:',
+    data.dueAt,
+    '(유효한 날짜:',
+    !isNaN(Date.parse(data.dueAt)),
+    ')'
+  );
+  console.log(
+    '  - dailyRentAmount:',
+    data.dailyRentAmount,
+    '(타입:',
+    typeof data.dailyRentAmount,
+    ')'
+  );
+  console.log(
+    '  - lateFeeAmt:',
+    data.lateFeeAmt,
+    '(타입:',
+    typeof data.lateFeeAmt,
+    ')'
+  );
+  console.log(
+    '  - damageCompAmount:',
+    data.damageCompAmount,
+    '(타입:',
+    typeof data.damageCompAmount,
+    ')'
+  );
+  console.log(
+    '  - kid:',
+    data.kid ? `${data.kid.slice(0, 10)}...` : 'empty',
+    '(길이:',
+    data.kid?.length,
+    ')'
+  );
+  console.log(
+    '  - payloadHash:',
+    data.payloadHash ? `${data.payloadHash.slice(0, 10)}...` : 'empty',
+    '(길이:',
+    data.payloadHash?.length,
+    ')'
+  );
+  console.log(
+    '  - userSigB64u:',
+    data.userSigB64u ? `${data.userSigB64u.slice(0, 10)}...` : 'empty',
+    '(길이:',
+    data.userSigB64u?.length,
+    ')'
+  );
+  console.log('  - imageKey:', data.imageKey || 'empty');
+
   return postRequest('/rentals/draft', data);
 };
 

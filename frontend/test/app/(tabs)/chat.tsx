@@ -25,6 +25,7 @@ import {
   deleteChatRoom,
   ChatRoomResponse,
 } from '@/api/chatApi';
+import { getItem } from '@/api/itemApi';
 const Text = AppText;
 
 // 스와이프 가능한 채팅방 아이템 컴포넌트
@@ -294,25 +295,52 @@ export default function ChatScreen() {
     setRefreshing(false);
   };
 
-  const handleChatPress = (chat: ChatRoomResponse) => {
+  const handleChatPress = async (chat: ChatRoomResponse) => {
     // 로컬 스토어의 채팅방일 경우 markAsRead 호출
     if (typeof chat.chatRoomId === 'string') {
       markAsRead(chat.chatRoomId);
     }
 
-    // 채팅방으로 이동하면서 프로필 이미지 URL도 함께 전달
-    router.push({
-      pathname: `/chat-room/[id]`,
-      params: {
-        id: chat.chatRoomId.toString(),
-        postId: chat.itemId.toString(),
-        ownerId: chat.otherUserId.toString(),
-        ownerName: chat.otherUserName,
-        ownerAvatar: chat.opponentProfileImageUrl || '', // 프로필 이미지 URL 전달
-        itemTitle: chat.chatRoomName,
-        itemImage: chat.itemImageUrl || '',
-      },
-    });
+    try {
+      // 아이템 정보를 조회하여 실제 소유자 정보 가져오기
+      console.log('🔍 [CHAT] 아이템 정보 조회 시작:', chat.itemId);
+      const itemData = await getItem(chat.itemId);
+      console.log('✅ [CHAT] 아이템 정보 조회 성공:', {
+        itemId: itemData.id,
+        ownerId: itemData.ownerId,
+        ownerName: itemData.ownerName,
+        title: itemData.title,
+      });
+
+      // 채팅방으로 이동하면서 올바른 소유자 정보 전달
+      router.push({
+        pathname: `/chat-room/[id]`,
+        params: {
+          id: chat.chatRoomId.toString(),
+          postId: chat.itemId.toString(),
+          ownerId: itemData.ownerId.toString(), // ✅ 실제 아이템 소유자 ID
+          ownerName: itemData.ownerName, // ✅ 실제 아이템 소유자 이름
+          ownerAvatar: chat.opponentProfileImageUrl || '', // 프로필 이미지 URL 전달
+          itemTitle: itemData.title, // ✅ 실제 아이템 제목
+          itemImage: chat.itemImageUrl || '',
+        },
+      });
+    } catch (error) {
+      console.error('❌ [CHAT] 아이템 정보 조회 실패:', error);
+      // 실패 시 기존 방식 사용 (fallback)
+      router.push({
+        pathname: `/chat-room/[id]`,
+        params: {
+          id: chat.chatRoomId.toString(),
+          postId: chat.itemId.toString(),
+          ownerId: chat.otherUserId.toString(),
+          ownerName: chat.otherUserName,
+          ownerAvatar: chat.opponentProfileImageUrl || '',
+          itemTitle: chat.chatRoomName,
+          itemImage: chat.itemImageUrl || '',
+        },
+      });
+    }
   };
 
   const handleDeleteChatRoom = async (chatRoomId: number) => {

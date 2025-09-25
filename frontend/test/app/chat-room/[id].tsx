@@ -324,12 +324,36 @@ export default function ChatRoomScreen() {
   const { currentUser } = useUser();
 
   // 디버깅을 위한 로그 출력
-  console.log('🔍 [CHAT-ROOM] 사용자 정보:', {
+  console.log('🔍 [CHAT-ROOM] 파라미터 정보:', {
     currentUserId: currentUser.id,
+    currentUserName: currentUser.name,
     ownerId: ownerId,
+    ownerName: ownerName,
     ownerIdInt: parseInt(ownerId as string),
     isOwner: currentUser.id === parseInt(ownerId as string),
   });
+
+  // 아이템 소유자 이름 가져오기 함수
+  const getItemOwnerName = () => {
+    // 현재 사용자가 아이템 소유자인 경우 (내가 소유자)
+    if (currentUser.id === parseInt(ownerId as string)) {
+      return currentUser.name || '나';
+    }
+
+    // 상대방이 아이템 소유자인 경우
+    // 1. ownerName 파라미터 우선 사용
+    if (ownerName && ownerName !== '사용자') {
+      return ownerName;
+    }
+
+    // 2. 채팅방에서 소유자 찾기 (otherUser가 소유자인 경우)
+    if (chatRoom?.otherUser.name) {
+      return chatRoom.otherUser.name;
+    }
+
+    // 3. fallback
+    return '소유자';
+  };
   const { accessToken } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -1054,7 +1078,7 @@ export default function ChatRoomScreen() {
             <Text style={styles.itemSubtitle}>
               {currentUser.id === parseInt(ownerId as string)
                 ? '내 물건'
-                : `${chatRoom.otherUser.name}님의 물건`}
+                : `${getItemOwnerName()}님의 물건`}
             </Text>
           </View>
         </View>
