@@ -300,7 +300,7 @@ public class PaymentService {
       return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "ERROR", null,
           "rental 없음");
     }
-    String ownerAccountNo = userBankAccountRepository.findByUserId(rental.getRenterId())
+    String ownerAccountNo = userBankAccountRepository.findByUserId(rental.getSellerId())
         .map(UserBankAccount::getAccountNo).orElse(null);
     if (ownerAccountNo == null || ownerAccountNo.isBlank()) {
       return new ReleaseItemResult(rentalId, v.getNextReleaseAt(), posted, null, "ERROR", null,

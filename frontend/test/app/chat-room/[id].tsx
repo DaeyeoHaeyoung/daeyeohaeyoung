@@ -322,6 +322,14 @@ export default function ChatRoomScreen() {
     params;
   const router = useRouter();
   const { currentUser } = useUser();
+
+  // 디버깅을 위한 로그 출력
+  console.log('🔍 [CHAT-ROOM] 사용자 정보:', {
+    currentUserId: currentUser.id,
+    ownerId: ownerId,
+    ownerIdInt: parseInt(ownerId as string),
+    isOwner: currentUser.id === parseInt(ownerId as string),
+  });
   const { accessToken } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
@@ -1016,7 +1024,14 @@ export default function ChatRoomScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <Header title={chatRoom?.otherUser.name} showBack />
+      <Header
+        title={
+          currentUser.id === parseInt(ownerId as string)
+            ? `${chatRoom?.otherUser.name} (구매희망자)`
+            : chatRoom?.otherUser.name
+        }
+        showBack
+      />
 
       {/* 아이템 정보 카드 */}
       {chatRoom && (
@@ -1037,7 +1052,9 @@ export default function ChatRoomScreen() {
               {chatRoom.itemTitle}
             </Text>
             <Text style={styles.itemSubtitle}>
-              {chatRoom.otherUser.name}님의 물건
+              {currentUser.id === parseInt(ownerId as string)
+                ? '내 물건'
+                : `${chatRoom.otherUser.name}님의 물건`}
             </Text>
           </View>
         </View>
@@ -1078,9 +1095,9 @@ export default function ChatRoomScreen() {
 
         {/* 입력창 - 모든 사용자가 메시지를 보낼 수 있음 */}
         <View style={styles.inputContainer}>
-          {/* 사용자 ID에 따라 다른 버튼 표시 */}
-          {currentUser.id === 1 ? (
-            // 철수(판매자) - QR 생성 버튼
+          {/* 아이템 소유자인지 대여자인지에 따라 다른 버튼 표시 */}
+          {currentUser.id === parseInt(ownerId as string) ? (
+            // 아이템 소유자(판매자) - QR 생성 버튼
             <TouchableOpacity style={styles.qrButton} onPress={handleQRPayment}>
               <QrCode
                 size={20}
@@ -1092,7 +1109,7 @@ export default function ChatRoomScreen() {
               />
             </TouchableOpacity>
           ) : (
-            // 영희(구매자) - QR 스캔 버튼 (카메라 아이콘)
+            // 대여자(구매자) - QR 스캔 버튼 (카메라 아이콘)
             <TouchableOpacity
               style={styles.qrScanButton}
               onPress={handleQRScan}
