@@ -15,10 +15,32 @@ import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import ImagePicker, { ImageData } from '@/components/ImagePicker';
-import { createItem, ItemCreateRequest } from '@/api/itemApi';
-import { useRouter } from 'expo-router';
+import {
+  createItem,
+  ItemCreateRequest,
+  updateItem,
+  ItemUpdateRequest,
+} from '@/api/itemApi';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 
 const Text = AppText;
+
+// 숫자 포맷팅 유틸리티 함수들
+const formatNumberWithCommas = (value: string): string => {
+  // 숫자가 아닌 문자 제거
+  const numericValue = value.replace(/[^0-9]/g, '');
+
+  // 빈 문자열이면 그대로 반환
+  if (!numericValue) return '';
+
+  // 콤마 추가
+  return Number(numericValue).toLocaleString();
+};
+
+const parseNumberFromFormatted = (value: string): string => {
+  // 콤마 제거하고 숫자만 반환
+  return value.replace(/[^0-9]/g, '');
+};
 
 interface RentalForm {
   title: string;
@@ -27,7 +49,7 @@ interface RentalForm {
   dailyRentAmount: string;
   damageCompAmount: string;
   lateFeeAmt: string;
-  category: string;
+  maxRentalDays: string;
   images: ImageData[];
   location: {
     lat: number;
@@ -35,41 +57,76 @@ interface RentalForm {
   };
 }
 
-const CATEGORIES = [
-  '전자제품',
-  '스포츠/레저',
-  '캠핑용품',
-  '공구/장비',
-  '생활용품',
-  '기타',
-];
+// CATEGORIES 배열 삭제됨
 
 export default function WriteScreen() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const params = useLocalSearchParams();
+
+  // 수정 모드인지 확인
+  const isEditMode = params.mode === 'edit';
+  const itemId = params.itemId ? parseInt(params.itemId as string) : null;
+  const initialItemData = params.itemData
+    ? JSON.parse(params.itemData as string)
+    : null;
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
-  const [address, setAddress] = useState<string>('위치 확인 중...');
-  const [isLoadingLocation, setIsLoadingLocation] = useState(true);
+  const [address, setAddress] = useState<string>(
+    initialItemData?.location ? '수정 모드 - 기존 위치 사용' : '위치 확인 중...'
+  );
+  const [isLoadingLocation, setIsLoadingLocation] = useState(!isEditMode);
   const [form, setForm] = useState<RentalForm>({
-    title: '',
-    name: '',
-    description: '',
-    dailyRentAmount: '',
-    damageCompAmount: '',
-    lateFeeAmt: '',
-    category: '',
-    images: [],
+    title: initialItemData?.title || '',
+    name: initialItemData?.name || '',
+    description: initialItemData?.description || '',
+    dailyRentAmount: initialItemData?.dailyRentAmount
+      ? formatNumberWithCommas(initialItemData.dailyRentAmount.toString())
+      : '',
+    damageCompAmount: initialItemData?.damageCompAmount
+      ? formatNumberWithCommas(initialItemData.damageCompAmount.toString())
+      : '',
+    lateFeeAmt: initialItemData?.lateFeeAmt
+      ? formatNumberWithCommas(initialItemData.lateFeeAmt.toString())
+      : '',
+    maxRentalDays: initialItemData?.maxRentalDays?.toString() || '',
+    images: initialItemData?.imageUrl
+      ? [
+          {
+            uri: initialItemData.imageUrl,
+            key: initialItemData.imageKey || 'existing',
+          },
+        ]
+      : [],
     location: {
-      lat: 37.5665, // 기본 위치 (GPS로 업데이트됨)
-      lng: 126.978,
+      lat: initialItemData?.location?.lat || 37.5665, // 기본 위치 (GPS로 업데이트됨)
+      lng: initialItemData?.location?.lng || 126.978,
     },
   });
 
   useEffect(() => {
-    getLocation();
+    // 수정 모드가 아닐 때만 위치 정보 가져오기
+    if (!isEditMode) {
+      getLocation();
+    }
   }, []);
+
+  // 숫자 입력 핸들러들
+  const handleDailyRentAmountChange = (text: string) => {
+    const formatted = formatNumberWithCommas(text);
+    setForm((prev) => ({ ...prev, dailyRentAmount: formatted }));
+  };
+
+  const handleDamageCompAmountChange = (text: string) => {
+    const formatted = formatNumberWithCommas(text);
+    setForm((prev) => ({ ...prev, damageCompAmount: formatted }));
+  };
+
+  const handleLateFeeAmtChange = (text: string) => {
+    const formatted = formatNumberWithCommas(text);
+    setForm((prev) => ({ ...prev, lateFeeAmt: formatted }));
+  };
 
   const handleSubmit = async () => {
     if (
@@ -77,17 +134,19 @@ export default function WriteScreen() {
       !form.name ||
       !form.dailyRentAmount ||
       !form.damageCompAmount ||
-      !form.lateFeeAmt
+      !form.lateFeeAmt ||
+      !form.maxRentalDays
     ) {
       Alert.alert('알림', '필수 항목을 모두 입력해주세요.');
       return;
     }
 
-    // 위치 정보 확인
+    // 위치 정보 확인 (수정 모드가 아닐 때만)
     if (
-      !location ||
-      address === '위치 권한이 필요합니다' ||
-      address === '위치 정보를 가져올 수 없습니다'
+      !isEditMode &&
+      (!location ||
+        address === '위치 권한이 필요합니다' ||
+        address === '위치 정보를 가져올 수 없습니다')
     ) {
       Alert.alert(
         '위치 정보 필요',
@@ -103,39 +162,71 @@ export default function WriteScreen() {
       return;
     }
 
-    Alert.alert('게시글 등록', '대여 글을 등록하시겠습니까?', [
+    const actionText = isEditMode ? '수정' : '등록';
+    const confirmMessage = isEditMode
+      ? '대여 글을 수정하시겠습니까?'
+      : '대여 글을 등록하시겠습니까?';
+
+    Alert.alert(`게시글 ${actionText}`, confirmMessage, [
       { text: '취소', style: 'cancel' },
       {
-        text: '등록',
+        text: actionText,
         onPress: async () => {
           setLoading(true);
           try {
             // 첫 번째 이미지의 key 사용 (업로드된 이미지가 있는 경우)
-            const imageKey =
-              form.images.length > 0 && form.images[0].key
-                ? form.images[0].key
-                : null;
+            let imageKey = null;
+            if (form.images.length > 0 && form.images[0].key) {
+              // 기존 이미지인 경우 'existing' 키를 null로 변환
+              imageKey =
+                form.images[0].key === 'existing' ? null : form.images[0].key;
+            }
 
-            await createItem({
-              title: form.title,
-              name: form.name,
-              description: form.description,
-              dailyRentAmount: parseInt(form.dailyRentAmount),
-              damageCompAmount: parseInt(form.damageCompAmount),
-              lateFeeAmt: parseInt(form.lateFeeAmt),
-              imageKey,
-              location: form.location,
-            });
+            if (isEditMode && itemId) {
+              // 수정 모드
+              await updateItem(itemId, {
+                title: form.title,
+                name: form.name,
+                description: form.description,
+                dailyRentAmount: parseInt(
+                  parseNumberFromFormatted(form.dailyRentAmount)
+                ),
+                damageCompAmount: parseInt(
+                  parseNumberFromFormatted(form.damageCompAmount)
+                ),
+                lateFeeAmt: parseInt(parseNumberFromFormatted(form.lateFeeAmt)),
+                maxRentalDays: parseInt(form.maxRentalDays),
+                imageKey,
+                location: form.location,
+              });
+            } else {
+              // 생성 모드
+              await createItem({
+                title: form.title,
+                name: form.name,
+                description: form.description,
+                dailyRentAmount: parseInt(
+                  parseNumberFromFormatted(form.dailyRentAmount)
+                ),
+                damageCompAmount: parseInt(
+                  parseNumberFromFormatted(form.damageCompAmount)
+                ),
+                lateFeeAmt: parseInt(parseNumberFromFormatted(form.lateFeeAmt)),
+                maxRentalDays: parseInt(form.maxRentalDays),
+                imageKey,
+                location: form.location,
+              });
+            }
 
-            Alert.alert('완료', '대여 글이 등록되었습니다.', [
+            Alert.alert('완료', `대여 글이 ${actionText}되었습니다.`, [
               {
                 text: '확인',
                 onPress: () => router.back(),
               },
             ]);
           } catch (error) {
-            Alert.alert('오류', '게시글 등록에 실패했습니다.');
-            console.error('게시글 등록 실패:', error);
+            Alert.alert('오류', `게시글 ${actionText}에 실패했습니다.`);
+            console.error(`게시글 ${actionText} 실패:`, error);
           } finally {
             setLoading(false);
           }
@@ -164,8 +255,6 @@ export default function WriteScreen() {
 
       let currentLocation = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
-        timeout: 10000,
-        maximumAge: 300000, // 5분
       });
 
       console.log('📍 [WRITE] 위치 정보 획득:', {
@@ -187,15 +276,10 @@ export default function WriteScreen() {
 
       // 주소로 변환
       console.log('🏠 [WRITE] 주소 변환 시작');
-      const addresses = await Location.reverseGeocodeAsync(
-        {
-          latitude: currentLocation.coords.latitude,
-          longitude: currentLocation.coords.longitude,
-        },
-        {
-          useGoogleMaps: false,
-        }
-      );
+      const addresses = await Location.reverseGeocodeAsync({
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+      });
 
       if (addresses.length > 0) {
         const addr = addresses[0];
@@ -231,10 +315,12 @@ export default function WriteScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header
-        title="대여 글쓰기"
+        title={isEditMode ? '게시글 수정' : '대여 글쓰기'}
         right={
           <Button
-            title={loading ? '등록 중...' : '완료'}
+            title={
+              loading ? (isEditMode ? '수정 중...' : '등록 중...') : '완료'
+            }
             onPress={handleSubmit}
             variant="primary"
             size="small"
@@ -280,36 +366,13 @@ export default function WriteScreen() {
           />
         </View>
 
-        {/* 카테고리 */}
-        <View style={styles.section}>
-          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
-            카테고리
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.categoryContainer}>
-              {CATEGORIES.map((category) => (
-                <Button
-                  key={category}
-                  title={category}
-                  onPress={() => setForm((prev) => ({ ...prev, category }))}
-                  variant={form.category === category ? 'primary' : 'secondary'}
-                  size="small"
-                  style={styles.categoryButton}
-                />
-              ))}
-            </View>
-          </ScrollView>
-        </View>
-
         {/* 일일 대여료 */}
         <View style={styles.section}>
           <Input
             label="일일 대여료"
             placeholder="0"
             value={form.dailyRentAmount}
-            onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, dailyRentAmount: text }))
-            }
+            onChangeText={handleDailyRentAmountChange}
             keyboardType="numeric"
             variant="price"
             suffix="원/일"
@@ -323,9 +386,7 @@ export default function WriteScreen() {
             label="손해배상금"
             placeholder="0"
             value={form.damageCompAmount}
-            onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, damageCompAmount: text }))
-            }
+            onChangeText={handleDamageCompAmountChange}
             keyboardType="numeric"
             variant="price"
             suffix="원"
@@ -339,12 +400,25 @@ export default function WriteScreen() {
             label="연체료"
             placeholder="0"
             value={form.lateFeeAmt}
-            onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, lateFeeAmt: text }))
-            }
+            onChangeText={handleLateFeeAmtChange}
             keyboardType="numeric"
             variant="price"
             suffix="원/일"
+            required
+          />
+        </View>
+
+        {/* 최대 대여 가능 일수 */}
+        <View style={styles.section}>
+          <Input
+            label="최대 대여 가능 일수"
+            placeholder="7"
+            value={form.maxRentalDays}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, maxRentalDays: text }))
+            }
+            keyboardType="numeric"
+            suffix="일"
             required
           />
         </View>
