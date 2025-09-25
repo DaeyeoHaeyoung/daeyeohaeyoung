@@ -141,8 +141,8 @@ public interface ItemApi {
                     )
             )
     })
-    public ApiResponse<ItemResponse> getItem(@PathVariable Long id,
-                                             @AuthenticationPrincipal CustomUserDetails userDetails
+    public ApiResponse<ItemResponse> getItem(@PathVariable Long id
+//                                             @AuthenticationPrincipal CustomUserDetails userDetails
                                              );
 
     @Operation(summary = "아이템 목록 조회", description = "아이템(게시글) 목록을 커서 기반 페이지네이션으로 조회합니다.")

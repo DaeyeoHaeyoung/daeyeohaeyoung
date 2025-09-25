@@ -34,10 +34,11 @@ public class ItemController implements ItemApi {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<ItemResponse> getItem(@PathVariable Long id,
-                                             @AuthenticationPrincipal CustomUserDetails userDetails
+    public ApiResponse<ItemResponse> getItem(@PathVariable Long id
+//                                             @AuthenticationPrincipal CustomUserDetails userDetails
                                              ) {
-        Long userId = userDetails.getId();
+//        Long userId = userDetails.getId();
+        Long userId = 1L;
         return ApiResponse.ok(ItemCode.DETAIL_ITEM,itemService.get(id, userId));
     }
 
