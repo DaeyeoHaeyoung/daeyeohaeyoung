@@ -88,15 +88,17 @@ public class ItemService {
         List<ItemResponse> responses = new ArrayList<>();
 
         for (Item item : items) {
-            publisher.publishEvent(
-                    UserActionEvent.builder()
-                            .itemId(item.getId())
-                            .userId(userId)
-                            .actionType(ActionType.VIEW)
-                            .build()
-            );
-            OwnerView owner = loadOwnerView(item.getOwnerId());
-            responses.add(buildItemResponse(item, owner));  // ✅ 한 줄로 통일
+            if (item.getStatus() == ItemStatus.AVAILABLE || item.getStatus() == ItemStatus.RENTED) {
+                publisher.publishEvent(
+                        UserActionEvent.builder()
+                                .itemId(item.getId())
+                                .userId(userId)
+                                .actionType(ActionType.VIEW)
+                                .build()
+                );
+                OwnerView owner = loadOwnerView(item.getOwnerId());
+                responses.add(buildItemResponse(item, owner));
+            }
         }
         return responses;
     }
