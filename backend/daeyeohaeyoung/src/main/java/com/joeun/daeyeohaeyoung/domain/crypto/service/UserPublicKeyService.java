@@ -71,7 +71,7 @@ public class UserPublicKeyService {
 
 
     private static void requireValidAlgorithm(String algorithm) {
-        if (algorithm == null || !algorithm.equals("RSA-PSS-2048/SHA-256")) {
+        if (algorithm == null || !algorithm.equals("RSA-PSS-1024/SHA-256")) {
             throw new CryptoException(CryptoErrCode.USER_KEY_MISMATCH, HttpStatus.BAD_REQUEST);
         }
     }
