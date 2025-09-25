@@ -16,9 +16,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   MapPin,
   Clock,
-  Heart,
   MessageCircle,
   Share,
+  MoreVertical,
 } from 'lucide-react-native';
 import * as Location from 'expo-location';
 import { useUser } from '@/stores/userStore';
@@ -28,7 +28,7 @@ import Header from '@/components/Header';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
 import ProfileSection from '@/components/ProfileSection';
-import { getItem, ItemResponse } from '@/api/itemApi';
+import { getItem, ItemResponse, updateItem, deleteItem } from '@/api/itemApi';
 import { createChatRoom, getChatRooms } from '@/api/chatApi';
 import { getTimeAgo } from '@/utils/timeUtils';
 
@@ -160,7 +160,7 @@ export default function PostDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [isLiked, setIsLiked] = useState(false);
+  const [showMenu, setShowMenu] = useState(false);
   const [locationAddress, setLocationAddress] =
     useState<string>('위치 확인 중...');
 
@@ -329,8 +329,65 @@ export default function PostDetailScreen() {
     Alert.alert('공유하기', '이 게시물을 공유하시겠습니까?');
   };
 
-  const handleLike = () => {
-    setIsLiked(!isLiked);
+  // 현재 사용자가 게시글 작성자인지 확인
+  const isOwner = item && currentUser && item.ownerId === currentUser.id;
+
+  const handleMenuToggle = () => {
+    setShowMenu(!showMenu);
+  };
+
+  const handleEdit = () => {
+    setShowMenu(false);
+    if (!item) return;
+
+    // 수정 화면으로 이동하면서 현재 아이템 데이터 전달
+    router.push({
+      pathname: '/(tabs)/write',
+      params: {
+        mode: 'edit',
+        itemId: item.id.toString(),
+        // 현재 아이템 데이터를 JSON으로 직렬화해서 전달
+        itemData: JSON.stringify({
+          title: item.title,
+          name: item.name,
+          description: item.description,
+          dailyRentAmount: item.dailyRentAmount,
+          damageCompAmount: item.damageCompAmount,
+          lateFeeAmt: item.lateFeeAmt,
+          maxRentalDays: item.maxRentalDays,
+          location: item.location,
+          imageUrl: item.imageUrl,
+          status: item.status,
+        }),
+      },
+    });
+  };
+
+  const handleDelete = () => {
+    setShowMenu(false);
+    if (!item) return;
+
+    Alert.alert('게시글 삭제', '정말로 이 게시글을 삭제하시겠습니까?', [
+      { text: '취소', style: 'cancel' },
+      {
+        text: '삭제',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteItem(item.id);
+            Alert.alert('완료', '게시글이 삭제되었습니다.', [
+              {
+                text: '확인',
+                onPress: () => router.back(),
+              },
+            ]);
+          } catch (error) {
+            console.error('게시글 삭제 실패:', error);
+            Alert.alert('오류', '게시글 삭제에 실패했습니다.');
+          }
+        },
+      },
+    ]);
   };
 
   if (loading) {
@@ -363,13 +420,34 @@ export default function PostDetailScreen() {
             <TouchableOpacity onPress={handleShare} style={styles.headerButton}>
               <Share size={20} color="#111827" />
             </TouchableOpacity>
-            <TouchableOpacity onPress={handleLike} style={styles.headerButton}>
-              <Heart
-                size={20}
-                color={isLiked ? '#EF4444' : '#111827'}
-                fill={isLiked ? '#EF4444' : 'none'}
-              />
-            </TouchableOpacity>
+            {isOwner && (
+              <View style={styles.menuContainer}>
+                <TouchableOpacity
+                  onPress={handleMenuToggle}
+                  style={styles.headerButton}
+                >
+                  <MoreVertical size={20} color="#111827" />
+                </TouchableOpacity>
+                {showMenu && (
+                  <View style={styles.menuDropdown}>
+                    <TouchableOpacity
+                      onPress={handleEdit}
+                      style={styles.menuItem}
+                    >
+                      <Text style={styles.menuText}>수정</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={handleDelete}
+                      style={[styles.menuItem, styles.lastMenuItem]}
+                    >
+                      <Text style={[styles.menuText, styles.deleteText]}>
+                        삭제
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            )}
           </View>
         }
         showBack
@@ -552,6 +630,43 @@ const styles = StyleSheet.create({
   headerButton: {
     padding: 8,
     marginLeft: 8,
+  },
+  menuContainer: {
+    position: 'relative',
+  },
+  menuDropdown: {
+    position: 'absolute',
+    top: 40,
+    right: 0,
+    backgroundColor: 'white',
+    borderRadius: 8,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+    minWidth: 100,
+    zIndex: 1000,
+  },
+  menuItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  menuText: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '500',
+  },
+  deleteText: {
+    color: '#EF4444',
+  },
+  lastMenuItem: {
+    borderBottomWidth: 0,
   },
   content: {
     flex: 1,

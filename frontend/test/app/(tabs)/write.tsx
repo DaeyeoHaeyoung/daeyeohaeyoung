@@ -15,8 +15,13 @@ import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import ImagePicker, { ImageData } from '@/components/ImagePicker';
-import { createItem, ItemCreateRequest } from '@/api/itemApi';
-import { useRouter } from 'expo-router';
+import {
+  createItem,
+  ItemCreateRequest,
+  updateItem,
+  ItemUpdateRequest,
+} from '@/api/itemApi';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 
 const Text = AppText;
 
@@ -57,28 +62,49 @@ interface RentalForm {
 export default function WriteScreen() {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const params = useLocalSearchParams();
+
+  // 수정 모드인지 확인
+  const isEditMode = params.mode === 'edit';
+  const itemId = params.itemId ? parseInt(params.itemId as string) : null;
+  const initialItemData = params.itemData
+    ? JSON.parse(params.itemData as string)
+    : null;
   const [location, setLocation] = useState<Location.LocationObject | null>(
     null
   );
-  const [address, setAddress] = useState<string>('위치 확인 중...');
-  const [isLoadingLocation, setIsLoadingLocation] = useState(true);
+  const [address, setAddress] = useState<string>(
+    initialItemData?.location ? '수정 모드 - 기존 위치 사용' : '위치 확인 중...'
+  );
+  const [isLoadingLocation, setIsLoadingLocation] = useState(!isEditMode);
   const [form, setForm] = useState<RentalForm>({
-    title: '',
-    name: '',
-    description: '',
-    dailyRentAmount: '',
-    damageCompAmount: '',
-    lateFeeAmt: '',
-    maxRentalDays: '',
-    images: [],
+    title: initialItemData?.title || '',
+    name: initialItemData?.name || '',
+    description: initialItemData?.description || '',
+    dailyRentAmount: initialItemData?.dailyRentAmount
+      ? formatNumberWithCommas(initialItemData.dailyRentAmount.toString())
+      : '',
+    damageCompAmount: initialItemData?.damageCompAmount
+      ? formatNumberWithCommas(initialItemData.damageCompAmount.toString())
+      : '',
+    lateFeeAmt: initialItemData?.lateFeeAmt
+      ? formatNumberWithCommas(initialItemData.lateFeeAmt.toString())
+      : '',
+    maxRentalDays: initialItemData?.maxRentalDays?.toString() || '',
+    images: initialItemData?.imageUrl
+      ? [{ uri: initialItemData.imageUrl, key: null }]
+      : [],
     location: {
-      lat: 37.5665, // 기본 위치 (GPS로 업데이트됨)
-      lng: 126.978,
+      lat: initialItemData?.location?.lat || 37.5665, // 기본 위치 (GPS로 업데이트됨)
+      lng: initialItemData?.location?.lng || 126.978,
     },
   });
 
   useEffect(() => {
-    getLocation();
+    // 수정 모드가 아닐 때만 위치 정보 가져오기
+    if (!isEditMode) {
+      getLocation();
+    }
   }, []);
 
   // 숫자 입력 핸들러들
@@ -110,11 +136,12 @@ export default function WriteScreen() {
       return;
     }
 
-    // 위치 정보 확인
+    // 위치 정보 확인 (수정 모드가 아닐 때만)
     if (
-      !location ||
-      address === '위치 권한이 필요합니다' ||
-      address === '위치 정보를 가져올 수 없습니다'
+      !isEditMode &&
+      (!location ||
+        address === '위치 권한이 필요합니다' ||
+        address === '위치 정보를 가져올 수 없습니다')
     ) {
       Alert.alert(
         '위치 정보 필요',
@@ -130,10 +157,15 @@ export default function WriteScreen() {
       return;
     }
 
-    Alert.alert('게시글 등록', '대여 글을 등록하시겠습니까?', [
+    const actionText = isEditMode ? '수정' : '등록';
+    const confirmMessage = isEditMode
+      ? '대여 글을 수정하시겠습니까?'
+      : '대여 글을 등록하시겠습니까?';
+
+    Alert.alert(`게시글 ${actionText}`, confirmMessage, [
       { text: '취소', style: 'cancel' },
       {
-        text: '등록',
+        text: actionText,
         onPress: async () => {
           setLoading(true);
           try {
@@ -143,31 +175,51 @@ export default function WriteScreen() {
                 ? form.images[0].key
                 : null;
 
-            await createItem({
-              title: form.title,
-              name: form.name,
-              description: form.description,
-              dailyRentAmount: parseInt(
-                parseNumberFromFormatted(form.dailyRentAmount)
-              ),
-              damageCompAmount: parseInt(
-                parseNumberFromFormatted(form.damageCompAmount)
-              ),
-              lateFeeAmt: parseInt(parseNumberFromFormatted(form.lateFeeAmt)),
-              maxRentalDays: parseInt(form.maxRentalDays),
-              imageKey,
-              location: form.location,
-            });
+            if (isEditMode && itemId) {
+              // 수정 모드
+              await updateItem(itemId, {
+                title: form.title,
+                name: form.name,
+                description: form.description,
+                dailyRentAmount: parseInt(
+                  parseNumberFromFormatted(form.dailyRentAmount)
+                ),
+                damageCompAmount: parseInt(
+                  parseNumberFromFormatted(form.damageCompAmount)
+                ),
+                lateFeeAmt: parseInt(parseNumberFromFormatted(form.lateFeeAmt)),
+                maxRentalDays: parseInt(form.maxRentalDays),
+                imageKey,
+                location: form.location,
+              });
+            } else {
+              // 생성 모드
+              await createItem({
+                title: form.title,
+                name: form.name,
+                description: form.description,
+                dailyRentAmount: parseInt(
+                  parseNumberFromFormatted(form.dailyRentAmount)
+                ),
+                damageCompAmount: parseInt(
+                  parseNumberFromFormatted(form.damageCompAmount)
+                ),
+                lateFeeAmt: parseInt(parseNumberFromFormatted(form.lateFeeAmt)),
+                maxRentalDays: parseInt(form.maxRentalDays),
+                imageKey,
+                location: form.location,
+              });
+            }
 
-            Alert.alert('완료', '대여 글이 등록되었습니다.', [
+            Alert.alert('완료', `대여 글이 ${actionText}되었습니다.`, [
               {
                 text: '확인',
                 onPress: () => router.back(),
               },
             ]);
           } catch (error) {
-            Alert.alert('오류', '게시글 등록에 실패했습니다.');
-            console.error('게시글 등록 실패:', error);
+            Alert.alert('오류', `게시글 ${actionText}에 실패했습니다.`);
+            console.error(`게시글 ${actionText} 실패:`, error);
           } finally {
             setLoading(false);
           }
@@ -256,10 +308,12 @@ export default function WriteScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <Header
-        title="대여 글쓰기"
+        title={isEditMode ? '게시글 수정' : '대여 글쓰기'}
         right={
           <Button
-            title={loading ? '등록 중...' : '완료'}
+            title={
+              loading ? (isEditMode ? '수정 중...' : '등록 중...') : '완료'
+            }
             onPress={handleSubmit}
             variant="primary"
             size="small"
