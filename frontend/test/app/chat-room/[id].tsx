@@ -328,6 +328,7 @@ export default function ChatRoomScreen() {
   const [chatRoom, setChatRoom] = useState<ChatRoomData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showQRScanner, setShowQRScanner] = useState(false);
 
   // 아이템 이미지 URL 발급
   const { imageUrl: itemImageUrl, loading: itemImageLoading } = useImageUrl(
