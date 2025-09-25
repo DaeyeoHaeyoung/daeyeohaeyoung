@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -8,87 +8,104 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Calendar, MapPin, Clock, MessageCircle } from 'lucide-react-native';
+import {
+  Calendar,
+  MapPin,
+  Clock,
+  MessageCircle,
+  MoreVertical,
+} from 'lucide-react-native';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
+import {
+  getRenterRentals,
+  ItemWithRentalDatesDto,
+  RenterRentalResponse,
+} from '@/api/rentalApi';
+import { useImageUrl } from '@/hooks/useImageUrl';
 
 const Text = AppText;
 
-interface RentalItem {
-  id: string;
-  title: string;
-  image: string;
-  owner: string;
-  ownerAvatar: string;
-  rentalDate: string;
-  returnDate: string;
-  dailyPrice: number;
-  totalPrice: number;
-  status: '대여중' | '반납완료' | '연체중';
-  location: string;
-  daysLeft: number;
-}
+// 이미지 URL을 가져오는 컴포넌트
+function RentalImage({
+  imageKey,
+  style,
+}: {
+  imageKey: string | null;
+  style: any;
+}) {
+  const { imageUrl, loading } = useImageUrl(imageKey);
 
-const SAMPLE_RENTALS: RentalItem[] = [
-  {
-    id: '1',
-    title: '캠핑 텐트 (4인용)',
-    image:
-      'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
-    owner: '김철수',
-    ownerAvatar:
-      'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
-    rentalDate: '2024-01-14',
-    returnDate: '2024-01-17',
-    dailyPrice: 15000,
-    totalPrice: 45000,
-    status: '대여중',
-    location: '강남구',
-    daysLeft: 2,
-  },
-  {
-    id: '2',
-    title: '전동드릴 (보쉬 18V)',
-    image:
-      'https://images.pexels.com/photos/162553/keys-workshop-mechanic-tools-162553.jpeg?auto=compress&cs=tinysrgb&w=400',
-    owner: '이영희',
-    ownerAvatar:
-      'https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg?auto=compress&cs=tinysrgb&w=100',
-    rentalDate: '2024-01-10',
-    returnDate: '2024-01-13',
-    dailyPrice: 8000,
-    totalPrice: 24000,
-    status: '반납완료',
-    location: '서초구',
-    daysLeft: 0,
-  },
-  {
-    id: '3',
-    title: '빔 프로젝터 (풀HD)',
-    image:
-      'https://images.pexels.com/photos/274937/pexels-photo-274937.jpeg?auto=compress&cs=tinysrgb&w=400',
-    owner: '박민수',
-    ownerAvatar:
-      'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=100',
-    rentalDate: '2024-01-05',
-    returnDate: '2024-01-08',
-    dailyPrice: 20000,
-    totalPrice: 60000,
-    status: '연체중',
-    location: '강남구',
-    daysLeft: -2,
-  },
-];
+  return (
+    <Image
+      source={{
+        uri: imageUrl || 'https://via.placeholder.com/80x80?text=No+Image',
+      }}
+      style={style}
+    />
+  );
+}
 
 export default function MyRentalsScreen() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'ongoing' | 'completed'>(
     'ongoing'
   );
+  const [rentalData, setRentalData] = useState<RenterRentalResponse | null>(
+    null
+  );
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showMenu, setShowMenu] = useState<number | null>(null);
+
+  useEffect(() => {
+    loadRentalData();
+  }, []);
+
+  const loadRentalData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const data = await getRenterRentals();
+      setRentalData(data as RenterRentalResponse);
+    } catch (err) {
+      console.error('대여 데이터 로딩 실패:', err);
+      setError('대여 데이터를 불러오는데 실패했습니다.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const formatPrice = (price: number) => {
     return price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('ko-KR', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+  };
+
+  const getDaysLeft = (dueAt: string) => {
+    const dueDate = new Date(dueAt);
+    const today = new Date();
+    const diffTime = dueDate.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    return diffDays;
+  };
+
+  const getStatus = (dueAt: string) => {
+    const daysLeft = getDaysLeft(dueAt);
+    if (daysLeft > 0) {
+      return '대여중';
+    } else if (daysLeft === 0) {
+      return '반납예정';
+    } else {
+      return '연체중';
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -117,25 +134,30 @@ export default function MyRentalsScreen() {
     }
   };
 
-  const filteredRentals = SAMPLE_RENTALS.filter((rental) => {
-    if (activeTab === 'ongoing') {
-      return rental.status === '대여중' || rental.status === '연체중';
-    } else {
-      return rental.status === '반납완료';
-    }
-  });
+  const filteredRentals = rentalData
+    ? activeTab === 'ongoing'
+      ? [...rentalData.ongoing].sort((a, b) => b.itemId - a.itemId) // 최신순 정렬
+      : [...rentalData.ended].sort((a, b) => b.itemId - a.itemId) // 최신순 정렬
+    : [];
 
-  const handleChat = (rental: RentalItem) => {
+  const handleChat = (rental: ItemWithRentalDatesDto) => {
     router.push({
-      pathname: `/chat-room/rental_${rental.id}` as any,
+      pathname: `/chat-room/rental_${rental.itemId}` as any,
       params: {
-        id: `rental_${rental.id}`,
-        ownerName: rental.owner,
-        ownerAvatar: rental.ownerAvatar,
+        id: `rental_${rental.itemId}`,
         itemTitle: rental.title,
-        itemImage: rental.image,
+        itemImage: rental.imageKey || '',
       },
     });
+  };
+
+  const handleMenuToggle = (itemId: number) => {
+    setShowMenu(showMenu === itemId ? null : itemId);
+  };
+
+  const handleCardPress = (itemId: number) => {
+    setShowMenu(null);
+    router.push(`/post/${itemId}`);
   };
 
   return (
@@ -176,7 +198,19 @@ export default function MyRentalsScreen() {
       </View>
 
       <ScrollView style={styles.content}>
-        {filteredRentals.length === 0 ? (
+        {loading ? (
+          <View style={styles.emptyContainer}>
+            <Text variant="body" weight="medium" style={styles.emptyTitle}>
+              데이터를 불러오는 중...
+            </Text>
+          </View>
+        ) : error ? (
+          <View style={styles.emptyContainer}>
+            <Text variant="body" weight="medium" style={styles.emptyTitle}>
+              {error}
+            </Text>
+          </View>
+        ) : filteredRentals.length === 0 ? (
           <View style={styles.emptyContainer}>
             <Text variant="body" weight="medium" style={styles.emptyTitle}>
               {activeTab === 'ongoing'
@@ -195,141 +229,112 @@ export default function MyRentalsScreen() {
             </Text>
           </View>
         ) : (
-          filteredRentals.map((rental) => (
-            <View key={rental.id} style={styles.rentalCard}>
-              <View style={styles.cardHeader}>
-                <View style={styles.ownerInfo}>
-                  <Image
-                    source={{ uri: rental.ownerAvatar }}
-                    style={styles.ownerAvatar}
+          filteredRentals.map((rental) => {
+            const status =
+              activeTab === 'ongoing' ? getStatus(rental.dueAt) : '완료';
+            const daysLeft = getDaysLeft(rental.dueAt);
+
+            return (
+              <TouchableOpacity
+                key={rental.itemId}
+                style={styles.listItem}
+                onPress={() => handleCardPress(rental.itemId)}
+                activeOpacity={0.7}
+              >
+                <View style={styles.itemContent}>
+                  <RentalImage
+                    imageKey={rental.imageKey}
+                    style={styles.itemImage}
                   />
-                  <Text
-                    variant="label"
-                    weight="medium"
-                    style={styles.ownerName}
-                  >
-                    {rental.owner}
-                  </Text>
-                </View>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    { backgroundColor: getStatusBgColor(rental.status) },
-                  ]}
-                >
-                  <Text
-                    variant="caption"
-                    weight="medium"
-                    style={[
-                      styles.statusText,
-                      { color: getStatusColor(rental.status) },
-                    ]}
-                  >
-                    {rental.status}
-                  </Text>
-                </View>
-              </View>
+                  <View style={styles.itemInfo}>
+                    <View style={styles.titleRow}>
+                      <Text
+                        variant="body"
+                        weight="semibold"
+                        style={styles.itemTitle}
+                      >
+                        {rental.title}
+                      </Text>
+                      {/* 메뉴 버튼을 맨 우측에 배치 */}
+                      <View style={styles.menuContainer}>
+                        <TouchableOpacity
+                          style={styles.menuButton}
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            handleMenuToggle(rental.itemId);
+                          }}
+                        >
+                          <MoreVertical size={20} color="#6B7280" />
+                        </TouchableOpacity>
+                        {showMenu === rental.itemId && (
+                          <View style={styles.menuDropdown}>
+                            <TouchableOpacity
+                              style={styles.menuItem}
+                              onPress={(e) => {
+                                e.stopPropagation();
+                                setShowMenu(null);
+                                handleChat(rental);
+                              }}
+                            >
+                              <Text style={styles.menuText}>채팅하기</Text>
+                            </TouchableOpacity>
+                          </View>
+                        )}
+                      </View>
+                    </View>
 
-              <View style={styles.cardContent}>
-                <Image
-                  source={{ uri: rental.image }}
-                  style={styles.itemImage}
-                />
-                <View style={styles.itemInfo}>
-                  <Text
-                    variant="body"
-                    weight="semibold"
-                    style={styles.itemTitle}
-                  >
-                    {rental.title}
-                  </Text>
-
-                  <View style={styles.infoRow}>
-                    <Calendar size={14} color="#6B7280" />
-                    <Text
-                      variant="caption"
-                      color="secondary"
-                      style={styles.infoText}
-                    >
-                      {rental.rentalDate} ~ {rental.returnDate}
-                    </Text>
-                  </View>
-
-                  <View style={styles.infoRow}>
-                    <MapPin size={14} color="#6B7280" />
-                    <Text
-                      variant="caption"
-                      color="secondary"
-                      style={styles.infoText}
-                    >
-                      {rental.location}
-                    </Text>
-                  </View>
-
-                  {rental.status === '대여중' && (
                     <View style={styles.infoRow}>
-                      <Clock size={14} color={Colors.primary} />
+                      <Calendar size={14} color="#6B7280" />
                       <Text
                         variant="caption"
-                        weight="medium"
-                        style={[styles.infoText, { color: Colors.primary }]}
+                        color="secondary"
+                        style={styles.infoText}
                       >
-                        {rental.daysLeft}일 남음
+                        {formatDate(rental.startAt)} ~{' '}
+                        {formatDate(rental.dueAt)}
                       </Text>
                     </View>
-                  )}
 
-                  {rental.status === '연체중' && (
-                    <View style={styles.infoRow}>
-                      <Clock size={14} color="#EF4444" />
+                    {activeTab === 'ongoing' && status === '대여중' && (
+                      <View style={styles.infoRow}>
+                        <Clock size={14} color={Colors.primary} />
+                        <Text
+                          variant="caption"
+                          weight="medium"
+                          style={[styles.infoText, { color: Colors.primary }]}
+                        >
+                          {daysLeft}일 남음
+                        </Text>
+                      </View>
+                    )}
+
+                    {activeTab === 'ongoing' && status === '연체중' && (
+                      <View style={styles.infoRow}>
+                        <Clock size={14} color="#EF4444" />
+                        <Text
+                          variant="caption"
+                          weight="medium"
+                          style={[styles.infoText, { color: '#EF4444' }]}
+                        >
+                          {Math.abs(daysLeft)}일 연체
+                        </Text>
+                      </View>
+                    )}
+
+                    <View style={styles.priceInfo}>
                       <Text
                         variant="caption"
-                        weight="medium"
-                        style={[styles.infoText, { color: '#EF4444' }]}
+                        color="secondary"
+                        style={styles.dailyPrice}
                       >
-                        {Math.abs(rental.daysLeft)}일 연체
+                        {formatPrice(rental.dailyRentAmount)}원/일
                       </Text>
                     </View>
-                  )}
-
-                  <View style={styles.priceInfo}>
-                    <Text
-                      variant="caption"
-                      color="secondary"
-                      style={styles.dailyPrice}
-                    >
-                      {formatPrice(rental.dailyPrice)}원/일
-                    </Text>
-                    <Text
-                      variant="label"
-                      weight="semibold"
-                      color="brand"
-                      style={styles.totalPrice}
-                    >
-                      총 {formatPrice(rental.totalPrice)}원
-                    </Text>
                   </View>
                 </View>
-              </View>
-
-              <View style={styles.cardActions}>
-                <TouchableOpacity
-                  style={styles.chatButton}
-                  onPress={() => handleChat(rental)}
-                >
-                  <MessageCircle size={16} color={Colors.primary} />
-                  <Text
-                    variant="caption"
-                    weight="medium"
-                    color="brand"
-                    style={styles.chatButtonText}
-                  >
-                    채팅하기
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          ))
+              </TouchableOpacity>
+            );
+          })
         )}
       </ScrollView>
     </SafeAreaView>
@@ -383,18 +388,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   emptySubtitle: {},
-  rentalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+  listItem: {
+    flexDirection: 'row',
     padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
   },
   cardHeader: {
     flexDirection: 'row',
@@ -419,9 +417,9 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   statusText: {},
-  cardContent: {
+  itemContent: {
     flexDirection: 'row',
-    marginBottom: 12,
+    flex: 1,
   },
   itemImage: {
     width: 80,
@@ -431,6 +429,12 @@ const styles = StyleSheet.create({
   },
   itemInfo: {
     flex: 1,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    marginBottom: 4,
   },
   itemTitle: {
     marginBottom: 8,
@@ -453,6 +457,46 @@ const styles = StyleSheet.create({
   cardActions: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
+    position: 'relative',
+  },
+  menuContainer: {
+    position: 'relative',
+    zIndex: 10,
+  },
+  menuButton: {
+    padding: 8,
+  },
+  menuDropdown: {
+    position: 'absolute',
+    top: 40,
+    right: 0,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+    zIndex: 1000,
+    minWidth: 100,
+  },
+  menuItem: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  lastMenuItem: {
+    borderBottomWidth: 0,
+  },
+  menuText: {
+    fontSize: 14,
+    color: '#374151',
   },
   chatButton: {
     flexDirection: 'row',

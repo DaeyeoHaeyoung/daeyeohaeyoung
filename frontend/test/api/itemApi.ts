@@ -25,7 +25,7 @@ export interface ItemCreateRequest {
   lateFeeAmt: number;
   imageKey: string | null;
   location: Location;
-  maxRentalDays: number; // 필수 필드 추가
+  maxRentalDays: number;
 }
 
 // 아이템 응답 타입 (백엔드 ItemResponse와 매칭)
@@ -40,10 +40,13 @@ export interface ItemResponse {
   lateFeeAmt: number;
   imageKey: string | null;
   imageUrl: string | null;
-  status: 'AVAILABLE' | 'RENTED' | 'RETURNED' | 'DELETED';
+  status: 'AVAILABLE' | 'RENTED' | 'HIDDEN' | 'DELETED';
+  maxRentalDays: number;
   location: Location;
   createdAt: string;
   updatedAt: string;
+  ownerName: string | null;
+  ownerReliabilityTemp: number | null;
 }
 
 // 아이템 수정 요청 타입
@@ -55,6 +58,7 @@ export interface ItemUpdateRequest {
   damageCompAmount?: number;
   lateFeeAmt?: number;
   imageKey?: string | null;
+  maxRentalDays?: number;
   location?: Location;
 }
 

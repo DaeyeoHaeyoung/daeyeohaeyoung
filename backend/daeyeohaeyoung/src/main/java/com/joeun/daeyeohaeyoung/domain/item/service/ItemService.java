@@ -12,10 +12,12 @@ import com.joeun.daeyeohaeyoung.domain.item.exception.ItemException;
 import com.joeun.daeyeohaeyoung.domain.item.repository.CustomItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.web.ItemErrCode;
+import com.joeun.daeyeohaeyoung.domain.user.dto.response.UserResponse;
 import com.joeun.daeyeohaeyoung.domain.user.entity.ActionType;
 import com.joeun.daeyeohaeyoung.domain.user.entity.UserReliability;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserReliabilityRepository;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
+import com.joeun.daeyeohaeyoung.domain.user.service.UserService;
 import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.common.event.UserActionEvent;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
@@ -39,6 +41,7 @@ public class ItemService {
     private final CustomItemRepository customItemRepository;
     private final UserRepository userRepository;
     private final UserReliabilityRepository userReliabilityRepository;
+    private final UserService userService;
     @Transactional
     public ItemResponse create(Long ownerId, ItemCreateRequest req) {
         validateAmounts(req.dailyRentAmount(), req.damageCompAmount(), req.lateFeeAmt());
@@ -59,7 +62,7 @@ public class ItemService {
 
         Item saved = itemRepository.save(item);
         OwnerView owner = loadOwnerView(ownerId);
-        return ItemResponse.from(saved, null, owner.name(), owner.temp());
+        return buildItemResponse(saved, owner);
     }
 
     @Transactional(readOnly = true)
@@ -74,20 +77,9 @@ public class ItemService {
                         .actionType(ActionType.CLICK)
                         .build()
         );
-        OwnerView owner = loadOwnerView(item.getOwnerId());
-        String key = item.getImageKey();
-        if (key == null || key.isBlank()) {
-            return ItemResponse.from(item, null, owner.name(), owner.temp());
-        }
 
-        try {
-            String url = imageStorage.getDownloadPresignedUrl(key);
-            return ItemResponse.from(item, url, owner.name(), owner.temp());
-        } catch (FileException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
-        }
+        OwnerView owner = loadOwnerView(item.getOwnerId());
+        return buildItemResponse(item, owner);
     }
 
     @Transactional(readOnly = true)
@@ -96,31 +88,18 @@ public class ItemService {
         List<ItemResponse> responses = new ArrayList<>();
 
         for (Item item : items) {
-            publisher.publishEvent(
-                    UserActionEvent.builder()
-                            .itemId(item.getId())
-                            .userId(userId)
-                            .actionType(ActionType.VIEW)
-                            .build()
-            );
-            OwnerView owner = loadOwnerView(item.getOwnerId());
-
-            String key = item.getImageKey();
-            if (key == null || key.isBlank()) {
-                responses.add(ItemResponse.from(item, null, owner.name(), owner.temp()));
-                continue;
-            }
-
-            try {
-                String url = imageStorage.getDownloadPresignedUrl(key);
-                responses.add(ItemResponse.from(item, url, owner.name(), owner.temp()));
-            } catch (FileException e) {
-                throw e;
-            } catch (RuntimeException e) {
-                throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
+            if (item.getStatus() == ItemStatus.AVAILABLE || item.getStatus() == ItemStatus.RENTED) {
+                publisher.publishEvent(
+                        UserActionEvent.builder()
+                                .itemId(item.getId())
+                                .userId(userId)
+                                .actionType(ActionType.VIEW)
+                                .build()
+                );
+                OwnerView owner = loadOwnerView(item.getOwnerId());
+                responses.add(buildItemResponse(item, owner));
             }
         }
-
         return responses;
     }
 
@@ -189,16 +168,52 @@ public class ItemService {
         return imageStorage.getUploadPresignedUrl(userId, filename);
     }
 
-    private record OwnerView(String name, BigDecimal temp) {}
+    private record OwnerView(String name, BigDecimal temp, String profileImage) {}
 
     private OwnerView loadOwnerView(Long ownerId) {
-        var owner = userRepository.findById(ownerId)
-                .orElseThrow(() -> new ItemException(ItemErrCode.ITEM_OWNER_NOT_FOUND, HttpStatus.NOT_FOUND));
+        // 프로필: UserService 통해 조회
+        UserResponse profile = userService.getUserProfile(ownerId);
 
+        // 신뢰온도는 기존처럼 리포지토리에서
         var temp = userReliabilityRepository.findByUser_Id(ownerId)
                 .map(UserReliability::getReliabilityTemp)
-                .orElse(new BigDecimal("36.5")); // 기본값
+                .orElse(new BigDecimal("36.5"));
+        return new OwnerView(profile.name(), temp, profile.profileImage());
+    }
+    private ItemResponse buildItemResponse(Item item, OwnerView owner) {
+        String itemImageUrl = null;
+        String ownerProfileImageUrl = null;
 
-        return new OwnerView(owner.getName(), temp);
+        // 아이템 이미지 Presign
+        String itemKey = item.getImageKey();
+        if (itemKey != null && !itemKey.isBlank()) {
+            try {
+                itemImageUrl = imageStorage.getDownloadPresignedUrl(itemKey);
+            } catch (FileException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
+            }
+        }
+
+        // 프로필 이미지 Presign
+        if (owner.profileImage() != null && !owner.profileImage().isBlank()) {
+            try {
+                ownerProfileImageUrl = imageStorage.getDownloadPresignedUrl(owner.profileImage());
+            } catch (FileException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
+            }
+        }
+
+        // ItemResponse.from(...) 시그니처에 맞게 전달
+        return ItemResponse.from(
+                item,
+                itemImageUrl,
+                owner.name(),
+                owner.temp(),
+                ownerProfileImageUrl
+        );
     }
 }
