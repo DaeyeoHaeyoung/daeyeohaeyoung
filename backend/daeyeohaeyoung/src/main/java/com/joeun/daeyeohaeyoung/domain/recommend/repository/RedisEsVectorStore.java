@@ -8,8 +8,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.joeun.daeyeohaeyoung.domain.recommend.util.VectorIO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisCallback;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Repository;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -74,18 +76,19 @@ public class RedisEsVectorStore implements VectorStore {
     @Override
     public void applyItemDelta(long itemId, float[] delta) {
         final String key = keyItemVecHash(itemId);
-        // 원자적 증가 (파이프라인으로 RTT 절감)
-        strRedis.executePipelined(connection -> {
+        strRedis.executePipelined((RedisCallback<Object>) connection -> {
             byte[] k = key.getBytes(StandardCharsets.UTF_8);
             for (int d = 0; d < dim; d++) {
                 float dv = delta[d];
                 if (dv != 0f) {
-                    connection.hIncrByFloat(k, String.valueOf(d).getBytes(StandardCharsets.UTF_8), dv);
+                    // double 오버로드 사용
+                    connection.hIncrBy(k,
+                            String.valueOf(d).getBytes(StandardCharsets.UTF_8),
+                            (double) dv);
                 }
             }
             return null;
         });
-        // 더티 마커 (중복 무해)
         strRedis.opsForSet().add(ITEM_DIRTY, String.valueOf(itemId));
     }
 
@@ -115,7 +118,7 @@ public class RedisEsVectorStore implements VectorStore {
             BulkRequest.Builder bulk = new BulkRequest.Builder();
             for (String idStr : ids) {
                 long itemId = Long.parseLong(idStr);
-                float[] vec = readItemVectorFromHash(itemId); // ← 항상 HASH에서 최신값
+                float[] vec = readItemVectorFromHash(itemId);
                 if (vec == null) continue;
 
                 Map<String, Object> doc = new HashMap<>();
@@ -124,20 +127,20 @@ public class RedisEsVectorStore implements VectorStore {
                 doc.put("updated_at", Instant.now().toString());
 
                 bulk.operations(op -> op.update(u -> u
-                        .index(itemIndex).id(idStr)
+                        .index(itemIndex)
+                        .id(idStr)
                         .action(a -> a.doc(doc).docAsUpsert(true))));
             }
-
-            if (bulk.operations().isEmpty()) return;
+            BulkRequest req = bulk.build();
+            if (req.operations().isEmpty()) return;
 
             BulkResponse resp = esClient.bulk(bulk.build());
-            if (Boolean.TRUE.equals(resp.errors())) {
-                // 실패 항목만 다시 dirty set으로 복구
+            if (resp.errors()) {
                 List<String> failed = new ArrayList<>();
                 resp.items().forEach(it -> {
-                    if (it.update() != null && it.update().error() != null) {
-                        failed.add(it.update().id());
-                        log.warn("ES bulk fail id={}, reason={}", it.update().id(), it.update().error().reason());
+                    if (it.error() != null) {
+                        failed.add(it.id());
+                        log.warn("ES bulk fail id={}, reason={}", it.id(), it.error().reason());
                     }
                 });
                 if (!failed.isEmpty()) {
@@ -145,7 +148,7 @@ public class RedisEsVectorStore implements VectorStore {
                 }
             }
         } catch (Exception e) {
-            // 전체 실패 시 pop한 id들 복구
+            // 전체 실패 복구
             strRedis.opsForSet().add(ITEM_DIRTY, ids.toArray(String[]::new));
             log.warn("ES bulk exception; restored {} ids to dirty set", ids.size(), e);
         }

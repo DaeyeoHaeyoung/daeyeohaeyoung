@@ -13,6 +13,17 @@ import java.util.Map;
 @ConfigurationProperties(prefix = "recommend")
 public class RecommendProperties {
 
+    // 벡터 차원
+    private int vectorDim = 64;
+
+    // ES 관련 설정
+    private Es es = new Es();
+
+    @Getter @Setter
+    public static class Es {
+        private String itemIndex = "items";
+    }
+
     private Map<ActionType, Double> actionWeights = new EnumMap<>(Map.of(
             ActionType.VIEW,   0.2,
             ActionType.CLICK,  0.5,
@@ -20,7 +31,6 @@ public class RecommendProperties {
             ActionType.REVIEW, 1.0
     ));
 
-    // 시간 감쇠(시간당 람다): 0.05면 약 20시간 지나면 ~e^-1
     private double timeDecayLambdaPerHour = 0.05;
 
     private boolean mbprOnlineStepEnabled = false;
@@ -31,13 +41,8 @@ public class RecommendProperties {
     private double mbprLambdaNeg = 2.5e-4;
     private int mbprNegativesPerPos = 2;
 
-    // MBPR 신뢰도 가중치 c_ui = 1 + alpha * log(r_ui / beta)
     private double mbprAlpha = 0.10;
-
-    // r_ui 대략적 기준치 (로그 스케일 기준)
     private double mbprBeta  = 10.0;
-
-    // 과도한 가중 방지용 클램프
     private double mbprCMin  = 0.5;
     private double mbprCMax  = 5.0;
 }

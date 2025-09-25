@@ -21,7 +21,7 @@ public class KafkaListenerConfig {
         var f = new ConcurrentKafkaListenerContainerFactory<String, UserActionEvent>();
         f.setConsumerFactory(cf);
         f.setBatchListener(true);
-        f.getContainerProperties().setAckMode(ContainerProperties.AckMode.BATCH);
+        f.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL);
         f.setCommonErrorHandler(new DefaultErrorHandler(new FixedBackOff(1000, 3)));
         return f;
     }
