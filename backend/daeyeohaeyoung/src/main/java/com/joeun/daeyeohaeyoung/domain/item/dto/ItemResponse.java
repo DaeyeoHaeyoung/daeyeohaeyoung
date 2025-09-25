@@ -26,12 +26,15 @@ public record ItemResponse(
         String createdAt,
         String updatedAt,
         String ownerName,
-        BigDecimal ownerReliabilityTemp
+        BigDecimal ownerReliabilityTemp,
+        String ownerProfileImageUrl
 ) {
     public static ItemResponse from(Item i) {
-        return from(i, null, null, null); // 이미지 URL 없이
+        return from(i, null, null, null, null); // 기본값
     }
-    public static ItemResponse from(Item e, String imageUrl, String ownerName, BigDecimal ownerReliabilityTemp) {
+
+    public static ItemResponse from(Item e, String imageUrl, String ownerName,
+                                    BigDecimal ownerReliabilityTemp, String ownerProfileImageUrl) {
         return new ItemResponse(
                 e.getId(),
                 e.getOwnerId(),
@@ -49,7 +52,8 @@ public record ItemResponse(
                 e.getCreatedAt() == null ? null : e.getCreatedAt().toString(),
                 e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString(),
                 ownerName,
-                ownerReliabilityTemp
+                ownerReliabilityTemp,
+                ownerProfileImageUrl
         );
     }
 }

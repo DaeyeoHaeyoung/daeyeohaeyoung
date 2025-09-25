@@ -16,11 +16,11 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   MapPin,
   Clock,
-  Eye,
   Heart,
   MessageCircle,
   Share,
 } from 'lucide-react-native';
+import * as Location from 'expo-location';
 import { useUser } from '@/stores/userStore';
 import { useChat } from '@/stores/chatStore';
 import Colors from '@/constants/Theme';
@@ -30,6 +30,7 @@ import AppText from '@/components/AppText';
 import ProfileSection from '@/components/ProfileSection';
 import { getItem, ItemResponse } from '@/api/itemApi';
 import { createChatRoom, getChatRooms } from '@/api/chatApi';
+import { getTimeAgo } from '@/utils/timeUtils';
 
 const Text = AppText;
 
@@ -43,7 +44,6 @@ interface RentalPost {
   location: string;
   distance: string;
   images: string[];
-  views: number;
   timeAgo: string;
   description: string;
   category: string;
@@ -68,7 +68,6 @@ const SAMPLE_POST: RentalPost = {
     'https://images.pexels.com/photos/2398220/pexels-photo-2398220.jpeg?auto=compress&cs=tinysrgb&w=800',
     'https://images.pexels.com/photos/2662816/pexels-photo-2662816.jpeg?auto=compress&cs=tinysrgb&w=800',
   ],
-  views: 23,
   timeAgo: '5분 전',
   description: `4인용 캠핑 텐트 대여해드립니다.
 
@@ -118,12 +117,48 @@ export default function PostDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [isLiked, setIsLiked] = useState(false);
+  const [locationAddress, setLocationAddress] =
+    useState<string>('위치 확인 중...');
 
   useEffect(() => {
     if (id && typeof id === 'string') {
       fetchItem(parseInt(id));
     }
   }, [id]);
+
+  const convertLocationToAddress = async (
+    lat: number,
+    lng: number
+  ): Promise<string> => {
+    try {
+      console.log('🏠 [POST DETAIL] 주소 변환 시작:', { lat, lng });
+      const addresses = await Location.reverseGeocodeAsync({
+        latitude: lat,
+        longitude: lng,
+      });
+
+      if (addresses.length > 0) {
+        const addr = addresses[0];
+        const addressParts = [];
+
+        if (addr.city) addressParts.push(addr.city);
+        if (addr.district) addressParts.push(addr.district);
+        if (addr.street) addressParts.push(addr.street);
+
+        const formattedAddress =
+          addressParts.length > 0 ? addressParts.join(' ') : '주소 정보 없음';
+
+        console.log('🏠 [POST DETAIL] 주소 변환 완료:', formattedAddress);
+        return formattedAddress;
+      } else {
+        console.log('⚠️ [POST DETAIL] 주소 변환 결과 없음');
+        return '주소 정보 없음';
+      }
+    } catch (error) {
+      console.error('❌ [POST DETAIL] 주소 변환 실패:', error);
+      return '주소 정보를 가져올 수 없습니다';
+    }
+  };
 
   const fetchItem = async (itemId: number) => {
     setLoading(true);
@@ -132,21 +167,27 @@ export default function PostDetailScreen() {
       const itemData = await getItem(itemId);
       setItem(itemData);
 
+      // 위치 정보를 주소로 변환
+      const address = await convertLocationToAddress(
+        itemData.location.lat,
+        itemData.location.lng
+      );
+      setLocationAddress(address);
+
       // ItemResponse를 RentalPost 형식으로 변환
       const convertedPost: RentalPost = {
         id: itemData.id.toString(),
         title: itemData.title,
         price: `${itemData.dailyRentAmount.toLocaleString()}원/일`,
         period: '1일~7일', // 기본값
-        location: '서울시 강남구', // 기본값, 실제로는 위치 정보 변환 필요
+        location: address, // 실제 변환된 주소 사용
         distance: '0.3km', // 기본값
         images: itemData.imageUrl
           ? [itemData.imageUrl]
           : [
               'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=800',
             ],
-        views: 0, // 기본값
-        timeAgo: '방금 전', // 기본값, 실제로는 시간 계산 필요
+        timeAgo: getTimeAgo(itemData.createdAt), // 실제 시간 계산
         description: itemData.description || '상세 설명이 없습니다.',
         category: '일반', // 기본값
         owner: {
@@ -320,11 +361,7 @@ export default function PostDetailScreen() {
           <View style={styles.postHeader}>
             <Text style={styles.category}>{post.category}</Text>
             <View style={styles.postMeta}>
-              <View style={styles.viewCount}>
-                <Eye size={12} color="#6B7280" />
-                <Text style={styles.viewText}>{post.views}</Text>
-              </View>
-              <Text style={styles.timeAgo}> • {post.timeAgo}</Text>
+              <Text style={styles.timeAgo}>{post.timeAgo}</Text>
             </View>
           </View>
 
@@ -453,15 +490,6 @@ const styles = StyleSheet.create({
   postMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  viewCount: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  viewText: {
-    fontSize: 12,
-    color: '#6B7280',
-    marginLeft: 2,
   },
   timeAgo: {
     fontSize: 12,

@@ -27,18 +27,32 @@ import Colors from '@/constants/Theme';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
-import { draftContract, issuePickupQR } from '@/api/rental';
+import {
+  draftContract,
+  issuePickupQR,
+  getUploadPresignedUrl,
+} from '@/api/rental';
 import { registerPublicKey } from '@/api/signature';
-import { uploadImageToS3 } from '@/api/utils';
+import { uploadImageToS3, svgToPngBlob } from '@/api/utils';
 import {
   generateKeyPair,
   storePrivateKey,
   storeKeyId,
   getKeyId,
   getPrivateKey,
+  signWithPrivateKey,
+  canonicalizeJson,
+  sha256Hash,
 } from '@/utils/crypto';
+import {
+  createStandardContract,
+  contractToCanonicalJson,
+  validateContractData,
+  ContractData,
+} from '@/utils/contractTemplate';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
+import { useUser } from '@/stores/userStore';
 
 const Text = AppText;
 
@@ -57,6 +71,7 @@ export default function QRPaymentScreen() {
   const params = useLocalSearchParams();
   const { postId, itemTitle, itemImage, ownerName, chatRoomId } = params;
   const router = useRouter();
+  const { currentUser } = useUser();
 
   // 판매자인지 구매자인지 구분 (실제로는 사용자 정보로 판단)
   const [userRole, setUserRole] = useState<'seller' | 'buyer'>('seller');
@@ -91,6 +106,13 @@ export default function QRPaymentScreen() {
   });
 
   const signatureRef = useRef<any>(null);
+
+  // QR 자동 생성 useEffect (컴포넌트 최상위 레벨에 배치)
+  React.useEffect(() => {
+    if (step === 'qr-generate' && !qrToken && !isLoading) {
+      generateQR();
+    }
+  }, [step, qrToken, isLoading]);
 
   // 날짜 선택기 핸들러
   const handleDateChange = (event: any, selectedDate?: Date) => {
@@ -149,17 +171,95 @@ export default function QRPaymentScreen() {
       setIsLoading(true);
       console.log('🔐 [QR-PAYMENT] QR 생성 시작');
 
-      // 1. 계약 초안 작성
-      const contractData = {
+      // 1. 서명 이미지 업로드 (있는 경우)
+      let signatureImageKey = '';
+      if (signatureSvg) {
+        try {
+          console.log('📤 [QR-PAYMENT] 판매자 서명 이미지 업로드 시작');
+
+          // Presigned URL 발급
+          const filename = `signature_${Date.now()}.png`;
+          const presignResponse = await getUploadPresignedUrl({
+            userId: currentUser.id,
+            filename: filename,
+          });
+
+          console.log(
+            '✅ [QR-PAYMENT] Presigned URL 발급 완료:',
+            presignResponse.data
+          );
+
+          // SVG를 PNG로 변환 후 업로드
+          const pngBlob = await svgToPngBlob(signatureSvg);
+          await uploadImageToS3(presignResponse.data.url, pngBlob);
+          signatureImageKey = presignResponse.data.key;
+
+          console.log(
+            '✅ [QR-PAYMENT] 서명 이미지 업로드 완료:',
+            signatureImageKey
+          );
+        } catch (uploadError) {
+          console.warn('⚠️ [QR-PAYMENT] 서명 이미지 업로드 실패:', uploadError);
+          // 이미지 업로드 실패해도 계속 진행
+        }
+      }
+
+      // 2. 입력 데이터 검증
+      const contractData: ContractData = {
         itemId: parseInt(rentalData.itemId),
         dueAt: new Date(rentalData.returnDate).toISOString(),
         dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
         lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
         damageCompAmount: 300000, // 기본값
+        sellerId: currentUser.id,
+        imageKey: signatureImageKey,
       };
 
-      console.log('📝 [QR-PAYMENT] 계약 초안 작성:', contractData);
-      const draftResponse = await draftContract(contractData);
+      console.log('📋 [QR-PAYMENT] 계약 데이터 검증:', contractData);
+
+      // 데이터 유효성 검사
+      const validationErrors = validateContractData(contractData);
+      if (validationErrors.length > 0) {
+        throw new Error(`계약 데이터 오류: ${validationErrors.join(', ')}`);
+      }
+
+      // 3. 표준 계약서 생성
+      const standardContract = createStandardContract(contractData);
+      console.log('📄 [QR-PAYMENT] 표준 계약서 생성:', standardContract);
+
+      // 4. 계약서를 정규화된 JSON으로 변환 후 해시 생성
+      const canonicalJson = contractToCanonicalJson(standardContract);
+      const payloadHash = await sha256Hash(canonicalJson);
+
+      console.log('🔐 [QR-PAYMENT] 정규화된 JSON:', canonicalJson);
+      console.log('🔐 [QR-PAYMENT] 페이로드 해시:', payloadHash);
+
+      // 4. 개인키로 전자서명 생성
+      const privateKey = await getPrivateKey();
+      const keyId = await getKeyId();
+
+      if (!privateKey || !keyId) {
+        throw new Error('전자서명 키가 없습니다. 키 생성을 다시 시도해주세요.');
+      }
+
+      const userSignature = await signWithPrivateKey(privateKey, payloadHash);
+      console.log('✅ [QR-PAYMENT] 전자서명 생성 완료');
+
+      // 5. 계약 초안 제출 (전자서명 포함)
+      const draftData = {
+        itemId: parseInt(rentalData.itemId),
+        dueAt: new Date(rentalData.returnDate).toISOString(),
+        dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
+        lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
+        damageCompAmount: 300000,
+        kid: keyId,
+        payloadHash: payloadHash,
+        userSigB64u: userSignature,
+        imageKey: signatureImageKey,
+      };
+
+      console.log('📝 [QR-PAYMENT] 계약 초안 제출:', draftData);
+      const draftResponse = await draftContract(draftData);
       const newRentalId = draftResponse.data.rentalId;
       setRentalId(newRentalId);
       console.log('✅ [QR-PAYMENT] 계약 초안 생성 완료:', newRentalId);
@@ -233,13 +333,27 @@ export default function QRPaymentScreen() {
         return;
       }
 
+      // 대여료가 입력되지 않았으면 알림
+      if (!rentalData.rentalFee) {
+        Alert.alert('알림', '대여료를 입력해주세요.');
+        return;
+      }
+
+      // 연체료가 입력되지 않았으면 알림
+      if (!rentalData.lateFee) {
+        Alert.alert('알림', '연체료를 입력해주세요.');
+        return;
+      }
+
       // 전자서명 키쌍 확인/생성
       const keysReady = await checkAndGenerateKeys();
       if (!keysReady) {
         return;
       }
 
-      // QR 생성 단계로 이동
+      console.log('✅ [QR-PAYMENT] 판매자 서명 완료 - QR 생성 단계로 이동');
+
+      // QR 생성 단계로 이동 (generateQR에서 계약 초안 작성 + QR 발급 수행)
       setTimeout(() => {
         setStep('qr-generate');
       }, 100);
@@ -261,11 +375,6 @@ export default function QRPaymentScreen() {
 
   // QR 생성 단계 (바로 QR 표시)
   const renderQRGenerateStep = () => {
-    // QR이 생성되지 않았으면 자동으로 생성
-    if (!qrToken) {
-      generateQR();
-    }
-
     return (
       <ScrollView
         style={styles.scrollContainer}
