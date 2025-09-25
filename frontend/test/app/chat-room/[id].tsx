@@ -12,13 +12,15 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import { Send, QrCode } from 'lucide-react-native';
+import { Send, QrCode, Camera } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
 import { useAuth } from '@/stores/authStore';
 import { ComponentColors } from '@/constants/Theme';
 import Header from '@/components/Header';
 import Input from '@/components/Input';
+import QRScanner from '@/components/QRScanner';
 import AppText from '@/components/AppText';
+import { useImageUrl } from '@/hooks/useImageUrl';
 import {
   getChatMessages,
   getAllUserChatRooms,
@@ -326,6 +328,11 @@ export default function ChatRoomScreen() {
   const [chatRoom, setChatRoom] = useState<ChatRoomData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // 아이템 이미지 URL 발급
+  const { imageUrl: itemImageUrl, loading: itemImageLoading } = useImageUrl(
+    chatRoom?.itemImage
+  );
   const flatListRef = useRef<FlatList>(null);
 
   const chatRoomId = parseInt(id as string);
@@ -866,17 +873,54 @@ export default function ChatRoomScreen() {
 
   // QR 스캔 핸들러 (구매자용)
   const handleQRScan = () => {
-    // QR 스캔 시뮬레이션 - 구매자용 페이지로 이동
-    router.push({
-      pathname: '/qr-rental',
-      params: {
-        postId: postId,
-        itemTitle: chatRoom?.itemTitle || itemTitle,
-        itemImage: chatRoom?.itemImage || itemImage,
-        ownerName: chatRoom?.otherUser.name || ownerName,
-        chatRoomId: id,
-      },
-    });
+    console.log('📱 [CHAT] QR 스캔 버튼 클릭 - 카메라 열기');
+    setShowQRScanner(true);
+  };
+
+  // QR 스캔 성공 핸들러
+  const handleQRScanSuccess = (qrData: string) => {
+    console.log('✅ [CHAT] QR 스캔 성공:', qrData);
+
+    // QR 데이터에서 토큰 추출 (daeyo://qr?token=xxx 형태)
+    try {
+      const url = new URL(qrData);
+      if (url.protocol === 'daeyo:' && url.pathname === '//qr') {
+        const token = url.searchParams.get('token');
+        if (token) {
+          console.log('📱 [CHAT] QR 토큰 추출 성공:', token);
+
+          // QR 렌탈 페이지로 이동 (토큰과 함께)
+          router.push({
+            pathname: '/qr-rental',
+            params: {
+              qrToken: token,
+              postId: postId,
+              itemTitle: chatRoom?.itemTitle || itemTitle,
+              itemImage: chatRoom?.itemImage || itemImage,
+              ownerName: chatRoom?.otherUser.name || ownerName,
+              chatRoomId: id,
+            },
+          });
+        } else {
+          throw new Error('토큰이 없습니다');
+        }
+      } else {
+        throw new Error('잘못된 QR 형식입니다');
+      }
+    } catch (error) {
+      console.error('❌ [CHAT] QR 데이터 파싱 실패:', error);
+      Alert.alert(
+        'QR 스캔 실패',
+        '유효하지 않은 QR 코드입니다. 올바른 대여 QR 코드를 스캔해주세요.',
+        [{ text: '확인' }]
+      );
+    }
+  };
+
+  // QR 스캐너 닫기 핸들러
+  const handleQRScannerClose = () => {
+    console.log('📱 [CHAT] QR 스캐너 닫기');
+    setShowQRScanner(false);
   };
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
@@ -898,11 +942,20 @@ export default function ChatRoomScreen() {
         ]}
       >
         {!isMe && (
-          <View style={styles.otherUserAvatar}>
-            <Text style={styles.avatarText}>
-              {item.userName.charAt(0).toUpperCase()}
-            </Text>
-          </View>
+          <>
+            {chatRoom?.otherUser.avatar ? (
+              <Image
+                source={{ uri: chatRoom.otherUser.avatar }}
+                style={styles.otherUserAvatarImage}
+              />
+            ) : (
+              <View style={styles.otherUserAvatar}>
+                <Text style={styles.avatarText}>
+                  {item.userName.charAt(0).toUpperCase()}
+                </Text>
+              </View>
+            )}
+          </>
         )}
         <View
           style={[
@@ -962,55 +1015,32 @@ export default function ChatRoomScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <Header
-        title={
-          <View style={styles.headerInfo}>
-            {chatRoom.itemImage ? (
-              <Image
-                source={{ uri: chatRoom.itemImage }}
-                style={styles.headerItemImage}
-              />
-            ) : (
-              <View
-                style={[styles.headerItemImage, { backgroundColor: '#F3F4F6' }]}
-              />
-            )}
-            {chatRoom.isRenting && (
-              <View style={styles.rentingBadge}>
-                <Text style={styles.rentingText}>대여중</Text>
-              </View>
-            )}
-            <View style={styles.headerText}>
-              <Text style={styles.headerTitle}>{chatRoom.otherUser.name}</Text>
-              {/* <Text style={styles.headerSubtitle}>{chatRoom.itemTitle}</Text> */}
-              {!isConnected ? (
-                <Text style={[styles.connectionStatus, { color: '#EF4444' }]}>
-                  연결 중... {connectionError && `(${connectionError})`}
-                </Text>
+      <Header title={chatRoom?.otherUser.name} showBack />
+
+      {/* 아이템 정보 카드 */}
+      {chatRoom && (
+        <View style={styles.itemInfoCard}>
+          {itemImageUrl ? (
+            <Image source={{ uri: itemImageUrl }} style={styles.itemImage} />
+          ) : (
+            <View style={[styles.itemImage, styles.itemImagePlaceholder]}>
+              {itemImageLoading ? (
+                <Text style={styles.itemImagePlaceholderText}>...</Text>
               ) : (
-                <Text style={[styles.connectionStatus, { color: '#10B981' }]}>
-                  연결됨
-                </Text>
+                <Text style={styles.itemImagePlaceholderText}>📷</Text>
               )}
             </View>
+          )}
+          <View style={styles.itemInfo}>
+            <Text style={styles.itemTitle} numberOfLines={1}>
+              {chatRoom.itemTitle}
+            </Text>
+            <Text style={styles.itemSubtitle}>
+              {chatRoom.otherUser.name}님의 물건
+            </Text>
           </View>
-        }
-        // right={
-        //   chatRoom.otherUser.avatar ? (
-        //     <Image
-        //       source={{ uri: chatRoom.otherUser.avatar }}
-        //       style={styles.headerAvatar}
-        //     />
-        //   ) : (
-        //     <View style={styles.headerAvatarPlaceholder}>
-        //       <Text style={styles.headerAvatarText}>
-        //         {chatRoom.otherUser.name.charAt(0).toUpperCase()}
-        //       </Text>
-        //     </View>
-        //   )
-        // }
-        showBack
-      />
+        </View>
+      )}
 
       {/* 메시지 목록 */}
       <KeyboardAvoidingView
@@ -1061,12 +1091,12 @@ export default function ChatRoomScreen() {
               />
             </TouchableOpacity>
           ) : (
-            // 영희(구매자) - QR 스캔 버튼
+            // 영희(구매자) - QR 스캔 버튼 (카메라 아이콘)
             <TouchableOpacity
               style={styles.qrScanButton}
               onPress={handleQRScan}
             >
-              <QrCode size={20} color={ComponentColors.button.secondary} />
+              <Camera size={20} color={ComponentColors.button.secondary} />
             </TouchableOpacity>
           )}
           <Input
@@ -1099,6 +1129,15 @@ export default function ChatRoomScreen() {
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
+
+      {/* QR 스캐너 모달 */}
+      <QRScanner
+        visible={showQRScanner}
+        onClose={handleQRScannerClose}
+        onScan={handleQRScanSuccess}
+        title="대여 QR 스캔"
+        subtitle="판매자가 생성한 QR 코드를 스캔해주세요"
+      />
     </SafeAreaView>
   );
 }
@@ -1148,6 +1187,32 @@ const styles = StyleSheet.create({
     color: '#6B7280',
     marginTop: 2,
   },
+  // 새로운 헤더 스타일 (프로필 이미지가 왼쪽)
+  headerUserInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerAvatarLeft: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 8,
+  },
+  headerAvatarPlaceholderLeft: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: ComponentColors.button.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  headerAvatarTextLeft: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+  // 기존 헤더 스타일 (호환성 유지)
   headerAvatar: {
     width: 36,
     height: 36,
@@ -1229,10 +1294,54 @@ const styles = StyleSheet.create({
     marginRight: 8,
     marginTop: 4,
   },
+  otherUserAvatarImage: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 8,
+    marginTop: 4,
+  },
   avatarText: {
     color: 'white',
     fontSize: 12,
     fontWeight: 'bold',
+  },
+  // 아이템 정보 카드 스타일
+  itemInfoCard: {
+    flexDirection: 'row',
+    padding: 16,
+    backgroundColor: '#F9FAFB',
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    alignItems: 'center',
+  },
+  itemImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    marginRight: 12,
+  },
+  itemImagePlaceholder: {
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  itemImagePlaceholderText: {
+    fontSize: 20,
+    color: '#9CA3AF',
+  },
+  itemInfo: {
+    flex: 1,
+  },
+  itemTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  itemSubtitle: {
+    fontSize: 14,
+    color: '#6B7280',
   },
   messageBubble: {
     maxWidth: '70%',
