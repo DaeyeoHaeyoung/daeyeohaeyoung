@@ -9,6 +9,7 @@ import {
   ScrollView,
   Platform,
   ActivityIndicator,
+  Image,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -53,6 +54,7 @@ import {
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
 import { useUser } from '@/stores/userStore';
+import { getItem, ItemResponse } from '@/api/itemApi';
 
 const Text = AppText;
 
@@ -96,16 +98,112 @@ export default function QRPaymentScreen() {
   const [rentalId, setRentalId] = useState<string>('');
   const [rentalData, setRentalData] = useState<RentalQRData>({
     itemId: (postId as string) || '1',
-    itemTitle: (itemTitle as string) || '캠핑 텐트 대여 (4인용)',
+    itemTitle: (itemTitle as string) || '물품명을 불러오는 중...',
     itemImage: (itemImage as string) || '',
-    ownerName: (ownerName as string) || '김철수',
-    rentalFee: '',
-    returnDate: '',
-    lateFee: '',
-    renterName: '',
+    ownerName: (ownerName as string) || currentUser.name || '판매자',
+    rentalFee: '', // 아이템 정보에서 자동 설정
+    returnDate: '', // 사용자가 선택해야 함
+    lateFee: '', // 아이템 정보에서 자동 설정
+    renterName: '', // 대여자는 QR 스캔 후 결정
   });
 
+  const [itemDetails, setItemDetails] = useState<ItemResponse | null>(null);
+  const [loadingItemDetails, setLoadingItemDetails] = useState(false);
+
   const signatureRef = useRef<any>(null);
+
+  // 대여 기간 계산 함수
+  const calculateRentalDays = () => {
+    if (!rentalData.returnDate) return 0;
+
+    const startDate = new Date();
+    const endDate = new Date(selectedDate);
+
+    // 날짜만 비교하기 위해 시간을 00:00:00으로 설정
+    startDate.setHours(0, 0, 0, 0);
+    endDate.setHours(0, 0, 0, 0);
+
+    const timeDiff = endDate.getTime() - startDate.getTime();
+    const daysDiff = Math.floor(timeDiff / (1000 * 3600 * 24)) + 1; // +1로 시작일 포함
+
+    return Math.max(1, daysDiff); // 최소 1일
+  };
+
+  // 총 대여료 계산 함수
+  const calculateTotalRentalFee = () => {
+    const dailyRate =
+      itemDetails?.dailyRentAmount || parseInt(rentalData.rentalFee) || 0;
+    const days = calculateRentalDays();
+    return dailyRate * days;
+  };
+
+  // 아이템 상세 정보 조회 (컴포넌트 마운트 시)
+  React.useEffect(() => {
+    const fetchItemDetails = async () => {
+      console.log('🔍 [QR-PAYMENT] 받은 파라미터들:', {
+        postId,
+        itemTitle,
+        itemImage,
+        ownerName,
+        chatRoomId,
+      });
+
+      if (!postId) {
+        console.warn('⚠️ [QR-PAYMENT] postId가 없습니다!');
+        return;
+      }
+
+      try {
+        setLoadingItemDetails(true);
+        console.log(
+          '🔍 [QR-PAYMENT] 아이템 상세 정보 조회 시작:',
+          postId,
+          '(타입:',
+          typeof postId,
+          ')'
+        );
+
+        const itemData = await getItem(parseInt(postId as string));
+        console.log('✅ [QR-PAYMENT] 아이템 상세 정보 조회 완료:', itemData);
+
+        setItemDetails(itemData);
+
+        // 아이템 정보로 대여 데이터 업데이트
+        setRentalData((prev) => ({
+          ...prev,
+          itemTitle: itemData.title || itemData.name,
+          rentalFee: itemData.dailyRentAmount.toString(),
+          lateFee: itemData.lateFeeAmt.toString(),
+          // damageCompAmount는 별도로 저장 (계약서에서 사용)
+        }));
+
+        console.log(
+          '💰 [QR-PAYMENT] 대여료 자동 설정:',
+          itemData.dailyRentAmount
+        );
+        console.log('⚠️ [QR-PAYMENT] 연체료 자동 설정:', itemData.lateFeeAmt);
+        console.log('🛡️ [QR-PAYMENT] 파손보상금:', itemData.damageCompAmount);
+      } catch (error) {
+        console.error('❌ [QR-PAYMENT] 아이템 상세 정보 조회 실패:', error);
+
+        // 파라미터로 받은 정보로 fallback 처리
+        console.log('🔄 [QR-PAYMENT] 파라미터 정보로 fallback 처리');
+        setRentalData((prev) => ({
+          ...prev,
+          itemTitle: (itemTitle as string) || '알 수 없는 물품',
+          rentalFee: '10000', // 기본값
+          lateFee: '2000', // 기본값
+        }));
+
+        // 사용자에게 알림 (덜 강박적으로)
+        console.warn('⚠️ [QR-PAYMENT] 아이템 정보 로드 실패, 기본값 사용');
+      } finally {
+        setLoadingItemDetails(false);
+      }
+    };
+
+    fetchItemDetails();
+  }, [postId]);
 
   // QR 자동 생성 useEffect (컴포넌트 최상위 레벨에 배치)
   React.useEffect(() => {
@@ -147,13 +245,20 @@ export default function QRPaymentScreen() {
         return true;
       }
 
-      console.log('❌ [QR-PAYMENT] 키쌍이 없음 - 홈페이지에서 생성 필요');
-      Alert.alert(
-        '전자서명 키 없음',
-        '전자서명 키가 아직 생성되지 않았습니다. 홈페이지로 이동하여 잠시 기다려주세요.',
-        [{ text: '확인', onPress: () => router.push('/(tabs)') }]
+      console.log(
+        '⏳ [QR-PAYMENT] 키쌍이 없음 - 백그라운드 생성 중, 임시 처리'
       );
-      return false;
+
+      // 키가 없어도 일단 진행 허용 (임시 처리)
+      Alert.alert(
+        '보안키 생성 중',
+        '보안키가 백그라운드에서 생성 중입니다. 대부분의 기능은 사용 가능하며, 전자서명이 필요한 기능은 키 생성 완료 후 이용해주세요.',
+        [
+          { text: '계속 사용', onPress: () => setHasKeyPair(true) }, // 임시로 허용
+          { text: '홈으로', onPress: () => router.push('/(tabs)') },
+        ]
+      );
+      return true; // 진행 허용
     } catch (error) {
       console.error('❌ [QR-PAYMENT] 키쌍 생성/확인 실패:', error);
       Alert.alert(
@@ -210,7 +315,7 @@ export default function QRPaymentScreen() {
         dueAt: new Date(rentalData.returnDate).toISOString(),
         dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
         lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
-        damageCompAmount: 300000, // 기본값
+        damageCompAmount: itemDetails?.damageCompAmount || 300000, // 기본값
         sellerId: currentUser.id,
         imageKey: signatureImageKey,
       };
@@ -234,12 +339,21 @@ export default function QRPaymentScreen() {
       console.log('🔐 [QR-PAYMENT] 정규화된 JSON:', canonicalJson);
       console.log('🔐 [QR-PAYMENT] 페이로드 해시:', payloadHash);
 
-      // 4. 개인키로 전자서명 생성
+      // 4. 실제 서명 시점에 키 재확인
       const privateKey = await getPrivateKey();
       const keyId = await getKeyId();
 
       if (!privateKey || !keyId) {
-        throw new Error('전자서명 키가 없습니다. 키 생성을 다시 시도해주세요.');
+        // 실제 서명 시점에 키가 없으면 사용자에게 안내
+        Alert.alert(
+          '전자서명 키 필요',
+          '전자서명을 위한 보안키가 아직 준비되지 않았습니다. 잠시 후 다시 시도해주세요.',
+          [
+            { text: '다시 시도', onPress: () => generateQR() },
+            { text: '취소', style: 'cancel' },
+          ]
+        );
+        return;
       }
 
       const userSignature = await signWithPrivateKey(privateKey, payloadHash);
@@ -251,7 +365,7 @@ export default function QRPaymentScreen() {
         dueAt: new Date(rentalData.returnDate).toISOString(),
         dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
         lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
-        damageCompAmount: 300000,
+        damageCompAmount: itemDetails?.damageCompAmount || 300000,
         kid: keyId,
         payloadHash: payloadHash,
         userSigB64u: userSignature,
@@ -532,33 +646,135 @@ export default function QRPaymentScreen() {
         <View style={styles.contractSummary}>
           <Text style={styles.contractTitle}>📋 대여 계약서</Text>
 
-          {/* 반납 예정일 선택 섹션 */}
-          <View style={styles.dateSelectionSection}>
-            <Text style={styles.dateSelectionTitle}>반납 예정일 선택</Text>
-            <TouchableOpacity
-              style={styles.dateInput}
-              onPress={() => setShowDatePicker(true)}
-            >
-              <Calendar size={16} color={Colors.primary} />
-              <Text style={styles.dateInputText}>
-                {rentalData.returnDate
-                  ? formatDate(selectedDate)
-                  : '반납 예정일을 선택하세요'}
-              </Text>
-            </TouchableOpacity>
+          {/* 아이템 정보 섹션 */}
+          <View style={styles.itemInfoSection}>
+            {loadingItemDetails ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="small" color={Colors.primary} />
+                <Text style={styles.loadingText}>
+                  아이템 정보를 불러오는 중...
+                </Text>
+              </View>
+            ) : (
+              <View style={styles.itemCard}>
+                {itemDetails?.images?.[0] || rentalData.itemImage ? (
+                  <Image
+                    source={{
+                      uri: itemDetails?.images?.[0] || rentalData.itemImage,
+                    }}
+                    style={styles.itemImageLarge}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View
+                    style={[styles.itemImageLarge, styles.itemImagePlaceholder]}
+                  >
+                    <Text style={styles.itemImagePlaceholderText}>📦</Text>
+                  </View>
+                )}
+                <View style={styles.itemDetailsCard}>
+                  <Text style={styles.itemTitleCard}>
+                    {itemDetails?.title ||
+                      itemDetails?.name ||
+                      rentalData.itemTitle}
+                  </Text>
+                  <Text style={styles.itemOwner}>
+                    판매자: {itemDetails?.ownerName || rentalData.ownerName}
+                  </Text>
+                  {itemDetails && (
+                    <>
+                      <Text style={styles.itemPrice}>
+                        일일 대여료:{' '}
+                        {itemDetails.dailyRentAmount.toLocaleString()}원
+                      </Text>
+                      <Text style={styles.itemDescription}>
+                        {itemDetails.description}
+                      </Text>
+                    </>
+                  )}
+                </View>
+              </View>
+            )}
           </View>
 
-          <View style={styles.contractDetails}>
-            <Text style={styles.contractItem}>
-              • 대여 물품: {rentalData.itemTitle}
-            </Text>
-            <Text style={styles.contractItem}>
-              • 대여자: {rentalData.ownerName}
-            </Text>
-            <Text style={styles.contractItem}>
-              • 반납 예정일: {rentalData.returnDate || '미선택'}
-            </Text>
-            <Text style={styles.contractItem}>• 총 대여료: 15,000원/일</Text>
+          {/* 대여 조건 및 반납일 섹션 */}
+          <View style={styles.rentalConditionsSection}>
+            {loadingItemDetails ? (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator color={Colors.primary} />
+                <Text style={styles.loadingText}>
+                  아이템 정보 불러오는 중...
+                </Text>
+              </View>
+            ) : (
+              <>
+                {/* 반납 예정일 */}
+                <View style={styles.conditionItem}>
+                  <Text style={styles.conditionLabel}>반납 예정일</Text>
+                  <TouchableOpacity
+                    style={styles.dateSelectButton}
+                    onPress={() => setShowDatePicker(true)}
+                  >
+                    <Text style={styles.dateSelectText}>
+                      {rentalData.returnDate
+                        ? formatDate(selectedDate)
+                        : '날짜 선택'}
+                    </Text>
+                    <Calendar size={16} color={Colors.primary} />
+                  </TouchableOpacity>
+                </View>
+
+                {/* 대여료 */}
+                <View style={styles.conditionItem}>
+                  <Text style={styles.conditionLabel}>
+                    {rentalData.returnDate ? '총 대여료' : '일일 대여료'}
+                  </Text>
+                  <View style={styles.priceContainer}>
+                    {rentalData.returnDate ? (
+                      <>
+                        <Text style={styles.conditionValue}>
+                          {calculateTotalRentalFee().toLocaleString()}원
+                        </Text>
+                        <Text style={styles.dailyPriceSmall}>
+                          {itemDetails?.dailyRentAmount?.toLocaleString() ||
+                            rentalData.rentalFee ||
+                            '0'}
+                          원/일 × {calculateRentalDays()}일
+                        </Text>
+                      </>
+                    ) : (
+                      <Text style={styles.conditionValue}>
+                        {itemDetails?.dailyRentAmount?.toLocaleString() ||
+                          rentalData.rentalFee ||
+                          '0'}
+                        원/일
+                      </Text>
+                    )}
+                  </View>
+                </View>
+
+                {/* 연체료 */}
+                <View style={styles.conditionItem}>
+                  <Text style={styles.conditionLabel}>연체료</Text>
+                  <Text style={styles.conditionValue}>
+                    {itemDetails?.lateFeeAmt?.toLocaleString() ||
+                      rentalData.lateFee ||
+                      '0'}
+                    원/일
+                  </Text>
+                </View>
+
+                {/* 파손 보상금 */}
+                <View style={styles.conditionItem}>
+                  <Text style={styles.conditionLabel}>파손 보상금</Text>
+                  <Text style={styles.conditionValue}>
+                    {itemDetails?.damageCompAmount?.toLocaleString() ||
+                      '300,000'}
+                    원
+                  </Text>
+                </View>
+              </>
+            )}
           </View>
 
           <View style={styles.agreementBox}>
@@ -568,11 +784,14 @@ export default function QRPaymentScreen() {
               홀딩됩니다{'\n'}• 반납 완료 확인 후 대여자에게 자동 정산됩니다
               {'\n'}• 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
               2. 반납 및 연체{'\n'}• 약속된 반납일까지 반드시 반납해야 합니다
-              {'\n'}• 반납 지연 시 일일 연체료가 자동 부과됩니다{'\n'}• 3일 이상
-              연체 시 분실로 간주될 수 있습니다{'\n\n'}
+              {'\n'}• 반납 지연 시 일일{' '}
+              {itemDetails?.lateFeeAmt?.toLocaleString() || '2,000'}원 연체료가
+              자동 부과됩니다{'\n'}• 3일 이상 연체 시 분실로 간주될 수 있습니다
+              {'\n\n'}
               3. 손상 및 분실{'\n'}• 정상적인 사용으로 인한 마모는 인정됩니다
-              {'\n'}• 고의적 손상이나 분실 시 시세 기준으로 보상합니다{'\n'}•
-              수리 가능한 손상은 수리비만 청구됩니다{'\n\n'}
+              {'\n'}• 고의적 손상이나 분실 시 최대{' '}
+              {itemDetails?.damageCompAmount?.toLocaleString() || '300,000'}원
+              보상합니다{'\n'}• 수리 가능한 손상은 수리비만 청구됩니다{'\n\n'}
               4. 기타 사항{'\n'}• 본 계약은 전자서명으로 법적 효력을 갖습니다
               {'\n'}• 분쟁 발생 시 플랫폼 중재를 통해 해결합니다{'\n'}• 약관
               위반 시 향후 서비스 이용이 제한될 수 있습니다
@@ -1001,14 +1220,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 20,
   },
-  dateSelectionSection: {
-    backgroundColor: '#F0F9FF',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#BAE6FD',
-  },
   dateSelectionTitle: {
     fontSize: 14,
     fontWeight: '600',
@@ -1194,5 +1405,137 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#6B7280',
     textAlign: 'center',
+  },
+  // 새로 추가된 스타일들
+  itemInfoSection: {
+    marginBottom: 20,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  itemCard: {
+    flexDirection: 'row',
+    backgroundColor: '#F9FAFB',
+    padding: 20,
+    borderRadius: 12,
+    alignItems: 'flex-start',
+  },
+  itemImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 8,
+    marginRight: 12,
+  },
+  itemImageLarge: {
+    width: 120,
+    height: 120,
+    borderRadius: 12,
+    marginRight: 16,
+    backgroundColor: '#F3F4F6',
+  },
+  itemImagePlaceholder: {
+    backgroundColor: '#E5E7EB',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  itemImagePlaceholderText: {
+    fontSize: 24,
+    color: '#9CA3AF',
+  },
+  itemDetailsCard: {
+    flex: 1,
+  },
+  itemTitleCard: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  itemOwner: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  itemPrice: {
+    fontSize: 13,
+    color: Colors.primary,
+    fontWeight: '600',
+    marginTop: 2,
+  },
+  itemDescription: {
+    fontSize: 12,
+    color: '#6B7280',
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  rentalConditionsSection: {
+    marginBottom: 20,
+  },
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  loadingText: {
+    marginLeft: 10,
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  conditionItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  conditionLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+  },
+  priceContainer: {
+    alignItems: 'flex-end',
+  },
+  conditionValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#059669',
+  },
+  dailyPriceSmall: {
+    fontSize: 12,
+    fontWeight: '400',
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  dateSelectButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  dateSelectText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+    marginRight: 6,
+  },
+  totalPrice: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#DC2626',
+    marginTop: 2,
+  },
+  contractSummarySection: {
+    marginBottom: 20,
   },
 });
