@@ -36,6 +36,52 @@ const Text = AppText;
 
 const { width } = Dimensions.get('window');
 
+// 아이템 상태 관련 유틸리티 함수들
+const getStatusText = (status: string) => {
+  switch (status) {
+    case 'AVAILABLE':
+      return '대여가능';
+    case 'RENTED':
+      return '대여중';
+    case 'HIDDEN':
+      return '숨김';
+    case 'DELETED':
+      return '삭제됨';
+    default:
+      return '알 수 없음';
+  }
+};
+
+const getStatusBadgeStyle = (status: string) => {
+  switch (status) {
+    case 'AVAILABLE':
+      return { backgroundColor: '#DCFCE7' }; // green-100
+    case 'RENTED':
+      return { backgroundColor: '#FEF3C7' }; // yellow-100
+    case 'HIDDEN':
+      return { backgroundColor: '#F3F4F6' }; // gray-100
+    case 'DELETED':
+      return { backgroundColor: '#FEE2E2' }; // red-100
+    default:
+      return { backgroundColor: '#F3F4F6' }; // gray-100
+  }
+};
+
+const getStatusTextStyle = (status: string) => {
+  switch (status) {
+    case 'AVAILABLE':
+      return { color: '#166534' }; // green-800
+    case 'RENTED':
+      return { color: '#92400E' }; // yellow-800
+    case 'HIDDEN':
+      return { color: '#374151' }; // gray-700
+    case 'DELETED':
+      return { color: '#991B1B' }; // red-800
+    default:
+      return { color: '#374151' }; // gray-700
+  }
+};
+
 interface RentalPost {
   id: string;
   title: string;
@@ -46,7 +92,6 @@ interface RentalPost {
   images: string[];
   timeAgo: string;
   description: string;
-  category: string;
   owner: {
     id: string;
     name: string;
@@ -94,7 +139,6 @@ const SAMPLE_POST: RentalPost = {
 - 파손 시 수리비 별도
 
 깨끗하게 관리하고 있으니 안심하고 사용하세요!`,
-  category: '캠핑용품',
   owner: {
     id: 'owner_kimcheolsu',
     name: '김철수',
@@ -179,9 +223,9 @@ export default function PostDetailScreen() {
         id: itemData.id.toString(),
         title: itemData.title,
         price: `${itemData.dailyRentAmount.toLocaleString()}원/일`,
-        period: '1일~7일', // 기본값
+        period: `${itemData.maxRentalDays}일 대여 가능`, // API에서 받은 maxRentalDays 사용
         location: address, // 실제 변환된 주소 사용
-        distance: '0.3km', // 기본값
+        distance: '', // distance 삭제
         images: itemData.imageUrl
           ? [itemData.imageUrl]
           : [
@@ -189,13 +233,15 @@ export default function PostDetailScreen() {
             ],
         timeAgo: getTimeAgo(itemData.createdAt), // 실제 시간 계산
         description: itemData.description || '상세 설명이 없습니다.',
-        category: '일반', // 기본값
+        // category 제거됨
         owner: {
           id: itemData.ownerId.toString(),
-          name: `사용자 ${itemData.ownerId}`, // ownerId 기반으로 이름 생성
+          name: itemData.ownerName || `사용자 ${itemData.ownerId}`, // API에서 받은 ownerName 사용
           profileImage:
             'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
-          rating: 4.5, // 기본값
+          rating: itemData.ownerReliabilityTemp
+            ? Number(itemData.ownerReliabilityTemp)
+            : 36.5, // API에서 받은 ownerReliabilityTemp 사용
           reviewCount: 10, // 기본값
         },
       };
@@ -359,7 +405,19 @@ export default function PostDetailScreen() {
         {/* 게시물 정보 */}
         <View style={styles.postInfo}>
           <View style={styles.postHeader}>
-            <Text style={styles.category}>{post.category}</Text>
+            <View style={styles.statusContainer}>
+              {item && item.status !== 'AVAILABLE' && (
+                <View
+                  style={[styles.statusBadge, getStatusBadgeStyle(item.status)]}
+                >
+                  <Text
+                    style={[styles.statusText, getStatusTextStyle(item.status)]}
+                  >
+                    {getStatusText(item.status)}
+                  </Text>
+                </View>
+              )}
+            </View>
             <View style={styles.postMeta}>
               <Text style={styles.timeAgo}>{post.timeAgo}</Text>
             </View>
@@ -375,8 +433,28 @@ export default function PostDetailScreen() {
           <View style={styles.locationInfo}>
             <MapPin size={14} color="#6B7280" />
             <Text style={styles.location}>{post.location}</Text>
-            <Text style={styles.distance}> • {post.distance}</Text>
+            {post.distance && (
+              <Text style={styles.distance}> • {post.distance}</Text>
+            )}
           </View>
+
+          {/* 연체료 및 손해배상금 정보 */}
+          {item && (
+            <View style={styles.feeInfo}>
+              <View style={styles.feeItem}>
+                <Text style={styles.feeLabel}>연체료</Text>
+                <Text style={styles.feeValue}>
+                  {item.lateFeeAmt.toLocaleString()}원/일
+                </Text>
+              </View>
+              <View style={styles.feeItem}>
+                <Text style={styles.feeLabel}>손해배상금</Text>
+                <Text style={styles.feeValue}>
+                  {item.damageCompAmount.toLocaleString()}원
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
 
         {/* 설명 */}
@@ -388,26 +466,59 @@ export default function PostDetailScreen() {
         {/* 대여자 정보 */}
         <View style={styles.ownerSection}>
           <Text style={styles.sectionTitle}>대여자 정보</Text>
-          <ProfileSection
-            variant="compact"
-            user={{
-              id: item?.ownerId || 0,
-              name: `사용자 ${item?.ownerId}`,
-              email: `user${item?.ownerId}@example.com`,
-              profileImage:
-                'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
-              role: 'USER',
-              location: post.location,
-              joinDate: new Date(item?.createdAt || '')
-                .toLocaleDateString('ko-KR', {
-                  year: 'numeric',
-                  month: '2-digit',
-                })
-                .replace(/\//g, '.'),
-              rating: 4.5,
-              reviewCount: 10,
-            }}
-          />
+          {item && (
+            <View style={styles.ownerInfo}>
+              <Image
+                source={{
+                  uri: 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+                }}
+                style={styles.ownerProfileImage}
+              />
+              <View style={styles.ownerDetails}>
+                <Text style={styles.ownerName}>
+                  {item.ownerName || `사용자 ${item.ownerId}`}
+                </Text>
+                <Text style={styles.ownerJoinDate}>
+                  {new Date(item.createdAt || '')
+                    .toLocaleDateString('ko-KR', {
+                      year: 'numeric',
+                      month: '2-digit',
+                    })
+                    .replace(/\//g, '.')}{' '}
+                  가입
+                </Text>
+
+                {/* 온도계 형식 신뢰도 */}
+                <View style={styles.temperatureContainer}>
+                  <Text style={styles.temperatureLabel}>신뢰도</Text>
+                  <View style={styles.temperatureBar}>
+                    <View
+                      style={[
+                        styles.temperatureFill,
+                        {
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              0,
+                              item.ownerReliabilityTemp
+                                ? Number(item.ownerReliabilityTemp)
+                                : 36.5
+                            )
+                          )}%`,
+                        },
+                      ]}
+                    />
+                  </View>
+                  <Text style={styles.temperatureValue}>
+                    {item.ownerReliabilityTemp
+                      ? Number(item.ownerReliabilityTemp).toFixed(1)
+                      : '36.5'}
+                    °C
+                  </Text>
+                </View>
+              </View>
+            </View>
+          )}
         </View>
       </ScrollView>
 
@@ -478,14 +589,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
-  category: {
-    fontSize: 12,
-    color: Colors.primary,
-    fontWeight: '500',
-    backgroundColor: Colors.primaryLight,
+  statusContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  statusBadge: {
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 4,
+    borderRadius: 12,
+  },
+  statusText: {
+    fontSize: 11,
+    fontWeight: '600',
   },
   postMeta: {
     flexDirection: 'row',
@@ -529,6 +644,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#9CA3AF',
   },
+  feeInfo: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+  },
+  feeItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  feeLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    fontWeight: '500',
+  },
+  feeValue: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '600',
+  },
   descriptionSection: {
     padding: 16,
     borderBottomWidth: 8,
@@ -547,6 +684,61 @@ const styles = StyleSheet.create({
   },
   ownerSection: {
     padding: 16,
+  },
+  ownerInfo: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: 12,
+  },
+  ownerProfileImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    marginRight: 12,
+  },
+  ownerDetails: {
+    flex: 1,
+  },
+  ownerName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  ownerJoinDate: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 12,
+  },
+  temperatureContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  temperatureLabel: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '500',
+    minWidth: 40,
+  },
+  temperatureBar: {
+    flex: 1,
+    height: 8,
+    backgroundColor: '#F3F4F6',
+    borderRadius: 4,
+    overflow: 'hidden',
+  },
+  temperatureFill: {
+    height: '100%',
+    backgroundColor: '#EF4444',
+    borderRadius: 4,
+  },
+  temperatureValue: {
+    fontSize: 14,
+    color: '#374151',
+    fontWeight: '600',
+    minWidth: 50,
+    textAlign: 'right',
   },
   bottomBar: {
     flexDirection: 'row',

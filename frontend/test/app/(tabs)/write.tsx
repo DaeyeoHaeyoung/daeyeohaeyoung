@@ -20,6 +20,23 @@ import { useRouter } from 'expo-router';
 
 const Text = AppText;
 
+// 숫자 포맷팅 유틸리티 함수들
+const formatNumberWithCommas = (value: string): string => {
+  // 숫자가 아닌 문자 제거
+  const numericValue = value.replace(/[^0-9]/g, '');
+
+  // 빈 문자열이면 그대로 반환
+  if (!numericValue) return '';
+
+  // 콤마 추가
+  return Number(numericValue).toLocaleString();
+};
+
+const parseNumberFromFormatted = (value: string): string => {
+  // 콤마 제거하고 숫자만 반환
+  return value.replace(/[^0-9]/g, '');
+};
+
 interface RentalForm {
   title: string;
   name: string;
@@ -27,7 +44,7 @@ interface RentalForm {
   dailyRentAmount: string;
   damageCompAmount: string;
   lateFeeAmt: string;
-  category: string;
+  maxRentalDays: string;
   images: ImageData[];
   location: {
     lat: number;
@@ -35,14 +52,7 @@ interface RentalForm {
   };
 }
 
-const CATEGORIES = [
-  '전자제품',
-  '스포츠/레저',
-  '캠핑용품',
-  '공구/장비',
-  '생활용품',
-  '기타',
-];
+// CATEGORIES 배열 삭제됨
 
 export default function WriteScreen() {
   const [loading, setLoading] = useState(false);
@@ -59,7 +69,7 @@ export default function WriteScreen() {
     dailyRentAmount: '',
     damageCompAmount: '',
     lateFeeAmt: '',
-    category: '',
+    maxRentalDays: '',
     images: [],
     location: {
       lat: 37.5665, // 기본 위치 (GPS로 업데이트됨)
@@ -71,13 +81,30 @@ export default function WriteScreen() {
     getLocation();
   }, []);
 
+  // 숫자 입력 핸들러들
+  const handleDailyRentAmountChange = (text: string) => {
+    const formatted = formatNumberWithCommas(text);
+    setForm((prev) => ({ ...prev, dailyRentAmount: formatted }));
+  };
+
+  const handleDamageCompAmountChange = (text: string) => {
+    const formatted = formatNumberWithCommas(text);
+    setForm((prev) => ({ ...prev, damageCompAmount: formatted }));
+  };
+
+  const handleLateFeeAmtChange = (text: string) => {
+    const formatted = formatNumberWithCommas(text);
+    setForm((prev) => ({ ...prev, lateFeeAmt: formatted }));
+  };
+
   const handleSubmit = async () => {
     if (
       !form.title ||
       !form.name ||
       !form.dailyRentAmount ||
       !form.damageCompAmount ||
-      !form.lateFeeAmt
+      !form.lateFeeAmt ||
+      !form.maxRentalDays
     ) {
       Alert.alert('알림', '필수 항목을 모두 입력해주세요.');
       return;
@@ -120,9 +147,14 @@ export default function WriteScreen() {
               title: form.title,
               name: form.name,
               description: form.description,
-              dailyRentAmount: parseInt(form.dailyRentAmount),
-              damageCompAmount: parseInt(form.damageCompAmount),
-              lateFeeAmt: parseInt(form.lateFeeAmt),
+              dailyRentAmount: parseInt(
+                parseNumberFromFormatted(form.dailyRentAmount)
+              ),
+              damageCompAmount: parseInt(
+                parseNumberFromFormatted(form.damageCompAmount)
+              ),
+              lateFeeAmt: parseInt(parseNumberFromFormatted(form.lateFeeAmt)),
+              maxRentalDays: parseInt(form.maxRentalDays),
               imageKey,
               location: form.location,
             });
@@ -164,8 +196,6 @@ export default function WriteScreen() {
 
       let currentLocation = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
-        timeout: 10000,
-        maximumAge: 300000, // 5분
       });
 
       console.log('📍 [WRITE] 위치 정보 획득:', {
@@ -187,15 +217,10 @@ export default function WriteScreen() {
 
       // 주소로 변환
       console.log('🏠 [WRITE] 주소 변환 시작');
-      const addresses = await Location.reverseGeocodeAsync(
-        {
-          latitude: currentLocation.coords.latitude,
-          longitude: currentLocation.coords.longitude,
-        },
-        {
-          useGoogleMaps: false,
-        }
-      );
+      const addresses = await Location.reverseGeocodeAsync({
+        latitude: currentLocation.coords.latitude,
+        longitude: currentLocation.coords.longitude,
+      });
 
       if (addresses.length > 0) {
         const addr = addresses[0];
@@ -280,36 +305,13 @@ export default function WriteScreen() {
           />
         </View>
 
-        {/* 카테고리 */}
-        <View style={styles.section}>
-          <Text variant="body" weight="semibold" style={styles.sectionTitle}>
-            카테고리
-          </Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.categoryContainer}>
-              {CATEGORIES.map((category) => (
-                <Button
-                  key={category}
-                  title={category}
-                  onPress={() => setForm((prev) => ({ ...prev, category }))}
-                  variant={form.category === category ? 'primary' : 'secondary'}
-                  size="small"
-                  style={styles.categoryButton}
-                />
-              ))}
-            </View>
-          </ScrollView>
-        </View>
-
         {/* 일일 대여료 */}
         <View style={styles.section}>
           <Input
             label="일일 대여료"
             placeholder="0"
             value={form.dailyRentAmount}
-            onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, dailyRentAmount: text }))
-            }
+            onChangeText={handleDailyRentAmountChange}
             keyboardType="numeric"
             variant="price"
             suffix="원/일"
@@ -323,9 +325,7 @@ export default function WriteScreen() {
             label="손해배상금"
             placeholder="0"
             value={form.damageCompAmount}
-            onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, damageCompAmount: text }))
-            }
+            onChangeText={handleDamageCompAmountChange}
             keyboardType="numeric"
             variant="price"
             suffix="원"
@@ -339,12 +339,25 @@ export default function WriteScreen() {
             label="연체료"
             placeholder="0"
             value={form.lateFeeAmt}
-            onChangeText={(text) =>
-              setForm((prev) => ({ ...prev, lateFeeAmt: text }))
-            }
+            onChangeText={handleLateFeeAmtChange}
             keyboardType="numeric"
             variant="price"
             suffix="원/일"
+            required
+          />
+        </View>
+
+        {/* 최대 대여 가능 일수 */}
+        <View style={styles.section}>
+          <Input
+            label="최대 대여 가능 일수"
+            placeholder="7"
+            value={form.maxRentalDays}
+            onChangeText={(text) =>
+              setForm((prev) => ({ ...prev, maxRentalDays: text }))
+            }
+            keyboardType="numeric"
+            suffix="일"
             required
           />
         </View>

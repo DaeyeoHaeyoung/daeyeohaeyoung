@@ -36,6 +36,7 @@ interface RentalPost extends Omit<RentalPostCardData, 'userId'> {
 }
 
 const SAMPLE_POSTS: RentalPost[] = [
+  // 샘플 데이터는 사용하지 않음
   {
     id: '1',
     title: '캠핑 텐트 대여해드립니다 (4인용)',
@@ -383,14 +384,19 @@ export default function HomeScreen() {
             id: item.id.toString(),
             title: item.title,
             price: `${item.dailyRentAmount.toLocaleString()}원/일`,
-            period: '1일~7일',
+            period: `${item.maxRentalDays}일 대여 가능`, // API에서 받은 maxRentalDays 사용
             location: locationAddress, // 실제 변환된 주소 사용
-            distance: '0.3km', // 실제로는 거리 계산 필요
+            distance: '', // distance 삭제
             image:
               item.imageUrl ||
               'https://images.pexels.com/photos/699558/pexels-photo-699558.jpeg?auto=compress&cs=tinysrgb&w=400',
             timeAgo: getTimeAgo(item.createdAt), // 실제 시간 계산
             userId: item.ownerId.toString(),
+            status: item.status, // API에서 받은 상태 정보
+            ownerName: item.ownerName || undefined, // API에서 받은 작성자 이름 (null을 undefined로 변환)
+            ownerReliabilityTemp: item.ownerReliabilityTemp
+              ? Number(item.ownerReliabilityTemp)
+              : undefined, // API에서 받은 작성자 온도
           };
         })
       );
@@ -527,8 +533,6 @@ export default function HomeScreen() {
 
       let location = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.Balanced,
-        timeout: 10000,
-        maximumAge: 300000, // 5분
       });
 
       console.log('📍 [GPS] 위치 정보 획득:', {
@@ -541,15 +545,10 @@ export default function HomeScreen() {
 
       // 주소로 변환
       console.log('🏠 [GPS] 주소 변환 시작');
-      const addresses = await Location.reverseGeocodeAsync(
-        {
-          latitude: location.coords.latitude,
-          longitude: location.coords.longitude,
-        },
-        {
-          useGoogleMaps: false, // Google Maps 대신 기본 지오코딩 사용
-        }
-      );
+      const addresses = await Location.reverseGeocodeAsync({
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+      });
 
       if (addresses.length > 0) {
         const addr = addresses[0];
@@ -750,12 +749,12 @@ const styles = StyleSheet.create({
     marginTop: 4,
     paddingHorizontal: 8,
     paddingVertical: 2,
-    backgroundColor: Colors.secondary + '20',
+    backgroundColor: '#6B7280' + '20',
     borderRadius: 8,
   },
   regenerateText: {
     fontSize: 12,
-    color: Colors.secondary,
+    color: '#6B7280',
   },
   scrollView: {
     flex: 1,
