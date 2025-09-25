@@ -92,7 +92,12 @@ export default function WriteScreen() {
       : '',
     maxRentalDays: initialItemData?.maxRentalDays?.toString() || '',
     images: initialItemData?.imageUrl
-      ? [{ uri: initialItemData.imageUrl, key: null }]
+      ? [
+          {
+            uri: initialItemData.imageUrl,
+            key: initialItemData.imageKey || 'existing',
+          },
+        ]
       : [],
     location: {
       lat: initialItemData?.location?.lat || 37.5665, // 기본 위치 (GPS로 업데이트됨)
@@ -170,10 +175,12 @@ export default function WriteScreen() {
           setLoading(true);
           try {
             // 첫 번째 이미지의 key 사용 (업로드된 이미지가 있는 경우)
-            const imageKey =
-              form.images.length > 0 && form.images[0].key
-                ? form.images[0].key
-                : null;
+            let imageKey = null;
+            if (form.images.length > 0 && form.images[0].key) {
+              // 기존 이미지인 경우 'existing' 키를 null로 변환
+              imageKey =
+                form.images[0].key === 'existing' ? null : form.images[0].key;
+            }
 
             if (isEditMode && itemId) {
               // 수정 모드
