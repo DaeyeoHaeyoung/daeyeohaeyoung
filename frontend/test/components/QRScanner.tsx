@@ -8,10 +8,10 @@ import {
   Dimensions,
   StatusBar,
 } from 'react-native';
-import { BarCodeScanner } from 'expo-barcode-scanner';
+import { CameraView, Camera } from 'expo-camera';
 import { X, Flashlight, FlashlightOff } from 'lucide-react-native';
 import AppText from './AppText';
-import Colors from '@/constants/Theme';
+import { Colors } from '../constants/Theme';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -37,13 +37,13 @@ export default function QRScanner({
   const [flashEnabled, setFlashEnabled] = useState(false);
 
   useEffect(() => {
-    const getBarCodeScannerPermissions = async () => {
-      const { status } = await BarCodeScanner.requestPermissionsAsync();
+    const getCameraPermissions = async () => {
+      const { status } = await Camera.requestCameraPermissionsAsync();
       setHasPermission(status === 'granted');
     };
 
     if (visible) {
-      getBarCodeScannerPermissions();
+      getCameraPermissions();
       setScanned(false); // 모달이 열릴 때마다 스캔 상태 초기화
     }
   }, [visible]);
@@ -139,11 +139,14 @@ export default function QRScanner({
 
         {/* 카메라 뷰 */}
         <View style={styles.cameraContainer}>
-          <BarCodeScanner
-            onBarCodeScanned={scanned ? undefined : handleBarCodeScanned}
+          <CameraView
             style={styles.camera}
-            flashMode={flashEnabled ? 'torch' : 'off'}
-            barCodeTypes={[BarCodeScanner.Constants.BarCodeType.qr]}
+            facing="back"
+            enableTorch={flashEnabled}
+            barcodeScannerSettings={{
+              barcodeTypes: ['qr', 'pdf417'],
+            }}
+            onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
           />
 
           {/* 스캔 영역 오버레이 */}
@@ -362,13 +365,13 @@ const styles = StyleSheet.create({
   permissionTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: Colors.text.primary,
+    color: Colors.textPrimary,
     marginBottom: 12,
     textAlign: 'center',
   },
   permissionText: {
     fontSize: 14,
-    color: Colors.text.secondary,
+    color: Colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,
@@ -382,6 +385,6 @@ const styles = StyleSheet.create({
   permissionButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: 'white',
+    color: Colors.white,
   },
 });
