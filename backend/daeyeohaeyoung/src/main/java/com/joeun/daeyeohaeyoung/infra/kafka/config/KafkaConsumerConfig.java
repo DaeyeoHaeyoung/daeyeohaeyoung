@@ -25,20 +25,20 @@ public class KafkaConsumerConfig {
     @Value("${spring.kafka.bootstrap-servers}")
     private String bootstrapServers;
 
-    @Value("${spring.kafka.consumer.group-id}")
+    @Value("${spring.kafka.consumer.group-id:daeyeo-consumer-group}")
     private String groupId;
 
     @Bean(name = "userActionConsumerFactory")
     public ConsumerFactory<String, UserActionEvent> userActionConsumerFactory() {
         Map<String, Object> props = new HashMap<>();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
-        props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, JsonDeserializer.class);
-        props.put(JsonDeserializer.TRUSTED_PACKAGES, "*");
-        props.put(JsonDeserializer.USE_TYPE_INFO_HEADERS, false);
 
         JsonDeserializer<UserActionEvent> value = new JsonDeserializer<>(UserActionEvent.class);
-        value.addTrustedPackages("*");
+        value.addTrustedPackages("com.joeun.daeyeohaeyoung.*");
+        value.setUseTypeHeaders(false);
+        value.setRemoveTypeHeaders(false);
 
         return new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), value);
     }
@@ -47,22 +47,27 @@ public class KafkaConsumerConfig {
     public ConsumerFactory<String, KafkaEvent> kafkaEventConsumerFactory() {
         Map<String, Object> props = new HashMap<>();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
-        props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, JsonDeserializer.class);
-        props.put(JsonDeserializer.TRUSTED_PACKAGES, "*");
-        props.put(JsonDeserializer.USE_TYPE_INFO_HEADERS, true);
-        return new DefaultKafkaConsumerFactory<>(props);
+
+        JsonDeserializer<KafkaEvent> value = new JsonDeserializer<>(KafkaEvent.class);
+        value.addTrustedPackages("com.joeun.daeyeohaeyoung.*");
+        value.setUseTypeHeaders(true);
+        value.setRemoveTypeHeaders(false);
+
+        return new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), value);
     }
 
     @Bean
     public DeadLetterPublishingRecoverer recoverer(KafkaTemplate<Object, Object> template) {
-        return new DeadLetterPublishingRecoverer(template,
-                (record, ex) -> new TopicPartition(record.topic() + "-dlq", record.partition()));
+        return new DeadLetterPublishingRecoverer(
+                template,
+                (record, ex) -> new TopicPartition(record.topic() + "-dlq", record.partition())
+        );
     }
 
     @Bean
     public DefaultErrorHandler errorHandler(DeadLetterPublishingRecoverer recoverer) {
         return new DefaultErrorHandler(recoverer, new FixedBackOff(1000L, 3));
     }
-
 }

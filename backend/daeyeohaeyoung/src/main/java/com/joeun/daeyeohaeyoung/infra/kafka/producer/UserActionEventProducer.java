@@ -17,9 +17,9 @@ public class UserActionEventProducer {
 
     private final KafkaTemplate<String, KafkaEvent> kafkaTemplate;
 
-    @Value("${spring.kafka.topic.user-action-topic-by-user")
+    @Value("${spring.kafka.topic.user-action-topic-by-user}")
     private String USER_TOPIC;
-    @Value("${spring.kafka.topic.user-action-topic-by-item")
+    @Value("${spring.kafka.topic.user-action-topic-by-item}")
     private String ITEM_TOPIC;
 
     @Async

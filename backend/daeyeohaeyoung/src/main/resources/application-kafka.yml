@@ -6,13 +6,14 @@ spring:
       properties:
         enable.idempotence: true
     consumer:
+      group-id: daeyeo-consumer-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       vector-update-group-user-id: vec-user
       vector-update-group-item-id: vec-item
-      auto-offset-reset: earliest
       max-poll-records: 500
-      fetch-min-bytes: 1048576
-      fetch-max-wait-ms: 500
-      max-poll-interval-ms: 300000
+      user-action-topic-by-user: user-action-by-user
+      user-action-topic-by-item: user-action-by-item
     admin:
       auto-create: true
       fail-fast: true
@@ -21,3 +22,6 @@ spring:
     topic:
       user-action-topic-by-user: user-action-by-user
       user-action-topic-by-item: user-action-by-item
+
+  elasticsearch:
+    uris: http://localhost:19200
