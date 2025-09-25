@@ -1,11 +1,13 @@
 package com.joeun.daeyeohaeyoung.domain.finance.dto.Hold;
 
-import lombok.Builder;
-import lombok.Data;
+import lombok.*;
 
-@Data @Builder
+@Data
+@NoArgsConstructor      // ← Jackson이 필요로 하는 기본 생성자
+@AllArgsConstructor     // ← (선택) 있으면 테스트/생성에 편함
+@Builder
 public class CreateHoldRequest {
   private Long rentalId;
   private Long payerUserId;
-  private Long amount;    // > 0
+  private Long amount;
 }
