@@ -46,14 +46,14 @@ public class RentalController implements RentalApi {
         RentalResponse res = rentalService.submitSignature(rentalId, request, userId);
         return ApiResponse.ok(RentalCode.SIGNED_ACTIVATED, res);
     }
-
-    @PostMapping("/draft")
     @Override
+    @PostMapping("/draft")
     public ApiResponse<SellerDraftResponse> createDraft(
             @RequestBody SellerDraftRequest request,
             @AuthenticationPrincipal CustomUserDetails userDetails
 
     ) {
+//        Long sellerId =1L;
         Long sellerId = userDetails.getId();
         SellerDraftResponse res = rentalService.createDraft(request, sellerId);
         return ApiResponse.ok(RentalCode.DRAFT_CREATED, res);
