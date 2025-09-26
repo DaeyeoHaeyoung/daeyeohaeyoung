@@ -14,6 +14,7 @@ public class KafkaTopicConfig {
     public NewTopics kafkaTopics(
             @Value("${spring.kafka.topic.user-action-topic-by-user:user_action_by_user}") String byUser,
             @Value("${spring.kafka.topic.user-action-topic-by-item:user_action_by_item}") String byItem,
+            @Value("${spring.kafka.topic.item-create-topic:item-created}") String itemCreate,
             @Value("${spring.kafka.topic.partitions:24}") int partitions,
             @Value("${spring.kafka.topic.replicas:1}") int replicas,
             @Value("${spring.kafka.topic.min-insync-replicas:1}") int minIsr
@@ -27,6 +28,10 @@ public class KafkaTopicConfig {
                 TopicBuilder.name(byItem)
                         .partitions(partitions)
                         .replicas(replicas)
+                        .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, String.valueOf(minIsr))
+                        .build(),
+                TopicBuilder.name(itemCreate)
+                        .partitions(partitions).replicas(replicas)
                         .config(TopicConfig.MIN_IN_SYNC_REPLICAS_CONFIG, String.valueOf(minIsr))
                         .build()
         );

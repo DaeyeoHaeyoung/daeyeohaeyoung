@@ -24,6 +24,7 @@ spring:
     topic:
       user-action-topic-by-user: user-action-by-user
       user-action-topic-by-item: user-action-by-item
+      item-create-topic: item-create
 
   elasticsearch:
     uris: http://localhost:19200
