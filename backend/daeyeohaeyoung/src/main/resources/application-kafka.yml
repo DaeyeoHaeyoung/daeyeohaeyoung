@@ -11,9 +11,11 @@ spring:
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       vector-update-group-user-id: vec-user
       vector-update-group-item-id: vec-item
+      item-create-group-id: item-create
       max-poll-records: 500
       user-action-topic-by-user: user-action-by-user
       user-action-topic-by-item: user-action-by-item
+      item-create-topic: item-create
     admin:
       auto-create: true
       fail-fast: true

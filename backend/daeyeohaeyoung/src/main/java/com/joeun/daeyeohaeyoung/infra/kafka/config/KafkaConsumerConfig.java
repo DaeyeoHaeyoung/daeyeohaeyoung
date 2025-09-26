@@ -1,5 +1,6 @@
 package com.joeun.daeyeohaeyoung.infra.kafka.config;
 
+import com.joeun.daeyeohaeyoung.global.common.event.ItemCreateEvent;
 import com.joeun.daeyeohaeyoung.global.common.event.KafkaEvent;
 import com.joeun.daeyeohaeyoung.global.common.event.UserActionEvent;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
@@ -36,6 +37,21 @@ public class KafkaConsumerConfig {
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
 
         JsonDeserializer<UserActionEvent> value = new JsonDeserializer<>(UserActionEvent.class);
+        value.addTrustedPackages("com.joeun.daeyeohaeyoung.*");
+        value.setUseTypeHeaders(false);
+        value.setRemoveTypeHeaders(false);
+
+        return new DefaultKafkaConsumerFactory<>(props, new StringDeserializer(), value);
+    }
+
+    @Bean(name = "itemCreateConsumerFactory")
+    public ConsumerFactory<String, ItemCreateEvent> itemCreateConsumerFactory() {
+        Map<String, Object> props = new HashMap<>();
+        props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
+        props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
+
+        JsonDeserializer<ItemCreateEvent> value = new JsonDeserializer<>(ItemCreateEvent.class);
         value.addTrustedPackages("com.joeun.daeyeohaeyoung.*");
         value.setUseTypeHeaders(false);
         value.setRemoveTypeHeaders(false);
