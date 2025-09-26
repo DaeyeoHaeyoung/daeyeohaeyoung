@@ -1,5 +1,6 @@
 package com.joeun.daeyeohaeyoung.infra.kafka.config;
 
+import com.joeun.daeyeohaeyoung.global.common.event.ItemCreateEvent;
 import com.joeun.daeyeohaeyoung.global.common.event.KafkaEvent;
 import com.joeun.daeyeohaeyoung.global.common.event.UserActionEvent;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -19,6 +20,18 @@ public class KafkaListenerConfig {
             @Qualifier("userActionConsumerFactory")
             ConsumerFactory<String, UserActionEvent> cf) {
         var f = new ConcurrentKafkaListenerContainerFactory<String, UserActionEvent>();
+        f.setConsumerFactory(cf);
+        f.setBatchListener(true);
+        f.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL);
+        f.setCommonErrorHandler(new DefaultErrorHandler(new FixedBackOff(1000, 3)));
+        return f;
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, ItemCreateEvent> kafkaItemCreateConsumerBatchFactory(
+            @Qualifier("itemCreateConsumerFactory")
+            ConsumerFactory<String, ItemCreateEvent> cf) {
+        var f = new ConcurrentKafkaListenerContainerFactory<String, ItemCreateEvent>();
         f.setConsumerFactory(cf);
         f.setBatchListener(true);
         f.getContainerProperties().setAckMode(ContainerProperties.AckMode.MANUAL);

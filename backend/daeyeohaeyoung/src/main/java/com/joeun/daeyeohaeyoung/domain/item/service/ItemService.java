@@ -3,6 +3,7 @@ package com.joeun.daeyeohaeyoung.domain.item.service;
 
 import com.joeun.daeyeohaeyoung.domain.file.exception.FileException;
 import com.joeun.daeyeohaeyoung.domain.file.web.FileErrCode;
+import com.joeun.daeyeohaeyoung.domain.item.dto.ItemCreateAppEvent;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemCreateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponse;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemUpdateRequest;
@@ -62,6 +63,27 @@ public class ItemService {
 
         Item saved = itemRepository.save(item);
         OwnerView owner = loadOwnerView(ownerId);
+
+        publisher.publishEvent(
+                ItemCreateAppEvent.builder()
+                        .id(saved.getId())
+                        .ownerId(saved.getOwnerId())
+                        .title(saved.getTitle())
+                        .name(saved.getName())
+                        .description(saved.getDescription())
+                        .dailyRentAmount(saved.getDailyRentAmount())
+                        .damageCompAmount(saved.getDamageCompAmount())
+                        .lateFeeAmt(saved.getLateFeeAmt())
+                        .imageKey(saved.getImageKey())
+                        .latitude(saved.getLatitude())
+                        .longitude(saved.getLongitude())
+                        .itemStatus(saved.getStatus())
+                        .createdAt(saved.getCreatedAt())
+                        .updatedAt(saved.getUpdatedAt())
+                        .maxRentalDays(saved.getMaxRentalDays())
+                        .build()
+        );
+
         return buildItemResponse(saved, owner);
     }
 
