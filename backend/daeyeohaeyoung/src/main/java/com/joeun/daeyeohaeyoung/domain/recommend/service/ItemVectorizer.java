@@ -1,10 +1,6 @@
 package com.joeun.daeyeohaeyoung.domain.recommend.service;
 
-import ai.djl.repository.zoo.Criteria;
-import ai.djl.repository.zoo.ZooModel;
 import com.joeun.daeyeohaeyoung.domain.recommend.config.RecommendProperties;
-import jakarta.annotation.PostConstruct;
-import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -13,43 +9,23 @@ import org.springframework.stereotype.Component;
 public class ItemVectorizer {
 
     private final RecommendProperties props;
-    private ZooModel<EmbeddingInput, float[]> embeddingModel;
-    private float[][] projection; // d_model -> props.getVectorDim()
-
-    @PostConstruct
-    void load() throws Exception {
-        // 1) 모델 로드 (예: multilingual-e5-small)
-        Criteria<EmbeddingInput, float[]> criteria = Criteria.builder()
-                .setTypes(EmbeddingInput.class, float[].class)
-                .optEngine("PyTorch") // 또는 "OnnxRuntime"
-                .optModelUrls("djl://ai.djl.huggingface/sentence-transformers/intfloat/multilingual-e5-small")
-                .build();
-        embeddingModel = criteria.loadModel();
-
-        // 2) 랜덤 투영 행렬 준비 (384 -> 64) — 이후 고정 seed로 재사용
-        int src = 384, dst = props.getVectorDim(); // e5-small 차원은 384
-        projection = randomGaussianProjection(src, dst, 42);
-    }
-
-    @PreDestroy
-    void close() { if (embeddingModel != null) embeddingModel.close(); }
 
     public float[] embedItem(long itemId, String title, String name, String description) {
-        String text = buildPassage(title, name, description);
-        try (var predictor = embeddingModel.newPredictor()) {
-            // E5는 prefix 규칙: query엔 "query: ", 문서엔 "passage: "
-            var input = new EmbeddingInput("passage: " + text);
-            float[] emb = predictor.predict(input); // 384-d
-            l2normalizeInPlace(emb);
+        int d = props.getVectorDim();
+        float[] v = new float[d];
+        String text = ((title==null?"":title)+" "+(name==null?"":name)+" "+(description==null?"":description)).toLowerCase();
 
-            // 64차원으로 투영
-            float[] vec64 = project(emb, projection);
-            l2normalizeInPlace(vec64);
-            return vec64;
-        } catch (Exception e) {
-            // 실패 시 안전한 fallback
-            return fallbackRandom(itemId, props.getVectorDim());
+        // 아주 단순한 토크나이저
+        String[] toks = text.split("[^\\p{L}\\p{Nd}]+");
+        for (String t : toks) {
+            if (t.isBlank()) continue;
+            int h = t.hashCode();
+            int idx = Math.floorMod(h, d);            // 차원 선택
+            int sgn = ((h >>> 1) & 1) == 0 ? 1 : -1;  // 부호
+            v[idx] += sgn;
         }
+        l2normalizeInPlace(v);
+        return v;
     }
 
     // ===== helpers =====

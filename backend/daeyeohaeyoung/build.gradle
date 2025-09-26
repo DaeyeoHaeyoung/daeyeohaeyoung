@@ -105,12 +105,6 @@ dependencies {
 	implementation "org.hibernate.orm:hibernate-spatial:6.5.2.Final"
 	implementation "org.locationtech.jts:jts-core:1.19.0"
 	implementation "io.github.erdtman:java-json-canonicalization:1.1"\
-	// DJL (Deep Java Library) - PyTorch backend
-	implementation "ai.djl:api:0.27.0"
-	implementation "ai.djl.huggingface:tokenizers:0.27.0"
-	implementation "ai.djl.pytorch:pytorch-engine:0.27.0"
-	implementation "ai.djl.huggingface:translation:0.27.0"
-
 }
 
 tasks.named('test') {
