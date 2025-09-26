@@ -4,6 +4,8 @@ import com.joeun.daeyeohaeyoung.domain.auth.entity.UserOAuth;
 import com.joeun.daeyeohaeyoung.domain.auth.repository.UserOAuthRepository;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.UserKeyLookUp.UserKeyLookupRequest;
 import com.joeun.daeyeohaeyoung.domain.finance.dto.UserKeyLookUp.UserKeyLookupResponse;
+import com.joeun.daeyeohaeyoung.domain.finance.entity.UserBankAccount;
+import com.joeun.daeyeohaeyoung.domain.finance.repository.UserBankAccountRepository;
 import com.joeun.daeyeohaeyoung.domain.finance.service.UserKeyLookupService;
 import com.joeun.daeyeohaeyoung.domain.user.dto.RegistUserTempDto;
 import com.joeun.daeyeohaeyoung.domain.user.dto.request.UserProfileCreateRequest;
@@ -12,7 +14,7 @@ import com.joeun.daeyeohaeyoung.domain.user.dto.response.UserResponse;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.ValidEmailResponse;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.domain.user.entity.UserRole;
-import com.joeun.daeyeohaeyoung.domain.user.repository.UserReliabilityRepository;
+import com.joeun.daeyeohaeyoung.domain.finance.service.Resolver.DbAccountResolver;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserTempRedisRepository;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,8 @@ public class UserService {
     private final UserTempRedisRepository userTempRedisRepository;
     private final UserKeyLookupService userKeyLookupService;
     private final UserReliabilityService userReliabilityService;
+    private final UserBankAccountRepository userBankAccountRepository;
+    private final DbAccountResolver dbAccountResolver;
 
     @Transactional(readOnly = true)
     public Optional<User> findById(Long userId) {
@@ -71,9 +75,16 @@ public class UserService {
             .user(user)
             .build();
 
+        // userBankAccount 행 생성
+        UserBankAccount userAccount = UserBankAccount.builder()
+            .userId(user.getId())
+            .accountNo(request.accountNo())
+            .build();
+
         user = userRepository.save(user);
         userOAuthRepository.save(userOAuth);
         userReliabilityService.ensureCreated(user.getId());
+        userBankAccountRepository.save(userAccount);
 
         return user.getId();
     }
