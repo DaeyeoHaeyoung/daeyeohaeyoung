@@ -95,6 +95,9 @@ dependencies {
 	implementation "io.github.erdtman:java-json-canonicalization:1.1"
 	// Google Firebase Admin
 	implementation 'com.google.firebase:firebase-admin:9.2.0'
+	// Geo
+	implementation "org.hibernate.orm:hibernate-spatial:6.5.2.Final"
+	implementation "org.locationtech.jts:jts-core:1.19.0"
 }
 
 tasks.named('test') {

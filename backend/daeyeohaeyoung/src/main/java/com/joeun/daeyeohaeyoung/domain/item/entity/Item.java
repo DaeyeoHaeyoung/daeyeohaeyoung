@@ -3,11 +3,14 @@ package com.joeun.daeyeohaeyoung.domain.item.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.Point;
+import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
-import java.time.Instant;
 import java.time.LocalDateTime;
 
 @Entity
@@ -18,6 +21,8 @@ import java.time.LocalDateTime;
 @Builder(toBuilder = true)
 @EntityListeners(AuditingEntityListener.class)
 public class Item {
+
+    private static final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,11 +53,8 @@ public class Item {
     @Column(name = "image_key", length = 1024)
     private String imageKey;
 
-    @Column(name = "latitude", nullable = false)
-    private Double latitude;
-
-    @Column(name = "longitude", nullable = false)
-    private Double longitude;
+    @Column(columnDefinition = "POINT SRID 4326")
+    private Point location;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -116,9 +118,12 @@ public class Item {
         if (lateFeeAmt != null) this.lateFeeAmt = lateFeeAmt;
         if (imageKey != null) this.imageKey = imageKey;
         if (status != null) this.status = status;
-        if (latitude != null) this.latitude = latitude;
-        if (longitude != null) this.longitude = longitude;
+        if (latitude != null && longitude != null) this.location = createPoint(latitude, longitude);
         if (maxRentalDays != null) this.maxRentalDays = maxRentalDays;
         return this;
+    }
+
+    public Point createPoint(double lat, double lng) {
+        return geometryFactory.createPoint(new Coordinate(lng, lat)); // x=lng, y=lat
     }
 }

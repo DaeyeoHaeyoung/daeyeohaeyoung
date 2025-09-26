@@ -3,6 +3,7 @@ package com.joeun.daeyeohaeyoung.domain.item.controller;
 import com.joeun.daeyeohaeyoung.domain.item.api.ItemApi;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemCreateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponse;
+import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponseByDistance;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemUpdateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.service.ItemService;
 import com.joeun.daeyeohaeyoung.domain.item.web.ItemCode;
@@ -46,6 +47,14 @@ public class ItemController implements ItemApi {
                                                     @RequestParam(required = false) Long cursorId,
                                                    @RequestParam(defaultValue = "10") int size) {
         return ApiResponse.ok(ItemCode.LIST_ITEM, itemService.getItemList(userDetails.getId(), cursorId, size));
+    }
+
+    @GetMapping("/nearest")
+    public ApiResponse<List<ItemResponseByDistance>> getItemsByCoordinate(@AuthenticationPrincipal CustomUserDetails userDetails,
+                                                              @RequestParam Double lat, @RequestParam Double lng,
+                                                              @RequestParam(required = false) Long cursorId,
+                                                              @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.ok(ItemCode.LIST_ITEM, itemService.getItemListByCoordinate(userDetails.getId(), lat, lng, cursorId, size));
     }
 
     @Override
