@@ -93,6 +93,8 @@ dependencies {
 	implementation "org.springframework.boot:spring-boot-starter-batch"
 	// JSON Canonicalization (RFC 8785, JCS)
 	implementation "io.github.erdtman:java-json-canonicalization:1.1"
+	// Google Firebase Admin
+	implementation 'com.google.firebase:firebase-admin:9.2.0'
 }
 
 tasks.named('test') {
