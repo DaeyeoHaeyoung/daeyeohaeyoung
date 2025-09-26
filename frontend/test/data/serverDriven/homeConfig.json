@@ -1,0 +1,71 @@
+{
+  "version": "1.0.0",
+  "pageId": "home",
+  "title": "대여해영",
+  "components": [
+    {
+      "id": "location_section",
+      "type": "LocationHeader",
+      "props": {
+        "defaultLocation": "위치를 가져오는 중...",
+        "showLocationIcon": true,
+        "refreshLocation": true
+      }
+    },
+    {
+      "id": "key_generation_status",
+      "type": "KeyGenerationStatus",
+      "props": {
+        "autoGenerate": true,
+        "showProgress": true
+      }
+    },
+    {
+      "id": "rental_items_grid",
+      "type": "RentalItemsGrid",
+      "props": {
+        "emptyMessage": "아직 등록된 대여 물품이 없습니다",
+        "emptySubMessage": "첫 번째 물품을 등록해보세요!",
+        "refreshEnabled": true,
+        "loadMoreEnabled": true,
+        "pageSize": 10
+      },
+      "actions": [
+        {
+          "type": "onItemPress",
+          "action": {
+            "type": "navigate",
+            "target": "/post/[id]",
+            "paramMapping": {
+              "id": "id",
+              "itemData": "self"
+            }
+          }
+        },
+        {
+          "type": "onRefresh",
+          "action": {
+            "type": "apiCall",
+            "endpoint": "/items",
+            "method": "GET",
+            "params": {
+              "size": 10
+            }
+          }
+        },
+        {
+          "type": "onLoadMore",
+          "action": {
+            "type": "apiCall",
+            "endpoint": "/items",
+            "method": "GET",
+            "params": {
+              "cursorId": "lastItemId",
+              "size": 10
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

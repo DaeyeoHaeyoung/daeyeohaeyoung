@@ -104,7 +104,7 @@ export const draftContract = async (data: {
 };
 
 export const getContractJSON = async (rentalId: string) => {
-  return getRequest(`/rentals/${rentalId}/contract`);
+  return getRequest(`/rentals/${rentalId}/contract/payload`);
 };
 
 export const submitSignature = async (

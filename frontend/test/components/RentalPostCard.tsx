@@ -63,7 +63,7 @@ export interface RentalPostCardData {
   period: string;
   location: string;
   distance: string;
-  image: string;
+  image: string | null;
   timeAgo: string;
   userId?: string;
   status?: 'AVAILABLE' | 'RENTED' | 'HIDDEN' | 'DELETED';
@@ -72,16 +72,26 @@ export interface RentalPostCardData {
 }
 
 interface RentalPostCardProps {
-  post: RentalPostCardData;
+  post?: RentalPostCardData;
+  data?: RentalPostCardData; // 이전 버전과의 호환성
   onPress?: () => void;
   style?: ViewStyle;
 }
 
 export default function RentalPostCard({
   post,
+  data,
   onPress,
   style,
 }: RentalPostCardProps) {
+  // post 또는 data 중 하나를 사용 (이전 버전과의 호환성)
+  const cardData = post || data;
+
+  // 데이터가 없으면 빈 카드 반환
+  if (!cardData) {
+    return null;
+  }
+
   return (
     <TouchableOpacity
       style={[styles.card, style]}
@@ -89,7 +99,13 @@ export default function RentalPostCard({
       activeOpacity={onPress ? 0.8 : 1}
       disabled={!onPress}
     >
-      <Image source={{ uri: post.image }} style={styles.image} />
+      {cardData.image ? (
+        <Image source={{ uri: cardData.image }} style={styles.image} />
+      ) : (
+        <View style={[styles.image, styles.placeholderImage]}>
+          <Text style={styles.placeholderText}>이미지 없음</Text>
+        </View>
+      )}
       <View style={styles.content}>
         <View style={styles.titleRow}>
           <Text
@@ -98,18 +114,24 @@ export default function RentalPostCard({
             style={styles.title}
             numberOfLines={2}
           >
-            {post.title}
+            {cardData.title}
           </Text>
-          {post.status &&
-            post.status !== 'AVAILABLE' &&
-            getStatusText(post.status) && (
+          {cardData.status &&
+            cardData.status !== 'AVAILABLE' &&
+            getStatusText(cardData.status) && (
               <View
-                style={[styles.statusBadge, getStatusBadgeStyle(post.status)]}
+                style={[
+                  styles.statusBadge,
+                  getStatusBadgeStyle(cardData.status),
+                ]}
               >
                 <Text
-                  style={[styles.statusText, getStatusTextStyle(post.status)]}
+                  style={[
+                    styles.statusText,
+                    getStatusTextStyle(cardData.status),
+                  ]}
                 >
-                  {getStatusText(post.status)}
+                  {getStatusText(cardData.status)}
                 </Text>
               </View>
             )}
@@ -122,28 +144,28 @@ export default function RentalPostCard({
             color="brand"
             style={styles.price}
           >
-            {post.price}
+            {cardData.price}
           </Text>
           <Text variant="label" color="secondary" style={styles.period}>
-            {post.period}
+            {cardData.period}
           </Text>
         </View>
 
         <View style={styles.metaRow}>
           <View style={styles.locationRow}>
             <Text variant="label" color="secondary">
-              {post.location}
+              {cardData.location}
             </Text>
-            {post.distance && (
+            {cardData.distance && (
               <Text variant="caption" color="tertiary" style={styles.distance}>
-                {post.distance}
+                {cardData.distance}
               </Text>
             )}
           </View>
 
           <View style={styles.statsRow}>
             <Text variant="caption" color="tertiary" style={styles.timeAgo}>
-              {post.timeAgo}
+              {cardData.timeAgo}
             </Text>
           </View>
         </View>
@@ -215,5 +237,15 @@ const styles = StyleSheet.create({
   },
   timeAgo: {
     marginLeft: 2,
+  },
+  placeholderImage: {
+    backgroundColor: '#F3F4F6',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  placeholderText: {
+    fontSize: 12,
+    color: '#9CA3AF',
+    textAlign: 'center',
   },
 });

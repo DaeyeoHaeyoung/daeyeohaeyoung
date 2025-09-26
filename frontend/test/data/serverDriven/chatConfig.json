@@ -1,0 +1,51 @@
+{
+  "version": "1.0.0",
+  "pageId": "chat",
+  "title": "채팅",
+  "components": [
+    {
+      "id": "chat_list",
+      "type": "ChatRoomList",
+      "props": {
+        "emptyMessage": "아직 채팅방이 없습니다",
+        "emptySubMessage": "물건을 대여하거나 빌려주면 채팅방이 생성됩니다",
+        "refreshEnabled": true,
+        "swipeToDelete": true
+      },
+      "actions": [
+        {
+          "type": "onRoomPress",
+          "action": {
+            "type": "navigate",
+            "target": "/chat-room/[id]",
+            "paramMapping": {
+              "id": "chatRoomId",
+              "itemTitle": "itemTitle",
+              "itemImage": "itemImage",
+              "ownerName": "otherUser.name",
+              "ownerId": "otherUser.id",
+              "currentUserId": "user.id",
+              "currentUserName": "user.name"
+            }
+          }
+        },
+        {
+          "type": "onDeletePress",
+          "action": {
+            "type": "confirm",
+            "title": "채팅방 삭제",
+            "message": "정말 이 채팅방을 삭제하시겠습니까?",
+            "confirmText": "삭제",
+            "cancelText": "취소",
+            "onConfirm": {
+              "type": "apiCall",
+              "endpoint": "/chat-rooms/{chatRoomId}",
+              "method": "DELETE",
+              "successMessage": "채팅방이 삭제되었습니다"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
