@@ -1,0 +1,15 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0
+  },
+  "mappings": {
+    "properties": {
+      "item_id":   { "type": "keyword" },
+      "vector":    { "type": "dense_vector", "dims": 64, "index": true, "similarity": "cosine" },
+      "updated_at":{ "type": "date" },
+      "dim":       { "type": "short" },
+      "version":   { "type": "keyword" }
+    }
+  }
+}

@@ -14,6 +14,7 @@ import com.joeun.daeyeohaeyoung.domain.item.exception.ItemException;
 import com.joeun.daeyeohaeyoung.domain.item.repository.CustomItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.repository.ItemRepository;
 import com.joeun.daeyeohaeyoung.domain.item.web.ItemErrCode;
+import com.joeun.daeyeohaeyoung.domain.recommend.service.RecommendService;
 import com.joeun.daeyeohaeyoung.domain.user.dto.response.UserResponse;
 import com.joeun.daeyeohaeyoung.domain.user.entity.ActionType;
 import com.joeun.daeyeohaeyoung.domain.user.entity.UserReliability;
@@ -33,6 +34,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +51,8 @@ public class ItemService {
     private final UserRepository userRepository;
     private final UserReliabilityRepository userReliabilityRepository;
     private final UserService userService;
+    private final RecommendService recommendService;
+
     private static final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
 
     @Transactional
@@ -260,6 +264,39 @@ public class ItemService {
         }
 
         return responses;
+    }
+
+    public List<ItemResponse> getRecommendItems(Long id, Long cursorId, int size) {
+        int offset = cursorId == null ? 0 : Math.max(0, cursorId.intValue());
+        int need   = offset + size;
+
+        List<Long> rankedIds;
+        try {
+            rankedIds = recommendService.recommendForUser(id, need);
+        } catch (IOException e) {
+            return List.of();
+        }
+        if (rankedIds.isEmpty() || offset >= rankedIds.size()) {
+            return List.of();
+        }
+
+        int toIndex = Math.min(offset + size, rankedIds.size());
+        List<Long> pageIds = rankedIds.subList(offset, toIndex);
+        if (pageIds.isEmpty()) {
+            return List.of();
+        }
+
+        // ★ 순서 보존용 CSV
+        String orderCsv = pageIds.stream()
+                .map(String::valueOf)
+                .collect(java.util.stream.Collectors.joining(","));
+
+        // ★ 변경점: 새 repository 메서드 호출
+        List<Item> items = itemRepository.findAllInOrder(pageIds, orderCsv);
+
+        return items.stream()
+                .map(ItemResponse::from)
+                .toList();
     }
 
     private record OwnerView(String name, BigDecimal temp, String profileImage) {}

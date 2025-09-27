@@ -39,12 +39,26 @@ public class RedisEsVectorStore implements VectorStore {
     @Override
     public float[] getUserVector(long userId, int dim) {
         byte[] raw = bytesRedis.opsForValue().get(keyUserVec(userId));
-        return raw == null ? null : VectorIO.fromBytes(raw, dim);
+        if (raw == null || raw.length != dim * Float.BYTES) return null;
+
+        float[] v = VectorIO.fromBytes(raw, dim);
+        if (isZeroVector(v)) return null;   // ★ 0벡터면 “없음” 처리
+        return v;
     }
 
     @Override
     public void setUserVector(long userId, float[] vec) {
+        if (vec == null || isZeroVector(vec)) {
+            // ★ 0벡터는 저장하지 않음(기존 값 삭제)
+            bytesRedis.delete(keyUserVec(userId));
+            return;
+        }
         bytesRedis.opsForValue().set(keyUserVec(userId), VectorIO.toBytes(vec));
+    }
+
+    private static boolean isZeroVector(float[] v) {
+        double n = 0; for (float x : v) n += x * x;
+        return n < 1e-12;
     }
 
     // --------- Item vectors (HASH; 원자적 증가) ----------
