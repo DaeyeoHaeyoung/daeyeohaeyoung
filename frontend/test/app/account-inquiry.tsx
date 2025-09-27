@@ -11,23 +11,22 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   ChevronLeft,
-  Eye,
-  EyeOff,
   CreditCard,
   ArrowUpRight,
   ArrowDownLeft,
-  RefreshCw,
 } from 'lucide-react-native';
 import Colors from '@/constants/Theme';
 import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
 import { getTransactions, TransactionItem } from '@/api/bankVerification';
+import { getAccountInfo } from '@/utils/accountMapping';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const Text = AppText;
 
-// 계좌 데이터 (하드코딩)
-const accountData = {
+// 계좌 데이터 (동적으로 설정)
+let accountData = {
   bankName: '한국은행',
   accountNumber: '0017432703013317',
   accountNumberMasked: '001****13317',
@@ -38,11 +37,19 @@ const accountData = {
 
 export default function AccountInquiryScreen() {
   const router = useRouter();
-  const [balanceVisible, setBalanceVisible] = useState(false);
+  const [balanceVisible, setBalanceVisible] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [accountData, setAccountData] = useState({
+    bankName: '한국은행',
+    accountNumber: '0016304022571077',
+    accountNumberMasked: '001****1077',
+    accountHolderName: '길태은',
+    balance: 99916004,
+    lastUpdated: new Date().toLocaleString('ko-KR'),
+  });
 
   // 실제 API로 거래내역 불러오기
   const loadTransactions = async () => {
@@ -67,8 +74,71 @@ export default function AccountInquiryScreen() {
     }
   };
 
+  // 계좌 정보 초기화
+  const initializeAccountData = async () => {
+    try {
+      // 먼저 저장된 계좌 정보를 확인
+      const storedAccountInfo = await AsyncStorage.getItem(
+        'current_account_info'
+      );
+
+      if (storedAccountInfo) {
+        const accountInfo = JSON.parse(storedAccountInfo);
+        console.log('🔍 [ACCOUNT INQUIRY] 저장된 계좌 정보 사용:', accountInfo);
+
+        const maskedAccountNumber = accountInfo.accountNumber.replace(
+          /(\d{3})\d{4}(\d{4})/,
+          '$1****$2'
+        );
+
+        setAccountData({
+          bankName: '한국은행', // bankCode 001에 해당
+          accountNumber: accountInfo.accountNumber,
+          accountNumberMasked: maskedAccountNumber,
+          accountHolderName: accountInfo.userName,
+          balance: 99916004, // API에서 가져올 예정
+          lastUpdated: new Date().toLocaleString('ko-KR'),
+        });
+
+        // 사용 후 저장된 정보 삭제
+        await AsyncStorage.removeItem('current_account_info');
+        return;
+      }
+    } catch (error) {
+      console.error('❌ [ACCOUNT INQUIRY] 저장된 계좌 정보 로드 실패:', error);
+    }
+
+    // 저장된 정보가 없으면 기본 계좌번호 사용 (user33 계정)
+    const defaultAccountNumber = '0016304022571077';
+    const accountInfo = getAccountInfo(defaultAccountNumber);
+
+    if (accountInfo) {
+      const maskedAccountNumber = accountInfo.accountNo.replace(
+        /(\d{3})\d{4}(\d{4})/,
+        '$1****$2'
+      );
+
+      setAccountData({
+        bankName: '한국은행', // bankCode 001에 해당
+        accountNumber: accountInfo.accountNo,
+        accountNumberMasked: maskedAccountNumber,
+        accountHolderName: accountInfo.userName,
+        balance: 99916004, // API에서 가져올 예정
+        lastUpdated: new Date().toLocaleString('ko-KR'),
+      });
+
+      console.log('🔑 [ACCOUNT INQUIRY] 기본 계좌 정보 사용:', {
+        accountNumber: accountInfo.accountNo,
+        userName: accountInfo.userName,
+        userKey: accountInfo.userKey,
+        role: accountInfo.role,
+      });
+    }
+  };
+
   // 컴포넌트 마운트 시 데이터 로드
   useEffect(() => {
+    initializeAccountData();
     loadTransactions();
   }, []);
 
@@ -83,12 +153,12 @@ export default function AccountInquiryScreen() {
     return amount.toLocaleString('ko-KR');
   };
 
-  const renderTransaction = (transaction: TransactionItem) => {
+  const renderTransaction = (transaction: TransactionItem, index: number) => {
     const isDeposit = transaction.transactionType === '1'; // 1: 입금, 2: 출금
 
     return (
       <View
-        key={`${transaction.transactionDate}-${transaction.transactionTime}`}
+        key={`${transaction.transactionDate}-${transaction.transactionTime}-${index}`}
         style={styles.transactionItem}
       >
         <View style={styles.transactionIcon}>
@@ -146,26 +216,13 @@ export default function AccountInquiryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <Header
-        title="계좌 조회 (테스트)"
+        title="계좌 조회"
         left={
           <TouchableOpacity
             style={styles.backButton}
             onPress={() => router.back()}
           >
             <ChevronLeft size={24} color="#333333" />
-          </TouchableOpacity>
-        }
-        right={
-          <TouchableOpacity
-            style={styles.refreshButton}
-            onPress={onRefresh}
-            disabled={refreshing}
-          >
-            <RefreshCw
-              size={24}
-              color="#333333"
-              style={refreshing ? { transform: [{ rotate: '180deg' }] } : {}}
-            />
           </TouchableOpacity>
         }
       />
@@ -181,7 +238,9 @@ export default function AccountInquiryScreen() {
         <View style={styles.accountCard}>
           <View style={styles.accountHeader}>
             <CreditCard size={24} color={Colors.primary} />
-            <Text style={styles.accountTitle}>내 계좌</Text>
+            <Text style={styles.accountTitle}>
+              {accountData.accountHolderName}님의 계좌
+            </Text>
           </View>
 
           <View style={styles.accountInfo}>
@@ -189,32 +248,9 @@ export default function AccountInquiryScreen() {
             <Text style={styles.accountNumber}>
               {accountData.accountNumberMasked}
             </Text>
-            <Text style={styles.accountHolder}>
-              {accountData.accountHolderName}
-            </Text>
-          </View>
-
-          <View style={styles.balanceContainer}>
-            <View style={styles.balanceHeader}>
-              <Text style={styles.balanceLabel}>잔액</Text>
-              <TouchableOpacity
-                onPress={() => setBalanceVisible(!balanceVisible)}
-                style={styles.visibilityButton}
-              >
-                {balanceVisible ? (
-                  <EyeOff size={20} color="#666666" />
-                ) : (
-                  <Eye size={20} color="#666666" />
-                )}
-              </TouchableOpacity>
-            </View>
-
             <Text style={styles.balanceAmount}>
-              {balanceVisible
-                ? `${formatAmount(accountData.balance)}원`
-                : '••••••••원'}
+              {formatAmount(accountData.balance)}원
             </Text>
-
             <Text style={styles.lastUpdated}>
               최종 업데이트: {accountData.lastUpdated}
             </Text>
@@ -249,16 +285,11 @@ export default function AccountInquiryScreen() {
             </View>
           )}
 
-          {!loading && !error && transactions.map(renderTransaction)}
-        </View>
-
-        {/* 테스트 안내 */}
-        <View style={styles.testNotice}>
-          <Text style={styles.testNoticeTitle}>⚠️ 테스트 페이지</Text>
-          <Text style={styles.testNoticeText}>
-            이 페이지는 시연용 테스트 페이지입니다.{'\n'}
-            실제 계좌 정보가 아닌 더미 데이터를 표시합니다.
-          </Text>
+          {!loading &&
+            !error &&
+            transactions.map((transaction, index) =>
+              renderTransaction(transaction, index)
+            )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -271,9 +302,6 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
   },
   backButton: {
-    padding: 8,
-  },
-  refreshButton: {
     padding: 8,
   },
   content: {
@@ -301,7 +329,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
   accountInfo: {
-    marginBottom: 20,
+    marginBottom: 0,
   },
   bankName: {
     fontSize: 16,
@@ -314,32 +342,11 @@ const styles = StyleSheet.create({
     color: '#666666',
     marginBottom: 4,
   },
-  accountHolder: {
-    fontSize: 14,
-    color: '#666666',
-  },
-  balanceContainer: {
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    paddingTop: 16,
-  },
-  balanceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  balanceLabel: {
-    fontSize: 14,
-    color: '#666666',
-  },
-  visibilityButton: {
-    padding: 4,
-  },
   balanceAmount: {
     fontSize: 24,
     fontWeight: '700',
     color: '#333333',
+    marginTop: 12,
     marginBottom: 8,
   },
   lastUpdated: {
@@ -417,25 +424,6 @@ const styles = StyleSheet.create({
   transactionBalance: {
     fontSize: 12,
     color: '#9CA3AF',
-  },
-  testNotice: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 40,
-    borderWidth: 1,
-    borderColor: '#FCD34D',
-  },
-  testNoticeTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#D97706',
-    marginBottom: 8,
-  },
-  testNoticeText: {
-    fontSize: 14,
-    color: '#D97706',
-    lineHeight: 20,
   },
   loadingContainer: {
     padding: 20,

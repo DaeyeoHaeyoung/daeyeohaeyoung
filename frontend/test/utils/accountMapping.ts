@@ -12,7 +12,7 @@ export interface TestAccount {
   role: string;
 }
 
-// 테스트 계정 정보
+// 테스트 계정 정보 (제공된 3개 계좌번호 기준)
 export const TEST_ACCOUNTS: TestAccount[] = [
   {
     userId: 'user@ssafy.co.kr',
@@ -35,7 +35,7 @@ export const TEST_ACCOUNTS: TestAccount[] = [
     userKey: '58b3c9f8-4f57-4e38-98bb-75283d928360',
     accountNo: '0016304022571077',
     bankCode: '001',
-    userName: '테스트사용자3',
+    userName: '길태은',
     role: '회원가입용',
   },
 ];
@@ -58,8 +58,8 @@ export const getUserKeyByAccountNumber = (accountNumber: string): string => {
   console.warn(
     `⚠️ [ACCOUNT MAPPING] 계좌번호 ${accountNumber}에 대한 userKey를 찾을 수 없음, 기본값 사용`
   );
-  // 기본값으로 user22 userKey 사용
-  return '2684d655-d353-4a87-89f2-e0008db2adc9';
+  // 기본값으로 user33 userKey 사용
+  return '58b3c9f8-4f57-4e38-98bb-75283d928360';
 };
 
 /**

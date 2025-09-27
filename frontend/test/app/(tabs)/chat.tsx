@@ -300,7 +300,6 @@ export default function ChatScreen() {
     if (typeof chat.chatRoomId === 'string') {
       markAsRead(chat.chatRoomId);
     }
-
     try {
       // 아이템 정보를 조회하여 실제 소유자 정보 가져오기
       console.log('🔍 [CHAT] 아이템 정보 조회 시작:', chat.itemId);

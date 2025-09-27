@@ -475,7 +475,6 @@ export default function WriteScreen() {
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,

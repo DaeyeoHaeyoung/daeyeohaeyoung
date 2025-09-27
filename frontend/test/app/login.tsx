@@ -20,7 +20,6 @@ import Colors from '@/constants/Theme';
 import Logo from '@/components/Logo';
 import Button from '@/components/Button';
 import AppText from '@/components/AppText';
-import Header from '@/components/Header';
 import Input from '@/components/Input';
 import { useAuth } from '@/stores/authStore';
 import { useUser } from '@/stores/userStore';
@@ -879,7 +878,6 @@ export default function LoginScreen() {
 
   return (
     <View style={styles.container}>
-      <Header title="대여해영" />
       <KeyboardAvoidingView
         style={styles.keyboardAvoidingView}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}

@@ -22,6 +22,7 @@ import {
   requestMicroDeposit,
   verifyMicroDeposit,
 } from '@/api/bankVerification';
+import { getAccountInfo } from '@/utils/accountMapping';
 // 전자서명 키 생성은 홈페이지에서 백그라운드로 처리
 import Colors from '@/constants/Theme';
 import Button from '@/components/Button';
@@ -39,15 +40,16 @@ export default function SignupScreen() {
   const [tempToken, setTempToken] = useState<string | null>(null);
   const totalSteps = 4; // 이메일, 전화번호, 계좌등록, 1원송금인증
 
-  // 회원가입 폼 데이터 (기본값 설정)
+  // 회원가입 폼 데이터 (기본값 설정 - user33 계정)
   const [formData, setFormData] = useState({
-    email: 'user22@ssafy.co.kr',
-    phoneNumber: '',
-    accountNumber: '0017432703013317',
+    email: 'user33@ssafy.co.kr',
+    phoneNumber: '010-5131-3691',
+    accountNumber: '0016304022571077',
     bankCode: '001', // 한국은행
-    accountHolderName: '',
+    accountHolderName: '길태은',
     verificationCode: '123456',
     depositVerificationCode: '', // 4자리 인증코드
+    userKey: '58b3c9f8-4f57-4e38-98bb-75283d928360', // 기본 userKey (user33)
   });
 
   // 은행 목록
@@ -177,6 +179,30 @@ export default function SignupScreen() {
     // 계좌번호 숫자만 허용
     else if (field === 'accountNumber') {
       value = value.replace(/[^0-9]/g, '');
+
+      // 계좌번호가 변경되면 해당하는 userKey 자동 매핑
+      if (value.length >= 10) {
+        // 계좌번호가 충분히 입력되었을 때만 매핑
+        const accountInfo = getAccountInfo(value);
+        if (accountInfo) {
+          console.log('🔑 [ACCOUNT MAPPING] 계좌번호 매핑됨:', {
+            accountNumber: value,
+            userKey: accountInfo.userKey,
+            userName: accountInfo.userName,
+            role: accountInfo.role,
+          });
+
+          setFormData((prev) => ({
+            ...prev,
+            [field]: value,
+            userKey: accountInfo.userKey,
+            accountHolderName: accountInfo.userName, // 예금주명도 자동 설정
+          }));
+          return;
+        } else {
+          console.warn('⚠️ [ACCOUNT MAPPING] 매핑되지 않은 계좌번호:', value);
+        }
+      }
     }
     // 인증코드 4자리 숫자만 허용
     else if (field === 'depositVerificationCode') {
@@ -267,8 +293,29 @@ export default function SignupScreen() {
     }
   };
 
-  // 계좌 조회 페이지로 이동
+  // 계좌 조회 페이지로 이동 (계좌 정보 전달)
   const handleAccountInquiry = () => {
+    // 현재 입력된 계좌 정보를 URL 파라미터로 전달
+    const accountInfo = getAccountInfo(formData.accountNumber);
+    if (accountInfo) {
+      console.log('🔍 [ACCOUNT INQUIRY] 계좌 조회 페이지로 이동:', {
+        accountNumber: formData.accountNumber,
+        userKey: formData.userKey,
+        userName: formData.accountHolderName,
+      });
+
+      // 계좌 정보를 AsyncStorage에 임시 저장하여 계좌조회 페이지에서 사용
+      AsyncStorage.setItem(
+        'current_account_info',
+        JSON.stringify({
+          accountNumber: formData.accountNumber,
+          userKey: formData.userKey,
+          userName: formData.accountHolderName,
+          bankCode: formData.bankCode,
+        })
+      );
+    }
+
     router.push('/account-inquiry');
   };
 
@@ -512,14 +559,21 @@ export default function SignupScreen() {
         throw new Error('temp_token이 없습니다.');
       }
 
-      // API 스펙에 맞는 요청 데이터 (email, phoneNumber만)
+      // API 스펙에 맞는 요청 데이터 (email, phoneNumber, accountNo)
       const requestData = {
         email: formData.email.trim(),
         phoneNumber: formData.phoneNumber.replace(/[^0-9]/g, ''), // 하이픈 제거하고 숫자만
+        accountNo: formData.accountNumber, // 계좌번호 추가
       };
 
       console.log('📡 API 요청 데이터:', requestData);
       console.log('📡 API 요청 URL:', '/v1/users/signup');
+      console.log('📡 계좌번호 확인:', {
+        accountNumber: formData.accountNumber,
+        accountNo: formData.accountNumber,
+        isEmpty: !formData.accountNumber,
+        length: formData.accountNumber?.length,
+      });
 
       // 회원가입 API 호출 (temp_token 헤더 포함)
       const response = await postRequest('/v1/users/signup', requestData, {
@@ -857,13 +911,13 @@ export default function SignupScreen() {
       >
         {/* 단계 정보 */}
         <View style={styles.stepInfoInline}>
-          <Text style={styles.stepNumber}>STEP {currentStep}</Text>
-          <Text style={styles.stepTitleMain}>
+          <AppText style={styles.stepNumber}>STEP {currentStep}</AppText>
+          <AppText style={styles.stepTitleMain}>
             {steps[currentStep - 1].title}
-          </Text>
-          <Text style={styles.stepDescriptionMain}>
+          </AppText>
+          <AppText style={styles.stepDescriptionMain}>
             {steps[currentStep - 1].description}
-          </Text>
+          </AppText>
         </View>
 
         {/* 컨텐츠 */}
@@ -923,12 +977,14 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     color: '#333333',
-    marginBottom: 8,
+    marginBottom: 16,
   },
   stepDescriptionMain: {
     fontSize: 16,
     color: '#666666',
     lineHeight: 24,
+    paddingTop: 2,
+    paddingBottom: 4,
   },
   contentInline: {
     paddingHorizontal: 20,
