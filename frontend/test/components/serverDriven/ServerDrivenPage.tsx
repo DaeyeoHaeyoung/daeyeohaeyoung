@@ -75,6 +75,8 @@ export default function ServerDrivenPage({
             rating: userData.rating || 5.0,
             reviewCount: userData.reviewCount || 0,
             accountNumber: userData.accountNumber || '계좌 미등록',
+            reliabilityTemp:
+              userData.reliabilityTemp || userData.ownerReliabilityTemp || 36.5,
           });
 
           console.log('✅ [SERVER DRIVEN] 사용자 정보 업데이트 완료');
@@ -140,21 +142,6 @@ export default function ServerDrivenPage({
           </View>
         )}
 
-        {/* 디버깅 섹션 (개발 중에만 표시) */}
-        {__DEV__ && (
-          <View style={styles.debugSection}>
-            <Text style={styles.debugTitle}>🔍 서버 드리븐 UI 디버그</Text>
-            <Text style={styles.debugText}>페이지 ID: {config.pageId}</Text>
-            <Text style={styles.debugText}>버전: {config.version}</Text>
-            <Text style={styles.debugText}>
-              컴포넌트 수: {config.components.length}
-            </Text>
-            <Text style={styles.debugText}>
-              컴포넌트: {config.components.map((c) => c.type).join(', ')}
-            </Text>
-          </View>
-        )}
-
         {/* 서버 드리븐 컴포넌트 렌더링 */}
         <ServerDrivenRenderer
           components={config.components}
@@ -204,25 +191,5 @@ const styles = StyleSheet.create({
   },
   retryButton: {
     backgroundColor: Colors.primary,
-  },
-  debugSection: {
-    backgroundColor: '#F8F9FA',
-    margin: 16,
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E9ECEF',
-  },
-  debugTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#495057',
-    marginBottom: 8,
-  },
-  debugText: {
-    fontSize: 12,
-    color: '#6C757D',
-    fontFamily: 'monospace',
-    marginBottom: 4,
   },
 });

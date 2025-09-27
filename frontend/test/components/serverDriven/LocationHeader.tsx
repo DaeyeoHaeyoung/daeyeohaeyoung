@@ -59,7 +59,12 @@ export default function LocationHeader({
 
       if (addresses.length > 0) {
         const address = addresses[0];
-        const locationText = [address.city, address.district, address.street]
+        const locationText = [
+          address.city,
+          address.district,
+          address.subregion,
+          address.street,
+        ]
           .filter(Boolean)
           .join(' ');
 

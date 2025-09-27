@@ -8,6 +8,10 @@ import {
   CircleHelp as HelpCircle,
   ChevronRight,
   LogOut,
+  Package,
+  Calendar,
+  Search,
+  Trash2,
 } from 'lucide-react-native';
 import AppText from '@/components/AppText';
 import { useAuth } from '@/stores/authStore';
@@ -23,6 +27,14 @@ const iconMap = {
   Settings: Settings,
   HelpCircle: HelpCircle,
   LogOut: LogOut,
+  package: Package,
+  calendar: Calendar,
+  'credit-card': CreditCard,
+  search: Search,
+  settings: Settings,
+  'help-circle': HelpCircle,
+  'log-out': LogOut,
+  'trash-2': Trash2,
 };
 
 export default function MenuList({

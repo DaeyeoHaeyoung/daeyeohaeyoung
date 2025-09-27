@@ -60,7 +60,6 @@ export default function LocationPicker({
       });
 
       // 주소로 변환
-      console.log('🏠 [LOCATION PICKER] 주소 변환 시작');
       const addresses = await Location.reverseGeocodeAsync({
         latitude: currentLocation.coords.latitude,
         longitude: currentLocation.coords.longitude,
@@ -72,19 +71,18 @@ export default function LocationPicker({
 
         if (addr.city) addressParts.push(addr.city);
         if (addr.district) addressParts.push(addr.district);
+        if (addr.subregion) addressParts.push(addr.subregion); // 동/읍/면 정보
         if (addr.street) addressParts.push(addr.street);
 
         const formattedAddress =
           addressParts.length > 0 ? addressParts.join(' ') : '주소 정보 없음';
 
-        console.log('🏠 [LOCATION PICKER] 주소 변환 완료:', formattedAddress);
         setAddress(formattedAddress);
       } else {
-        console.log('⚠️ [LOCATION PICKER] 주소 변환 실패');
         setAddress('주소 정보를 가져올 수 없습니다');
       }
     } catch (error) {
-      console.error('❌ [LOCATION PICKER] 위치 정보 가져오기 실패:', error);
+      console.error('위치 정보 가져오기 실패:', error);
       setAddress('위치 정보를 가져올 수 없습니다');
     } finally {
       setIsLoadingLocation(false);

@@ -54,7 +54,6 @@ export default function KeyGenerationStatus({
       }
 
       if (!autoGenerate) {
-        console.log('🔑 [CRYPTO] 자동 생성 비활성화됨');
         setKeyStatus('error');
         return;
       }

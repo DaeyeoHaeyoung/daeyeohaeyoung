@@ -1,20 +1,31 @@
 import { useState, useEffect } from 'react';
 import { PageConfig } from '@/components/serverDriven/types';
-import profileConfig from '@/data/serverDriven/profileConfig.json';
-import writeConfig from '@/data/serverDriven/writeConfig.json';
-import chatConfig from '@/data/serverDriven/chatConfig.json';
-import homeConfig from '@/data/serverDriven/homeConfig.json';
 
-// 설정 파일 매핑
-const configMap: Record<string, PageConfig> = {
-  profile: profileConfig,
-  write: writeConfig,
-  chat: chatConfig,
-  home: homeConfig,
-  // 나중에 다른 탭들 추가
-  // home: homeConfig,
-  // chat: chatConfig,
-  // menu: menuConfig,
+// 동적 import를 사용하여 JSON 파일 로드
+const loadConfig = async (pageId: string): Promise<PageConfig> => {
+  try {
+    let config;
+    switch (pageId) {
+      case 'profile':
+        config = await import('@/data/serverDriven/profileConfig.json');
+        break;
+      case 'write':
+        config = await import('@/data/serverDriven/writeConfig.json');
+        break;
+      case 'chat':
+        config = await import('@/data/serverDriven/chatConfig.json');
+        break;
+      case 'home':
+        config = await import('@/data/serverDriven/homeConfig.json');
+        break;
+      default:
+        throw new Error(`Configuration for page '${pageId}' not found`);
+    }
+    return config.default;
+  } catch (error) {
+    console.error(`Failed to load config for ${pageId}:`, error);
+    throw error;
+  }
 };
 
 export function useServerDrivenConfig(pageId: string) {
@@ -23,18 +34,12 @@ export function useServerDrivenConfig(pageId: string) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const loadConfig = () => {
+    const loadConfigData = async () => {
       try {
         setLoading(true);
         setError(null);
 
-        // 정적 import된 설정에서 로드
-        const pageConfig = configMap[pageId];
-
-        if (!pageConfig) {
-          throw new Error(`Configuration for page '${pageId}' not found`);
-        }
-
+        const pageConfig = await loadConfig(pageId);
         setConfig(pageConfig);
       } catch (err) {
         console.error(`Failed to load config for ${pageId}:`, err);
@@ -44,7 +49,7 @@ export function useServerDrivenConfig(pageId: string) {
       }
     };
 
-    loadConfig();
+    loadConfigData();
   }, [pageId]);
 
   return { config, loading, error };

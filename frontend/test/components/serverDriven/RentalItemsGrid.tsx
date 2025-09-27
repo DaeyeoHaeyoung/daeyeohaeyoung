@@ -90,15 +90,9 @@ export default function RentalItemsGrid({
       }
 
       const cursorId = reset ? undefined : lastCursorId;
-      console.log('🏠 [HOME] 아이템 목록 로딩:', { cursorId, pageSize, reset });
 
       const response = await getItems(cursorId, pageSize);
       const itemsData = response || [];
-
-      console.log('🏠 [HOME] API 응답:', {
-        itemCount: itemsData.length,
-        hasMore: itemsData.length === pageSize,
-      });
 
       // ItemResponse를 RentalPostCardData로 변환 (위치 정보 포함)
       const transformedItems: RentalPostCardData[] = await Promise.all(
@@ -119,6 +113,7 @@ export default function RentalItemsGrid({
                 // 시/구/동 정보로 간단한 주소 구성
                 if (addr.city) addressParts.push(addr.city);
                 if (addr.district) addressParts.push(addr.district);
+                if (addr.subregion) addressParts.push(addr.subregion); // 동/읍/면 정보
                 if (addr.street) addressParts.push(addr.street);
 
                 locationAddress =
@@ -241,7 +236,6 @@ export default function RentalItemsGrid({
           (error.message || '네트워크 연결을 확인해주세요.')
       );
     } finally {
-      console.log('🏠 [HOME] 아이템 목록 로딩 완료 - 상태 초기화');
       setIsLoading(false);
       setRefreshing(false);
     }
@@ -271,8 +265,6 @@ export default function RentalItemsGrid({
   };
 
   const handleItemPress = (item: RentalPostCardData) => {
-    console.log('🏠 [HOME] 아이템 선택:', item.id);
-
     if (onItemPress) {
       onItemPress(item);
     }

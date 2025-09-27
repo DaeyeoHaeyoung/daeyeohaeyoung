@@ -234,23 +234,13 @@ export default function ChatRoomList({
 
       if (showRefreshing) {
         setRefreshing(true);
-        console.log('💬 [CHAT] 새로고침 상태 설정: true');
       } else {
         setIsLoading(true);
-        console.log('💬 [CHAT] 로딩 상태 설정: true');
       }
 
       // 실제 API 호출 시도
-      console.log('🌐 [CHAT] API 호출 시도: /v1/items/chat/rooms');
-      console.log('🔑 [CHAT] 현재 사용자 ID:', currentUser?.id);
 
       const chatRoomsData = await getAllUserChatRooms();
-      console.log('✅ [CHAT] API 응답 성공:', chatRoomsData);
-      console.log(
-        '📊 [CHAT] 응답 타입:',
-        typeof chatRoomsData,
-        Array.isArray(chatRoomsData) ? '(배열)' : '(비배열)'
-      );
 
       if (chatRoomsData && Array.isArray(chatRoomsData)) {
         // 최신순으로 정렬 (lastMessageTime 기준)
@@ -331,7 +321,6 @@ export default function ChatRoomList({
         );
       }
     } finally {
-      console.log('💬 [CHAT] 로딩 완료 - 상태 초기화');
       setIsLoading(false);
       setRefreshing(false);
     }
@@ -344,7 +333,6 @@ export default function ChatRoomList({
   // 탭이 포커스될 때마다 채팅방 목록 새로고침
   useFocusEffect(
     useCallback(() => {
-      console.log('💬 [CHAT] 채팅 탭 포커스됨 - 채팅방 목록 새로고침');
       loadChatRooms();
     }, [])
   );
@@ -481,7 +469,6 @@ export default function ChatRoomList({
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => {
-                console.log('💬 [CHAT] 새로고침 트리거됨! (빈 상태)');
                 loadChatRooms(true);
               }}
             />
@@ -514,7 +501,6 @@ export default function ChatRoomList({
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => {
-              console.log('💬 [CHAT] 새로고침 트리거됨! (메인 리스트)');
               loadChatRooms(true);
             }}
           />
