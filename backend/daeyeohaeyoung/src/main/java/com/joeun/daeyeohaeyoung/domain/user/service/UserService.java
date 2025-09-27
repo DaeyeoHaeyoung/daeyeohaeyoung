@@ -75,15 +75,16 @@ public class UserService {
             .user(user)
             .build();
 
+        user = userRepository.save(user);
+        userOAuthRepository.save(userOAuth);
+        userReliabilityService.ensureCreated(user.getId());
+
         // userBankAccount 행 생성
         UserBankAccount userAccount = UserBankAccount.builder()
             .userId(user.getId())
             .accountNo(request.accountNo())
             .build();
 
-        user = userRepository.save(user);
-        userOAuthRepository.save(userOAuth);
-        userReliabilityService.ensureCreated(user.getId());
         userBankAccountRepository.save(userAccount);
 
         return user.getId();
