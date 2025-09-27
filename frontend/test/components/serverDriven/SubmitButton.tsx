@@ -100,7 +100,7 @@ export default function SubmitButton({
               ),
               maxRentalDays: parseInt(formData.maxRentalDays),
               imageKey,
-              location: formData.location,
+              location: formData.location!,
             });
 
             const successMessage =

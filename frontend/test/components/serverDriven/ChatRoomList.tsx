@@ -19,6 +19,7 @@ import { useRouter } from 'expo-router';
 import { useImageUrl } from '@/hooks/useImageUrl';
 import { getAllUserChatRooms, deleteChatRoom } from '@/api/chatApi';
 import { getItem } from '@/api/itemApi';
+import { getRenterRentals, getSellerInventory } from '@/api/rental';
 
 const Text = AppText;
 
@@ -33,6 +34,9 @@ interface ChatRoomResponse {
   otherUserId: number;
   otherUserName: string;
   unreadCount: number;
+  itemStatus?: 'AVAILABLE' | 'RENTED' | 'HIDDEN' | 'DELETED';
+  rentalStatus?: 'none' | 'active' | 'returned';
+  rentalId?: number | null;
 }
 
 interface ChatRoomListProps {
@@ -169,9 +173,26 @@ function SwipeableChatItem({
 
             <View style={styles.chatContent}>
               <View style={styles.chatHeader}>
-                <Text variant="body" weight="semibold" style={styles.userName}>
-                  {chat.otherUserName}
-                </Text>
+                <View style={styles.chatHeaderLeft}>
+                  <Text
+                    variant="body"
+                    weight="semibold"
+                    style={styles.userName}
+                  >
+                    {chat.otherUserName}
+                  </Text>
+                  {chat.rentalStatus === 'active' && (
+                    <View style={styles.statusTag}>
+                      <Text
+                        variant="caption"
+                        color="inverse"
+                        style={styles.statusText}
+                      >
+                        대여중
+                      </Text>
+                    </View>
+                  )}
+                </View>
                 <Text
                   variant="caption"
                   color="tertiary"
@@ -250,10 +271,104 @@ export default function ChatRoomList({
           return timeB - timeA; // 내림차순 (최신순)
         });
 
-        setChatRooms(sortedChatRooms);
+        // 각 채팅방의 렌탈 상태 조회
+        console.log('🔍 [CHAT] 렌탈 상태 조회 시작...');
+        const chatRoomsWithRentalStatus = await Promise.all(
+          sortedChatRooms.map(async (chat) => {
+            try {
+              // 아이템 정보 조회
+              const itemData = await getItem(chat.itemId);
+
+              // 렌탈 상태 조회 (사용자 역할에 따라)
+              let rentalStatus: 'none' | 'active' | 'returned' = 'none';
+              let rentalId: number | null = null;
+
+              try {
+                if (currentUser.id === itemData.ownerId) {
+                  // 판매자인 경우 - 판매 이력에서 ACTIVE 상태 찾기
+                  const sellerData = await getSellerInventory();
+                  const activeRental = sellerData.data?.find(
+                    (rental: any) =>
+                      rental.itemId === chat.itemId &&
+                      rental.status === 'ACTIVE'
+                  );
+
+                  if (activeRental) {
+                    rentalStatus = 'active';
+                    rentalId = activeRental.rentalId;
+                    console.log(
+                      `✅ [CHAT] 판매자 ACTIVE 렌탈 발견 (채팅방 ${chat.chatRoomId}):`,
+                      activeRental
+                    );
+                  }
+                } else {
+                  // 대여자인 경우 - 대여 이력에서 ACTIVE 상태 찾기
+                  const renterData = await getRenterRentals();
+                  const activeRental = renterData.data?.find(
+                    (rental: any) =>
+                      rental.itemId === chat.itemId &&
+                      rental.status === 'ACTIVE'
+                  );
+
+                  if (activeRental) {
+                    rentalStatus = 'active';
+                    rentalId = activeRental.rentalId;
+                    console.log(
+                      `✅ [CHAT] 대여자 ACTIVE 렌탈 발견 (채팅방 ${chat.chatRoomId}):`,
+                      activeRental
+                    );
+                  }
+                }
+              } catch (rentalError) {
+                console.warn(
+                  `⚠️ [CHAT] 렌탈 상태 조회 실패 (채팅방 ${chat.chatRoomId}):`,
+                  rentalError
+                );
+              }
+
+              return {
+                ...chat,
+                itemStatus: itemData.status as
+                  | 'AVAILABLE'
+                  | 'RENTED'
+                  | 'HIDDEN'
+                  | 'DELETED',
+                rentalStatus,
+                rentalId,
+              };
+            } catch (itemError) {
+              console.warn(
+                `⚠️ [CHAT] 아이템 정보 조회 실패 (채팅방 ${chat.chatRoomId}):`,
+                itemError
+              );
+              return {
+                ...chat,
+                itemStatus: 'AVAILABLE' as
+                  | 'AVAILABLE'
+                  | 'RENTED'
+                  | 'HIDDEN'
+                  | 'DELETED',
+                rentalStatus: 'none' as 'none' | 'active' | 'returned',
+                rentalId: null,
+              };
+            }
+          })
+        );
+
+        console.log(
+          '✅ [CHAT] 렌탈 상태 조회 완료:',
+          chatRoomsWithRentalStatus.map((chat) => ({
+            chatRoomId: chat.chatRoomId,
+            itemStatus: chat.itemStatus,
+            rentalStatus: chat.rentalStatus,
+            rentalId: chat.rentalId,
+          }))
+        );
+
+        setChatRooms(chatRoomsWithRentalStatus);
         console.log(
           '✅ [CHAT] 채팅방 목록 조회 성공:',
-          sortedChatRooms.length,
+          chatRoomsWithRentalStatus.length,
           '개 (최신순 정렬)'
         );
       } else {
@@ -305,7 +420,7 @@ export default function ChatRoomList({
             otherUserName: '실험용쥐',
             itemImageUrl:
               'uploads/2025/09/25/4/c047a03779fd4c9182f7c4915a3b5820.jpeg',
-            opponentProfileImageUrl: null,
+            opponentProfileImageUrl: undefined,
             lastMessageTime: new Date(Date.now() - 3600000).toISOString(),
             unreadCount: 0,
           },
@@ -339,29 +454,28 @@ export default function ChatRoomList({
 
   const handleRoomPress = async (chat: ChatRoomResponse) => {
     try {
-      // 아이템 정보를 조회하여 실제 소유자 정보 가져오기
-      console.log('🔍 [CHAT] 아이템 정보 조회 시작:', chat.itemId);
-      const itemData = await getItem(chat.itemId);
-      console.log('✅ [CHAT] 아이템 정보 조회 성공:', {
-        itemId: itemData.id,
-        ownerId: itemData.ownerId,
-        ownerName: itemData.ownerName,
-        title: itemData.title,
+      // 이미 조회된 렌탈 상태 사용
+      console.log('🚀 [CHAT] 채팅방으로 이동 - 렌탈 상태 전달:', {
+        itemId: chat.itemId,
+        itemStatus: chat.itemStatus,
+        rentalStatus: chat.rentalStatus,
+        rentalId: chat.rentalId,
+        chatRoomId: chat.chatRoomId,
       });
 
       const roomData = {
         chatRoomId: chat.chatRoomId,
-        itemTitle: itemData.title,
+        itemTitle: chat.chatRoomName,
         itemImage: chat.itemImageUrl || '',
         otherUser: {
           id: chat.otherUserId,
           name: chat.otherUserName,
         },
         user: currentUser,
-        // 실제 아이템 소유자 정보
-        ownerId: itemData.ownerId,
-        ownerName: itemData.ownerName,
-        ownerAvatar: chat.opponentProfileImageUrl || '',
+        // 렌탈 상태 정보 (이미 조회됨)
+        itemStatus: chat.itemStatus,
+        rentalStatus: chat.rentalStatus,
+        rentalId: chat.rentalId,
       };
 
       if (onRoomPress) {
@@ -373,11 +487,14 @@ export default function ChatRoomList({
           params: {
             id: chat.chatRoomId.toString(),
             postId: chat.itemId.toString(),
-            ownerId: itemData.ownerId.toString(),
-            ownerName: itemData.ownerName,
+            ownerId: chat.otherUserId.toString(),
+            ownerName: chat.otherUserName,
             ownerAvatar: chat.opponentProfileImageUrl || '',
-            itemTitle: itemData.title,
+            itemTitle: chat.chatRoomName,
             itemImage: chat.itemImageUrl || '',
+            itemStatus: chat.itemStatus,
+            rentalStatus: chat.rentalStatus,
+            rentalId: chat.rentalId?.toString() || '',
           },
         });
       }
@@ -661,5 +778,21 @@ const styles = StyleSheet.create({
   },
   chatItemContainer: {
     backgroundColor: '#FFFFFF',
+  },
+  chatHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  statusTag: {
+    backgroundColor: '#EF4444',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
+  statusText: {
+    fontSize: 10,
+    fontWeight: '600',
   },
 });

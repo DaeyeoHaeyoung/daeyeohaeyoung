@@ -68,7 +68,7 @@ interface RentalQRData {
   rentalFee: string;
   returnDate: string;
   lateFee: string;
-  renterName: string;
+  borrowerName: string; // 빌리는 사람
 }
 
 export default function QRPaymentScreen() {
@@ -77,8 +77,8 @@ export default function QRPaymentScreen() {
   const router = useRouter();
   const { currentUser } = useUser();
 
-  // 판매자인지 구매자인지 구분 (실제로는 사용자 정보로 판단)
-  const [userRole, setUserRole] = useState<'seller' | 'buyer'>('seller');
+  // 빌려주는 사람인지 빌리는 사람인지 구분 (실제로는 사용자 정보로 판단)
+  const [userRole, setUserRole] = useState<'lender' | 'borrower'>('lender');
   const [step, setStep] = useState<
     | 'signature'
     | 'qr-generate'
@@ -103,11 +103,11 @@ export default function QRPaymentScreen() {
     itemId: (postId as string) || '1',
     itemTitle: (itemTitle as string) || '물품명을 불러오는 중...',
     itemImage: (itemImage as string) || '',
-    ownerName: (ownerName as string) || currentUser.name || '판매자',
+    ownerName: (ownerName as string) || currentUser.name || '빌려주는 사람',
     rentalFee: '', // 아이템 정보에서 자동 설정
     returnDate: '', // 사용자가 선택해야 함
     lateFee: '', // 아이템 정보에서 자동 설정
-    renterName: '', // 대여자는 QR 스캔 후 결정
+    borrowerName: '', // 빌리는 사람은 QR 스캔 후 결정
   });
 
   const [itemDetails, setItemDetails] = useState<ItemResponse | null>(null);
@@ -231,6 +231,14 @@ export default function QRPaymentScreen() {
     fetchItemDetails();
   }, [postId]);
 
+  // step이 qr-display가 아닐 때 타이머 정리
+  useEffect(() => {
+    if (step !== 'qr-display' && tokenExpiry > 0) {
+      // qr-display 단계가 아니면 타이머를 정리하고 만료 시간을 0으로 설정
+      setTokenExpiry(0);
+    }
+  }, [step]);
+
   // QR 자동 생성 useEffect (컴포넌트 최상위 레벨에 배치)
   React.useEffect(() => {
     if (
@@ -312,7 +320,7 @@ export default function QRPaymentScreen() {
       let signatureImageKey = '';
       if (signatureSvg) {
         try {
-          console.log('📤 [QR-PAYMENT] 판매자 서명 이미지 업로드 시작');
+          console.log('📤 [QR-PAYMENT] 빌려주는 사람 서명 이미지 업로드 시작');
 
           // Presigned URL 발급
           const filename = `signature_${Date.now()}.png`;
@@ -348,7 +356,7 @@ export default function QRPaymentScreen() {
         dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
         lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
         damageCompAmount: itemDetails?.damageCompAmount || 300000, // 기본값
-        sellerId: currentUser.id,
+        sellerId: currentUser.id, // 백엔드 API 호환성을 위해 유지
         imageKey: signatureImageKey,
       };
 
@@ -543,21 +551,6 @@ export default function QRPaymentScreen() {
     }
   };
 
-  // 2단계: QR 스캔 (구매자)
-  const handleQRScan = () => {
-    // QR 스캔 시뮬레이션 - 구매자용 페이지로 이동
-    router.push({
-      pathname: '/qr-rental',
-      params: {
-        postId: rentalData.itemId,
-        itemTitle: rentalData.itemTitle,
-        itemImage: rentalData.itemImage,
-        ownerName: rentalData.ownerName,
-        chatRoomId: chatRoomId,
-      },
-    });
-  };
-
   // 1단계: 전자서명 완료
   const handleSignature = async (signature: string) => {
     try {
@@ -588,7 +581,9 @@ export default function QRPaymentScreen() {
         return;
       }
 
-      console.log('✅ [QR-PAYMENT] 판매자 서명 완료 - QR 생성 단계로 이동');
+      console.log(
+        '✅ [QR-PAYMENT] 빌려주는 사람 서명 완료 - QR 생성 단계로 이동'
+      );
 
       // QR 생성 단계로 이동 (generateQR에서 계약 초안 작성 + QR 발급 수행)
       setTimeout(() => {
@@ -619,7 +614,7 @@ export default function QRPaymentScreen() {
       >
         <Text style={styles.stepTitle}>QR 코드 생성 완료</Text>
         <Text style={styles.stepSubtitle}>
-          대여자가 이 QR 코드를 스캔하면 대여가 시작됩니다
+          빌리는 사람이 이 QR 코드를 스캔하면 대여가 시작됩니다
         </Text>
 
         <View style={styles.qrContainer}>
@@ -637,7 +632,7 @@ export default function QRPaymentScreen() {
             ) : qrToken ? (
               <>
                 <QRCode
-                  value={qrToken}
+                  value={qrUrl}
                   size={200}
                   color={Colors.primary}
                   backgroundColor="white"
@@ -645,7 +640,6 @@ export default function QRPaymentScreen() {
                   logoMargin={2}
                   logoBackgroundColor="transparent"
                 />
-                <Text style={styles.qrToken}>Token: {qrToken.slice(-8)}</Text>
               </>
             ) : (
               <>
@@ -681,7 +675,17 @@ export default function QRPaymentScreen() {
               fullWidth
             />
           </View>
-        ) : (
+        ) : null}
+
+        <View style={styles.qrInstructions}>
+          <Text style={styles.instructionsTitle}>📱 QR 코드 사용법</Text>
+          <Text style={styles.instructionsText}>
+            • 빌리는 사람이 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}•
+            QR 코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
+          </Text>
+        </View>
+
+        {!qrGenerationFailed && (
           <Button
             title="계약 완료"
             onPress={() => setStep('contract-complete')}
@@ -693,24 +697,6 @@ export default function QRPaymentScreen() {
             style={styles.completeButton}
           />
         )}
-
-        <View style={styles.buttonGroup}>
-          <Button
-            title="QR 스캔 시뮬레이션"
-            onPress={handleQRScan}
-            variant="secondary"
-            size="medium"
-            fullWidth
-          />
-        </View>
-
-        <View style={styles.qrInstructions}>
-          <Text style={styles.instructionsTitle}>📱 QR 코드 사용법</Text>
-          <Text style={styles.instructionsText}>
-            • 대여자가 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
-            코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
-          </Text>
-        </View>
       </ScrollView>
     );
   };
@@ -723,7 +709,7 @@ export default function QRPaymentScreen() {
     >
       <Text style={styles.stepTitle}>QR 코드 생성 완료</Text>
       <Text style={styles.stepSubtitle}>
-        대여자가 이 QR 코드를 스캔하면 대여가 시작됩니다
+        빌리는 사람이 이 QR 코드를 스캔하면 대여가 시작됩니다
       </Text>
 
       <View style={styles.qrContainer}>
@@ -767,19 +753,12 @@ export default function QRPaymentScreen() {
           size="medium"
           style={styles.halfButton}
         />
-        <Button
-          title="QR 스캔 시뮬레이션"
-          onPress={handleQRScan}
-          variant="primary"
-          size="medium"
-          style={styles.halfButton}
-        />
       </View>
 
       <View style={styles.qrInstructions}>
         <Text style={styles.instructionsTitle}>📱 QR 코드 사용법</Text>
         <Text style={styles.instructionsText}>
-          • 대여자가 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
+          • 빌리는 사람이 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
           코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
         </Text>
       </View>
@@ -843,7 +822,8 @@ export default function QRPaymentScreen() {
                       rentalData.itemTitle}
                   </Text>
                   <Text style={styles.itemOwner}>
-                    판매자: {itemDetails?.ownerName || rentalData.ownerName}
+                    빌려주는 사람:{' '}
+                    {itemDetails?.ownerName || rentalData.ownerName}
                   </Text>
                   {itemDetails && (
                     <>
@@ -959,7 +939,8 @@ export default function QRPaymentScreen() {
             <Text style={styles.agreementTitle}>📌 대여 약관 및 조건</Text>
             <Text style={styles.agreementText}>
               1. 대여료 및 결제{'\n'}• 대여료는 안전거래 시스템을 통해
-              홀딩됩니다{'\n'}• 반납 완료 확인 후 대여자에게 자동 정산됩니다
+              홀딩됩니다{'\n'}• 반납 완료 확인 후 빌려주는 사람에게 자동
+              정산됩니다
               {'\n'}• 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
               2. 반납 및 연체{'\n'}• 약속된 반납일까지 반드시 반납해야 합니다
               {'\n'}• 반납 지연 시 일일{' '}
@@ -1071,7 +1052,7 @@ export default function QRPaymentScreen() {
           mode="date"
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
           onChange={handleDateChange}
-          minimumDate={new Date()} // 오늘 이후만 선택 가능
+          minimumDate={new Date(Date.now() + 24 * 60 * 60 * 1000)} // 다음날부터 선택 가능
           maximumDate={new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)} // 30일 후까지
         />
       )}
@@ -1088,42 +1069,52 @@ export default function QRPaymentScreen() {
         <View style={styles.successIcon}>
           <Check size={40} color="white" />
         </View>
-        <Text style={styles.successTitle}>계약 체결 완료!</Text>
+        <Text style={styles.successTitle}>대여 계약 체결 완료!</Text>
         <Text style={styles.successSubtitle}>
-          QR 코드가 생성되어 대여 계약이 성공적으로 체결되었습니다
+          QR 코드가 생성되어 빌리는 사람이 스캔할 준비가 되었습니다
         </Text>
       </View>
 
       <View style={styles.completeSummary}>
-        <Text style={styles.summaryTitle}>✅ 계약 정보</Text>
+        <Text style={styles.summaryTitle}>✅ 체결된 계약 정보</Text>
         <View style={styles.summaryDetails}>
           <Text style={styles.summaryItem}>물건: {rentalData.itemTitle}</Text>
           <Text style={styles.summaryItem}>
-            반납일:{' '}
-            {rentalData.returnDate ? formatDate(selectedDate) : '미선택'}
+            빌려주는 사람: {rentalData.ownerName}
           </Text>
-          <Text style={styles.summaryItem}>총 대여료: 15,000원/일</Text>
+          <Text style={styles.summaryItem}>
+            반납 예정일:{' '}
+            {rentalData.returnDate
+              ? formatDate(new Date(rentalData.returnDate))
+              : '미선택'}
+          </Text>
+          <Text style={styles.summaryItem}>
+            일일 대여료: {rentalData.rentalFee || '미설정'}
+          </Text>
+          <Text style={styles.summaryItem}>
+            연체료: {rentalData.lateFee || '미설정'}
+          </Text>
+          {itemDetails?.damageCompAmount && (
+            <Text style={styles.summaryItem}>
+              파손 보상금: {itemDetails.damageCompAmount.toLocaleString()}원
+            </Text>
+          )}
         </View>
 
         <View style={styles.paymentInfo}>
           <Text style={styles.paymentTitle}>💳 안전거래 홀딩</Text>
           <Text style={styles.paymentText}>
-            • 대여료가 안전거래로 홀딩되었습니다
-          </Text>
-          <Text style={styles.paymentText}>• 반납 완료 시 자동 정산됩니다</Text>
-          <Text style={styles.paymentText}>
-            • 연체료는 반납 시 추가 정산됩니다
+            • 대여료가 안전거래로 홀딩되었습니다{'\n'}• 반납 완료 시 자동
+            정산됩니다{'\n'}• 연체료는 반납 시 추가 정산됩니다
           </Text>
         </View>
       </View>
 
       <Button
-        title="완료"
+        title="닫기"
         onPress={handleComplete}
         variant="primary"
         size="large"
-        icon={Check}
-        iconSize={20}
         fullWidth
       />
     </ScrollView>
@@ -1735,5 +1726,25 @@ const styles = StyleSheet.create({
   placeholderText: {
     color: '#9CA3AF',
     fontStyle: 'italic',
+  },
+  qrInfo: {
+    backgroundColor: '#F0F9FF',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    marginTop: 16,
+  },
+  qrInfoTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0369A1',
+    marginBottom: 8,
+  },
+  qrInfoText: {
+    fontSize: 12,
+    color: '#0284C7',
+    lineHeight: 18,
+    marginBottom: 4,
   },
 });

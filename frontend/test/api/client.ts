@@ -163,7 +163,11 @@ api.interceptors.response.use(
     const { response } = error;
     const originalRequest = error.config;
 
-    if (response?.status === 401 && !originalRequest._retry) {
+    // 401 또는 500 에러 시 토큰 갱신 시도 (한 번만)
+    if (
+      (response?.status === 401 || response?.status === 500) &&
+      !originalRequest._retry
+    ) {
       if (
         originalRequest.url?.includes('/auth/refresh') ||
         originalRequest.url?.includes('/auth/logout')
@@ -221,15 +225,14 @@ api.interceptors.response.use(
       } catch (err) {
         processQueue(err);
 
+        // 토큰 갱신 실패 시 로그아웃 처리
         try {
-          useAuthStore.getState().logout();
-        } catch {
-          // logout 에러는 무시
+          console.log('🔄 [TOKEN REFRESH] 토큰 갱신 실패 - 로그아웃 처리');
+          await useAuthStore.getState().logout();
+        } catch (logoutError) {
+          console.warn('⚠️ [TOKEN REFRESH] 로그아웃 처리 실패:', logoutError);
         }
 
-        // React Native에서는 라우터를 사용하여 로그인 페이지로 이동
-        // 이 부분은 실제 사용하는 라우터에 맞게 수정 필요
-        // 예: router.replace('/login');
         return Promise.reject(err);
       } finally {
         isRefreshing = false;

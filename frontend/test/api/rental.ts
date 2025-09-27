@@ -33,6 +33,24 @@ export const scanPickupQR = async (data: {
   return postRequest('/rentals/pickup/scan', data);
 };
 
+// 반납 관련 API
+export const issueReturnQR = async (data: { itemId: number }) => {
+  return postRequest('/api/qr/return', data);
+};
+
+export const scanReturnQR = async (data: { token: string }) => {
+  return postRequest('/api/return/return/scan', data);
+};
+
+// 렌탈 상태 조회 API들
+export const getRenterRentals = async () => {
+  return getRequest('/rentals/renter/rentals');
+};
+
+export const getSellerInventory = async () => {
+  return getRequest('/rentals/seller/inventory');
+};
+
 // 계약 관련 API - 전자서명 포함
 export const draftContract = async (data: {
   itemId: number;

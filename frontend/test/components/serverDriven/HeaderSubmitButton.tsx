@@ -109,7 +109,7 @@ export default function HeaderSubmitButton({
                 ),
                 maxRentalDays: parseInt(formData.maxRentalDays),
                 imageKey,
-                location: formData.location,
+                location: formData.location!,
               });
             } else {
               // 생성 모드
@@ -128,7 +128,7 @@ export default function HeaderSubmitButton({
                 ),
                 maxRentalDays: parseInt(formData.maxRentalDays),
                 imageKey,
-                location: formData.location,
+                location: formData.location!,
               });
             }
 

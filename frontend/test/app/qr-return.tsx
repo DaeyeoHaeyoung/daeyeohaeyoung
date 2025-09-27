@@ -288,8 +288,19 @@ export default function QRReturnScreen() {
 
   // 완료
   const handleComplete = () => {
-    // 메인 페이지(홈 탭)로 이동
-    router.push('/(tabs)');
+    // 채팅방으로 돌아가기 (반납 완료 상태 업데이트를 위해)
+    if (chatRoomId) {
+      router.push({
+        pathname: '/chat-room/[id]',
+        params: {
+          id: chatRoomId,
+          rentalStatus: 'returned', // 반납 완료 상태로 전달
+        },
+      });
+    } else {
+      // 채팅방 ID가 없으면 메인 페이지로 이동
+      router.push('/(tabs)');
+    }
   };
 
   // QR 생성 조건 입력 단계 (구매자)

@@ -58,7 +58,7 @@ export default function FloatingActionButton({
       case 'bottom-left':
         return { bottom, left: horizontal };
       case 'bottom-center':
-        return { bottom, alignSelf: 'center' };
+        return { bottom, alignSelf: 'center' as const };
       default:
         return { bottom, right: horizontal };
     }

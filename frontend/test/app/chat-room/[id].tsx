@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import { Send, QrCode, Camera } from 'lucide-react-native';
+import { Send, QrCode } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
 import { useAuth } from '@/stores/authStore';
 import { ComponentColors } from '@/constants/Theme';
@@ -28,6 +28,7 @@ import {
   ChatRoomResponse,
   MessageType,
 } from '@/api/chatApi';
+import { issueReturnQR, scanReturnQR } from '@/api/rental';
 import { useWebSocket } from '@/hooks/useWebSocket';
 
 const Text = AppText;
@@ -318,8 +319,18 @@ const CHAT_ROOM_DATA: { [key: string]: ChatRoomData } = {
 
 export default function ChatRoomScreen() {
   const params = useLocalSearchParams();
-  const { id, postId, ownerId, ownerName, ownerAvatar, itemTitle, itemImage } =
-    params;
+  const {
+    id,
+    postId,
+    ownerId,
+    ownerName,
+    ownerAvatar,
+    itemTitle,
+    itemImage,
+    rentalStatus: urlRentalStatus,
+    rentalId: urlRentalId,
+    itemStatus: urlItemStatus,
+  } = params;
   const router = useRouter();
   const { currentUser } = useUser();
 
@@ -361,6 +372,30 @@ export default function ChatRoomScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showQRScanner, setShowQRScanner] = useState(false);
+  const [rentalStatus, setRentalStatus] = useState<
+    'none' | 'active' | 'returned'
+  >(() => {
+    console.log('🔄 [CHAT-ROOM] 렌탈 상태 초기화:', {
+      urlRentalStatus,
+      urlItemStatus,
+    });
+
+    // URL 파라미터로 전달된 렌탈 상태가 있으면 사용
+    if (urlRentalStatus) {
+      console.log('✅ [CHAT-ROOM] URL 렌탈 상태 사용:', urlRentalStatus);
+      return urlRentalStatus as 'none' | 'active' | 'returned';
+    }
+    // 아이템 상태가 RENTED이면 active로 설정
+    if (urlItemStatus === 'RENTED') {
+      console.log('✅ [CHAT-ROOM] 아이템 상태 RENTED → active 설정');
+      return 'active';
+    }
+    console.log('ℹ️ [CHAT-ROOM] 기본 상태 none 사용');
+    return 'none';
+  });
+  const [rentalId, setRentalId] = useState<string | null>(
+    (urlRentalId as string) || null
+  );
 
   // 아이템 이미지 URL 발급
   const { imageUrl: itemImageUrl, loading: itemImageLoading } = useImageUrl(
@@ -493,7 +528,36 @@ export default function ChatRoomScreen() {
           itemImage: currentChatRoom.itemImageUrl,
           isRenting: false,
         });
+
+        // 서버에서 받은 렌탈 상태 설정 (URL 파라미터보다 우선)
+        if (currentChatRoom.rentalStatus) {
+          console.log(
+            '🔄 [CHAT] 서버에서 렌탈 상태 조회:',
+            currentChatRoom.rentalStatus
+          );
+          setRentalStatus(currentChatRoom.rentalStatus);
+        }
+        if (currentChatRoom.rentalId) {
+          console.log(
+            '🆔 [CHAT] 서버에서 렌탈 ID 조회:',
+            currentChatRoom.rentalId
+          );
+          setRentalId(currentChatRoom.rentalId.toString());
+        }
       } else {
+        // 서버에서 채팅방 정보를 찾을 수 없을 때 URL 파라미터 사용
+        if (urlRentalStatus) {
+          console.log(
+            '🔄 [CHAT] URL 파라미터에서 렌탈 상태 사용:',
+            urlRentalStatus
+          );
+          setRentalStatus(urlRentalStatus as 'none' | 'active' | 'returned');
+        }
+        if (urlRentalId) {
+          console.log('🆔 [CHAT] URL 파라미터에서 렌탈 ID 사용:', urlRentalId);
+          setRentalId(urlRentalId as string);
+        }
+
         console.log('⚠️ [CHAT] 채팅방 정보를 찾을 수 없음, 파라미터 사용');
         // 파라미터로 전달받은 정보 사용 (fallback)
         if (ownerName && itemTitle) {
@@ -917,8 +981,13 @@ export default function ChatRoomScreen() {
     // QR 데이터에서 토큰 추출 (daeyo://qr?token=xxx 형태)
     try {
       const url = new URL(qrData);
-      if (url.protocol === 'daeyo:' && url.pathname === '//qr') {
+
+      if (
+        url.protocol === 'daeyo:' &&
+        (url.pathname === '/qr' || url.pathname === '')
+      ) {
         const token = url.searchParams.get('token');
+
         if (token) {
           console.log('📱 [CHAT] QR 토큰 추출 성공:', token);
 
@@ -938,7 +1007,9 @@ export default function ChatRoomScreen() {
           throw new Error('토큰이 없습니다');
         }
       } else {
-        throw new Error('잘못된 QR 형식입니다');
+        throw new Error(
+          `잘못된 QR 형식입니다. protocol: ${url.protocol}, pathname: ${url.pathname}`
+        );
       }
     } catch (error) {
       console.error('❌ [CHAT] QR 데이터 파싱 실패:', error);
@@ -954,6 +1025,90 @@ export default function ChatRoomScreen() {
   const handleQRScannerClose = () => {
     console.log('📱 [CHAT] QR 스캐너 닫기');
     setShowQRScanner(false);
+  };
+
+  // 반납용 QR 생성 핸들러 (빌려주는 사람)
+  const handleQRReturn = async () => {
+    try {
+      console.log('🔄 [CHAT] 반납용 QR 생성 시작');
+
+      if (!postId) {
+        Alert.alert('오류', '아이템 ID가 없습니다.');
+        return;
+      }
+
+      const response = await issueReturnQR({
+        itemId: parseInt(postId as string),
+      });
+
+      console.log('✅ [CHAT] 반납용 QR 생성 성공:', response);
+
+      // QR Return 페이지로 이동
+      router.push({
+        pathname: '/qr-return',
+        params: {
+          postId: postId,
+          itemTitle: chatRoom?.itemTitle || itemTitle,
+          itemImage: chatRoom?.itemImage || itemImage,
+          ownerName: chatRoom?.otherUser.name || ownerName,
+          chatRoomId: id,
+          qrToken: response.data.qrUrl,
+          rentalId: rentalId,
+        },
+      });
+    } catch (error) {
+      console.error('❌ [CHAT] 반납용 QR 생성 실패:', error);
+      Alert.alert(
+        'QR 생성 실패',
+        '반납용 QR 생성 중 오류가 발생했습니다. 다시 시도해주세요.',
+        [{ text: '확인' }]
+      );
+    }
+  };
+
+  // 반납용 QR 스캔 핸들러 (빌리는 사람)
+  const handleQRReturnScan = () => {
+    console.log('📱 [CHAT] 반납용 QR 스캔 시작');
+    setShowQRScanner(true);
+  };
+
+  // 반납용 QR 스캔 성공 핸들러
+  const handleQRReturnScanSuccess = async (qrData: string) => {
+    try {
+      console.log('✅ [CHAT] 반납용 QR 스캔 성공:', qrData);
+
+      // QR URL에서 토큰 추출
+      const url = new URL(qrData);
+      if (url.protocol === 'daeyo:' && url.pathname === '/qr') {
+        const token = url.searchParams.get('token');
+
+        if (token) {
+          console.log('📱 [CHAT] 반납용 QR 토큰 추출 성공:', token);
+
+          // 반납 QR 스캔 API 호출
+          const response = await scanReturnQR({ token });
+          console.log('✅ [CHAT] 반납 처리 완료:', response);
+
+          // 렌탈 상태를 반납 완료로 변경
+          setRentalStatus('returned');
+
+          Alert.alert('반납 완료', '물건 반납이 완료되었습니다.', [
+            { text: '확인' },
+          ]);
+        } else {
+          throw new Error('토큰이 없습니다');
+        }
+      } else {
+        throw new Error('잘못된 QR 형식입니다');
+      }
+    } catch (error) {
+      console.error('❌ [CHAT] 반납용 QR 스캔 실패:', error);
+      Alert.alert(
+        'QR 스캔 실패',
+        '유효하지 않은 반납 QR 코드입니다. 올바른 반납 QR 코드를 스캔해주세요.',
+        [{ text: '확인' }]
+      );
+    }
   };
 
   const renderMessage = ({ item }: { item: ChatMessage }) => {
@@ -1051,7 +1206,7 @@ export default function ChatRoomScreen() {
       <Header
         title={
           currentUser.id === parseInt(ownerId as string)
-            ? `${chatRoom?.otherUser.name} (구매희망자)`
+            ? `${chatRoom?.otherUser.name} (빌리는 사람)`
             : chatRoom?.otherUser.name
         }
         showBack
@@ -1077,8 +1232,8 @@ export default function ChatRoomScreen() {
             </Text>
             <Text style={styles.itemSubtitle}>
               {currentUser.id === parseInt(ownerId as string)
-                ? '내 물건'
-                : `${getItemOwnerName()}님의 물건`}
+                ? '내 물건 (빌려주는 사람)'
+                : `${getItemOwnerName()}님의 물건 (빌려주는 사람)`}
             </Text>
           </View>
         </View>
@@ -1119,28 +1274,47 @@ export default function ChatRoomScreen() {
 
         {/* 입력창 - 모든 사용자가 메시지를 보낼 수 있음 */}
         <View style={styles.inputContainer}>
-          {/* 아이템 소유자인지 대여자인지에 따라 다른 버튼 표시 */}
-          {currentUser.id === parseInt(ownerId as string) ? (
-            // 아이템 소유자(판매자) - QR 생성 버튼
-            <TouchableOpacity style={styles.qrButton} onPress={handleQRPayment}>
-              <QrCode
-                size={20}
-                color={
-                  chatRoom.isRenting
-                    ? '#EF4444'
-                    : ComponentColors.button.primary
-                }
-              />
-            </TouchableOpacity>
-          ) : (
-            // 대여자(구매자) - QR 스캔 버튼 (카메라 아이콘)
-            <TouchableOpacity
-              style={styles.qrScanButton}
-              onPress={handleQRScan}
-            >
-              <Camera size={20} color={ComponentColors.button.secondary} />
-            </TouchableOpacity>
-          )}
+          {/* 렌탈 상태에 따라 다른 QR 버튼 표시 */}
+          {rentalStatus === 'none' ? (
+            // 렌탈 전 - 대여 계약용 QR
+            currentUser.id === parseInt(ownerId as string) ? (
+              // 아이템 소유자(빌려주는 사람) - 대여용 QR 생성 버튼
+              <TouchableOpacity
+                style={styles.qrButton}
+                onPress={handleQRPayment}
+              >
+                <QrCode size={20} color={ComponentColors.button.primary} />
+              </TouchableOpacity>
+            ) : (
+              // 빌리는 사람 - 대여용 QR 스캔 버튼
+              <TouchableOpacity
+                style={styles.qrScanButton}
+                onPress={handleQRScan}
+              >
+                <QrCode size={20} color={ComponentColors.button.secondary} />
+              </TouchableOpacity>
+            )
+          ) : rentalStatus === 'active' ? (
+            // 렌탈 중 - 반납용 QR
+            currentUser.id === parseInt(ownerId as string) ? (
+              // 아이템 소유자(빌려주는 사람) - 반납용 QR 생성 버튼
+              <TouchableOpacity
+                style={styles.qrButton}
+                onPress={handleQRReturn}
+              >
+                <QrCode size={20} color="#EF4444" />
+              </TouchableOpacity>
+            ) : (
+              // 빌리는 사람 - 반납용 QR 스캔 버튼
+              <TouchableOpacity
+                style={styles.qrScanButton}
+                onPress={handleQRReturnScan}
+              >
+                <QrCode size={20} color="#EF4444" />
+              </TouchableOpacity>
+            )
+          ) : // 반납 완료 - 버튼 숨김
+          null}
           <Input
             placeholder="메시지를 입력하세요..."
             value={inputText}
@@ -1176,9 +1350,17 @@ export default function ChatRoomScreen() {
       <QRScanner
         visible={showQRScanner}
         onClose={handleQRScannerClose}
-        onScan={handleQRScanSuccess}
-        title="대여 QR 스캔"
-        subtitle="판매자가 생성한 QR 코드를 스캔해주세요"
+        onScan={
+          rentalStatus === 'active'
+            ? handleQRReturnScanSuccess
+            : handleQRScanSuccess
+        }
+        title={rentalStatus === 'active' ? '반납 QR 스캔' : '대여 QR 스캔'}
+        subtitle={
+          rentalStatus === 'active'
+            ? '빌려주는 사람이 생성한 반납 QR 코드를 스캔해주세요'
+            : '빌려주는 사람이 생성한 QR 코드를 스캔해주세요'
+        }
       />
     </SafeAreaView>
   );

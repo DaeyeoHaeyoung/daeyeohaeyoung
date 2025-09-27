@@ -91,52 +91,48 @@ export default function MenuList({
 
       case 'deleteAccount':
         // 2차 확인
-        Alert.alert(
-          '최종 확인',
-          '회원 탈퇴를 진행하시겠습니까?\\n\\n이 작업은 되돌릴 수 없습니다.',
-          [
-            {
-              text: '취소',
-              style: 'cancel',
-            },
-            {
-              text: '탈퇴',
-              style: 'destructive',
-              onPress: async () => {
-                try {
-                  console.log('🗑️ [DELETE ACCOUNT] 회원 탈퇴 시작');
-                  await deleteCurrentUser();
-                  console.log('✅ [DELETE ACCOUNT] 회원 탈퇴 성공');
+        Alert.alert('최종 확인', '이 작업은 되돌릴 수 없습니다.', [
+          {
+            text: '취소',
+            style: 'cancel',
+          },
+          {
+            text: '탈퇴',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                console.log('🗑️ [DELETE ACCOUNT] 회원 탈퇴 시작');
+                await deleteCurrentUser();
+                console.log('✅ [DELETE ACCOUNT] 회원 탈퇴 성공');
 
-                  // 로그아웃 처리
-                  await logout();
-                  console.log('✅ [DELETE ACCOUNT] 로그아웃 완료');
+                // 로그아웃 처리
+                await logout();
+                console.log('✅ [DELETE ACCOUNT] 로그아웃 완료');
 
-                  // 로그인 페이지로 이동
-                  router.replace('/login');
+                // 로그인 페이지로 이동
+                router.replace('/login');
 
-                  Alert.alert(
-                    '탈퇴 완료',
-                    '회원 탈퇴가 완료되었습니다.\\n이용해 주셔서 감사합니다.',
-                    [{ text: '확인' }]
-                  );
-                } catch (error) {
-                  console.error('❌ [DELETE ACCOUNT] 회원 탈퇴 실패:', error);
+                Alert.alert(
+                  '탈퇴 완료',
+                  '회원 탈퇴가 완료되었습니다.\n이용해 주셔서 감사합니다.',
+                  [{ text: '확인' }]
+                );
+              } catch (error) {
+                console.error('❌ [DELETE ACCOUNT] 회원 탈퇴 실패:', error);
 
-                  let errorMessage = '회원 탈퇴 중 오류가 발생했습니다.';
-                  if (error?.response?.status === 500) {
-                    errorMessage =
-                      '서버 내부 오류가 발생했습니다.\\n관리자에게 문의해 주세요.';
-                  } else if (error?.response?.status === 401) {
-                    errorMessage = '인증이 필요합니다.\\n다시 로그인해 주세요.';
-                  }
-
-                  Alert.alert('탈퇴 실패', errorMessage, [{ text: '확인' }]);
+                let errorMessage = '회원 탈퇴 중 오류가 발생했습니다.';
+                if ((error as any)?.response?.status === 500) {
+                  errorMessage =
+                    '서버 내부 오류가 발생했습니다.\n관리자에게 문의해 주세요.';
+                } else if ((error as any)?.response?.status === 401) {
+                  errorMessage = '인증이 필요합니다.\n다시 로그인해 주세요.';
                 }
-              },
+
+                Alert.alert('탈퇴 실패', errorMessage, [{ text: '확인' }]);
+              }
             },
-          ]
-        );
+          },
+        ]);
         break;
     }
   };
