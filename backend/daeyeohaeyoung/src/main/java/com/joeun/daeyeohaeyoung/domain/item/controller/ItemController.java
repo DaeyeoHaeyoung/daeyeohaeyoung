@@ -48,6 +48,14 @@ public class ItemController implements ItemApi {
         return ApiResponse.ok(ItemCode.LIST_ITEM, itemService.getItemList(userDetails.getId(), cursorId, size));
     }
 
+    @GetMapping("/recommend")
+    public ApiResponse<List<ItemResponse>> getRecommendItems(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(required = false) Long cursorId,
+            @RequestParam(defaultValue = "10") int size) {
+        return ApiResponse.ok(ItemCode.RECOMMEND_ITEM, itemService.getRecommendItems(userDetails.getId(), cursorId, size));
+    }
+
     @Override
     @PatchMapping("/{id}")
     public ApiResponse<ItemResponse> updateItem(

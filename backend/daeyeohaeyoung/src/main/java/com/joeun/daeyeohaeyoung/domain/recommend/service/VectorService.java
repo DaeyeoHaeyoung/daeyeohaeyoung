@@ -51,7 +51,7 @@ public class VectorService {
                         Duration.between(ev.getTimestamp(), LocalDateTime.now()).toMinutes() / 60.0);
                 double decay = Math.exp(-props.getTimeDecayLambdaPerHour() * ageHours);
 
-                double contrib = weight * (ev.getActionValue() != null ? ev.getActionValue() : 1.0) * decay;
+                double contrib = weight * decay;
                 rui.merge(itemId, contrib, Double::sum);
             }
 

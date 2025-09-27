@@ -155,6 +155,17 @@ public interface ItemApi {
                                                     @RequestParam(required = false) Long cursorId,
                                                     @RequestParam(defaultValue = "10") int size);
 
+    @Operation(summary = "추천 아이템 조회", description = "추천 알고리즘 기반으로 아이템(게시글) 목록을 커서 기반 페이지네이션으로 조회합니다.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+            responseCode = "200",
+            description = "성공",
+            content = @Content(schema = @Schema(implementation = ItemResponseListWrapper.class))
+    )
+    public ApiResponse<List<ItemResponse>> getRecommendItems(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestParam(required = false) Long cursorId,
+            @RequestParam(defaultValue = "10") int size);
+
     @Operation(summary = "아이템 수정", description = "아이템(게시글) 정보를 수정합니다.")
     @RequestBody(
             required = true,
