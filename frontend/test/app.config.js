@@ -4,6 +4,7 @@ export default ({ config }) => ({
   ...config,
   name: '대여해영',
   slug: 'daeyeo-haeyoung',
+  owner: 'terrykil', // 👈 EAS owner도 명시
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/images/icon.png',
@@ -24,6 +25,7 @@ export default ({ config }) => ({
     },
   },
   android: {
+    package: 'com.gooddaeyeo.daeyeohaeyoung',
     adaptiveIcon: {
       foregroundImage: './assets/images/icon.png',
       backgroundColor: '#ffffff',
@@ -51,11 +53,13 @@ export default ({ config }) => ({
     typedRoutes: true,
   },
   extra: {
-    // .env 파일에서 환경변수 주입
     apiBaseUrl: process.env.API_BASE_URL || 'http://j13b208.p.ssafy.io:8082',
     apiUrl: process.env.API_URL || 'http://j13b208.p.ssafy.io:8082/api',
     environment: process.env.NODE_ENV || 'development',
     bankUserKey:
-      process.env.BANK_USER_KEY || '2684d655-d353-4a87-89f2-e0008db2adc9', // 은행 API 사용자 키
+      process.env.BANK_USER_KEY || '2684d655-d353-4a87-89f2-e0008db2adc9',
+    eas: {
+      projectId: '892e5467-2fe1-4848-81e5-32b4b49cb268', // 👈 여기 추가 필수
+    },
   },
 });
