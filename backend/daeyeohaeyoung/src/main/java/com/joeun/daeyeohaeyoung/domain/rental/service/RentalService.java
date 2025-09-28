@@ -327,6 +327,13 @@ public class RentalService {
             throw new PaymentException(PaymentErrCode.INVALID_HOLD_AMOUNT, HttpStatus.BAD_REQUEST);
         }
 
+        Item item = itemRepository.findById(rental.getItemId())
+                .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
+        if (item.getStatus() != ItemStatus.AVAILABLE) {
+            throw new RentalException(RentalErrCode.ITEM_NOT_AVAILABLE);
+        }
+        item.changeStatus(ItemStatus.RENTED);
+
         rental.setStartAt(LocalDateTime.now(ZoneId.of("Asia/Seoul")));
         rental.setTotalRentAmount(total);
         rental.setStatus(RentalStatus.ACTIVE);
@@ -364,7 +371,7 @@ public class RentalService {
 
         rentalContractSignatureRepository.save(rcs);
         // 응답 DTO
-        Item item = itemRepository.findById(rental.getItemId())
+        item = itemRepository.findById(rental.getItemId())
                 .orElseThrow(() -> new RentalException(RentalErrCode.RENTAL_NOT_FOUND));
         return RentalResponse.from(rental, item);
     }
