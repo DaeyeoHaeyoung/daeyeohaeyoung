@@ -229,14 +229,14 @@ export default function MyRentalsScreen() {
             </Text>
           </View>
         ) : (
-          filteredRentals.map((rental) => {
+          filteredRentals.map((rental, index) => {
             const status =
               activeTab === 'ongoing' ? getStatus(rental.dueAt) : '완료';
             const daysLeft = getDaysLeft(rental.dueAt);
 
             return (
               <TouchableOpacity
-                key={rental.itemId}
+                key={`${rental.itemId}-${rental.startAt}-${rental.dueAt}-${index}`}
                 style={styles.listItem}
                 onPress={() => handleCardPress(rental.itemId)}
                 activeOpacity={0.7}

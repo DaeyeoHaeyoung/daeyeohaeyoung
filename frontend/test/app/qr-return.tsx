@@ -594,17 +594,19 @@ export default function QRReturnScreen() {
             />
           </View>
 
-          <TouchableOpacity
-            style={styles.confirmSignatureButton}
-            onPress={() => {
-              setShowSignature(false);
-              setTimeout(() => {
-                setStep('complete');
-              }, 100);
-            }}
-          >
-            <Text style={styles.confirmSignatureButtonText}>서명 완료</Text>
-          </TouchableOpacity>
+          <View style={styles.signatureButtonContainer}>
+            <TouchableOpacity
+              style={styles.confirmSignatureButton}
+              onPress={() => {
+                setShowSignature(false);
+                setTimeout(() => {
+                  setStep('complete');
+                }, 100);
+              }}
+            >
+              <Text style={styles.confirmSignatureButtonText}>서명 완료</Text>
+            </TouchableOpacity>
+          </View>
         </SafeAreaView>
       </Modal>
     </View>
@@ -679,7 +681,7 @@ export default function QRReturnScreen() {
   const stepNames = ['반납정보', 'QR생성', '완료'];
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <Header title="QR 반납 처리" showBack />
 
       <Stepper
@@ -1106,5 +1108,11 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#374151',
     marginRight: 6,
+  },
+  signatureButtonContainer: {
+    padding: 20,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
   },
 });

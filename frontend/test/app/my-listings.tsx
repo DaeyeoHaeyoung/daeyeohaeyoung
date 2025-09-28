@@ -52,9 +52,7 @@ function ListingImage({
 
 export default function MyListingsScreen() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<'active' | 'rented' | 'paused'>(
-    'active'
-  );
+  const [activeTab, setActiveTab] = useState<'active' | 'rented'>('active');
   const [inventoryData, setInventoryData] =
     useState<SellerInventoryResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,8 +87,6 @@ export default function MyListingsScreen() {
         return '#10B981';
       case '대여중':
         return Colors.primary;
-      case '일시정지':
-        return '#6B7280';
       default:
         return '#6B7280';
     }
@@ -102,8 +98,6 @@ export default function MyListingsScreen() {
         return '#F0FDF4';
       case '대여중':
         return Colors.primaryLight;
-      case '일시정지':
-        return '#F3F4F6';
       default:
         return '#F3F4F6';
     }
@@ -112,9 +106,7 @@ export default function MyListingsScreen() {
   const filteredListings = inventoryData
     ? activeTab === 'active'
       ? [...inventoryData.available].sort((a, b) => b.itemId - a.itemId) // 최신순 정렬
-      : activeTab === 'rented'
-      ? [...inventoryData.active].sort((a, b) => b.itemId - a.itemId) // 최신순 정렬
-      : []
+      : [...inventoryData.active].sort((a, b) => b.itemId - a.itemId) // 최신순 정렬
     : [];
 
   const handleEdit = (listingId: string) => {
@@ -176,21 +168,6 @@ export default function MyListingsScreen() {
             ]}
           >
             대여중
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.tab, activeTab === 'paused' && styles.activeTab]}
-          onPress={() => setActiveTab('paused')}
-        >
-          <Text
-            variant="label"
-            weight="medium"
-            style={[
-              styles.tabText,
-              activeTab === 'paused' && styles.activeTabText,
-            ]}
-          >
-            일시정지
           </Text>
         </TouchableOpacity>
       </View>

@@ -263,7 +263,7 @@ export default function QRScanner({
 }
 
 const scanAreaSize = 250;
-const overlayColor = 'rgba(0, 0, 0, 0.7)';
+const overlayColor = 'transparent';
 
 const styles = StyleSheet.create({
   container: {

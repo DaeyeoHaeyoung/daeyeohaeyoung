@@ -608,7 +608,7 @@ export default function QRRentalScreen() {
               onEmpty={() => Alert.alert('알림', '서명을 해주세요.')}
               descriptionText=""
               clearText="지우기"
-              confirmText="완료"
+              confirmText="서명 완료"
               webStyle={`
                 .m-signature-pad {
                   box-shadow: none;
@@ -620,6 +620,22 @@ export default function QRRentalScreen() {
                 }
                 .m-signature-pad--footer {
                   display: block;
+                  padding: 16px;
+                  background-color: #FFFFFF;
+                }
+                .m-signature-pad--footer button {
+                  width: 100%;
+                  height: 48px;
+                  background-color: #2563EB;
+                  color: #FFFFFF;
+                  border: none;
+                  border-radius: 12px;
+                  font-size: 16px;
+                  font-weight: 600;
+                  cursor: pointer;
+                }
+                .m-signature-pad--footer button:hover {
+                  background-color: #1D4ED8;
                 }
               `}
             />

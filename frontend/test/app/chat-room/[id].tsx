@@ -347,19 +347,6 @@ export default function ChatRoomScreen() {
 
   // 아이템 소유자 이름 가져오기 함수
   const getItemOwnerName = () => {
-    console.log('🔍 [CHAT] 아이템 소유자 이름 조회:', {
-      currentUserId: currentUser.id,
-      currentUserIdType: typeof currentUser.id,
-      ownerId: ownerId,
-      ownerIdType: typeof ownerId,
-      parsedOwnerId: parseInt(ownerId as string),
-      isOwner: currentUser.id === parseInt(ownerId as string),
-      ownerName: ownerName,
-      otherUserName: chatRoom?.otherUser.name,
-      itemDataOwnerId: itemData?.ownerId,
-      itemDataOwnerName: itemData?.ownerName,
-    });
-
     // 아이템 데이터가 있으면 우선 사용
     if (itemData) {
       // 현재 사용자가 아이템 소유자인 경우 (내가 소유자)
@@ -381,25 +368,21 @@ export default function ChatRoomScreen() {
     // 아이템 데이터가 없으면 기존 로직 사용
     // 현재 사용자가 아이템 소유자인 경우 (내가 소유자)
     if (currentUser.id === parseInt(ownerId as string)) {
-      console.log('✅ [CHAT] 현재 사용자가 아이템 소유자');
       return currentUser.name || '나';
     }
 
     // 상대방이 아이템 소유자인 경우
     // 1. ownerName 파라미터 우선 사용 (하지만 "미로드" 같은 잘못된 값 제외)
     if (ownerName && ownerName !== '사용자' && ownerName !== '미로드') {
-      console.log('✅ [CHAT] ownerName 파라미터 사용:', ownerName);
       return ownerName;
     }
 
     // 2. 채팅방에서 소유자 찾기 (otherUser가 소유자인 경우)
     if (chatRoom?.otherUser.name) {
-      console.log('✅ [CHAT] otherUser 이름 사용:', chatRoom.otherUser.name);
       return chatRoom.otherUser.name;
     }
 
     // 3. fallback
-    console.log('⚠️ [CHAT] fallback 사용');
     return '소유자';
   };
   const { accessToken } = useAuth();
@@ -456,20 +439,10 @@ export default function ChatRoomScreen() {
     userName: currentUser.name || '사용자',
     token: accessToken || '',
     onMessageReceived: (message: ChatMessage) => {
-      console.log('📨 [CHAT] WebSocket으로 메시지 수신:', message);
-      console.log('📨 [CHAT] 현재 메시지 수:', messages.length);
-
       setMessages((prev) => {
-        console.log('📨 [CHAT] 이전 메시지 수:', prev.length);
-        console.log(
-          '📨 [CHAT] 이전 메시지 목록:',
-          prev.map((m) => ({ id: m.id, content: m.content.substring(0, 20) }))
-        );
-
         // 동일한 메시지가 이미 있는지 확인 (중복 방지)
         const isDuplicate = prev.some((m) => m.id === message.id);
         if (isDuplicate) {
-          console.log('📨 [CHAT] 중복 메시지 무시:', message.id);
           return prev;
         }
 
@@ -481,7 +454,6 @@ export default function ChatRoomScreen() {
           const isSameContent = m.content === message.content;
 
           if (isTemp && isSameUser && isSameContent) {
-            console.log('📨 [CHAT] 임시 메시지 제거:', m.id);
             return false;
           }
           return true;
@@ -489,26 +461,11 @@ export default function ChatRoomScreen() {
 
         const newMessages = [...filteredPrev, message];
 
-        console.log(
-          '📨 [CHAT] 임시 메시지 제거 후:',
-          filteredPrev.length,
-          '개'
-        );
-        console.log('📨 [CHAT] 새 메시지 수:', newMessages.length);
-        console.log(
-          '📨 [CHAT] 새 메시지 목록:',
-          newMessages.map((m) => ({
-            id: m.id,
-            content: m.content.substring(0, 20),
-            isTemp: m.id.startsWith('temp-'),
-          }))
-        );
         return newMessages;
       });
 
       // 새 메시지가 도착하면 하단으로 스크롤
       setTimeout(() => {
-        console.log('📨 [CHAT] 메시지 추가 후 스크롤 시도');
         flatListRef.current?.scrollToEnd({ animated: true });
       }, 100);
     },
@@ -549,13 +506,11 @@ export default function ChatRoomScreen() {
   // 채팅방 정보 로드 함수
   const fetchChatRoomInfo = async () => {
     try {
-      console.log('🔍 [CHAT] 채팅방 정보 조회 시작');
       const chatRooms = await getAllUserChatRooms();
       const currentChatRoom = chatRooms.find(
         (room) => room.chatRoomId === chatRoomId
       );
       if (currentChatRoom) {
-        console.log('✅ [CHAT] 채팅방 정보 찾음:', currentChatRoom);
         setChatRoom({
           id: currentChatRoom.chatRoomId.toString(),
           otherUser: {
@@ -568,14 +523,8 @@ export default function ChatRoomScreen() {
         });
 
         // 아이템 정보 조회해서 소유자 정보 가져오기
-        console.log('🔍 [CHAT] 아이템 소유자 정보 조회 필요');
         try {
           const fetchedItemData = await getItem(currentChatRoom.itemId);
-          console.log('✅ [CHAT] 아이템 정보 조회 성공:', fetchedItemData);
-          console.log(
-            '🔄 [CHAT] ownerName 업데이트:',
-            fetchedItemData.ownerName
-          );
           setItemData(fetchedItemData);
         } catch (error) {
           console.warn('⚠️ [CHAT] 아이템 정보 조회 실패:', error);
@@ -1153,13 +1102,6 @@ export default function ChatRoomScreen() {
     const currentUserId = currentUser.id || 0;
     const isMe = item.userId === currentUserId;
 
-    console.log('💬 [CHAT] 메시지 렌더링:', {
-      messageId: item.id,
-      messageUserId: item.userId,
-      currentUserId: currentUserId,
-      isMe: isMe,
-      content: item.content.substring(0, 20) + '...',
-    });
     return (
       <View
         style={[
