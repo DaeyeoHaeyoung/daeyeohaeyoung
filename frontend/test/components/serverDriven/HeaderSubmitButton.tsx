@@ -19,7 +19,7 @@ export default function HeaderSubmitButton({
   config,
 }: HeaderSubmitButtonProps) {
   const [loading, setLoading] = useState(false);
-  const { formData } = useFormContext();
+  const { formData, clearForm } = useFormContext();
   const router = useRouter();
   const params = useLocalSearchParams();
 
@@ -137,7 +137,12 @@ export default function HeaderSubmitButton({
             Alert.alert('완료', successMessage, [
               {
                 text: '확인',
-                onPress: () => router.back(),
+                onPress: () => {
+                  // 폼 데이터 초기화
+                  clearForm();
+                  // 홈으로 이동
+                  router.push('/(tabs)');
+                },
               },
             ]);
           } catch (error) {

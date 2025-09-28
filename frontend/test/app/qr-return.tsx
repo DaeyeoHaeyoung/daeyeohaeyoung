@@ -228,7 +228,7 @@ export default function QRReturnScreen() {
           console.log('✅ [QR-RETURN] 서명 이미지 업로드 완료');
         } catch (uploadError) {
           console.warn('⚠️ [QR-RETURN] 이미지 업로드 실패:', uploadError);
-          uploadedImageKey = undefined; // 이미지 없이 진행
+          uploadedImageKey = ''; // 이미지 없이 진행
         }
       }
 
@@ -293,7 +293,7 @@ export default function QRReturnScreen() {
       router.push({
         pathname: '/chat-room/[id]',
         params: {
-          id: chatRoomId,
+          id: Array.isArray(chatRoomId) ? chatRoomId[0] : chatRoomId,
           rentalStatus: 'returned', // 반납 완료 상태로 전달
         },
       });

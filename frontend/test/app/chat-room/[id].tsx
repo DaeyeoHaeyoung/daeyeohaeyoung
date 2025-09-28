@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import { Send, QrCode } from 'lucide-react-native';
+import { Send, QrCode, Scan } from 'lucide-react-native';
 import { useUser } from '@/stores/userStore';
 import { useAuth } from '@/stores/authStore';
 import { ComponentColors } from '@/constants/Theme';
@@ -29,6 +29,7 @@ import {
   MessageType,
 } from '@/api/chatApi';
 import { issueReturnQR, scanReturnQR } from '@/api/rental';
+import { getItem } from '@/api/itemApi';
 import { useWebSocket } from '@/hooks/useWebSocket';
 
 const Text = AppText;
@@ -346,23 +347,59 @@ export default function ChatRoomScreen() {
 
   // 아이템 소유자 이름 가져오기 함수
   const getItemOwnerName = () => {
+    console.log('🔍 [CHAT] 아이템 소유자 이름 조회:', {
+      currentUserId: currentUser.id,
+      currentUserIdType: typeof currentUser.id,
+      ownerId: ownerId,
+      ownerIdType: typeof ownerId,
+      parsedOwnerId: parseInt(ownerId as string),
+      isOwner: currentUser.id === parseInt(ownerId as string),
+      ownerName: ownerName,
+      otherUserName: chatRoom?.otherUser.name,
+      itemDataOwnerId: itemData?.ownerId,
+      itemDataOwnerName: itemData?.ownerName,
+    });
+
+    // 아이템 데이터가 있으면 우선 사용
+    if (itemData) {
+      // 현재 사용자가 아이템 소유자인 경우 (내가 소유자)
+      if (currentUser.id === itemData.ownerId) {
+        console.log(
+          '✅ [CHAT] 현재 사용자가 아이템 소유자 (아이템 데이터 기준)'
+        );
+        return currentUser.name || '나';
+      }
+
+      // 아이템 소유자 이름 사용
+      console.log(
+        '✅ [CHAT] 아이템 데이터에서 소유자 이름 사용:',
+        itemData.ownerName
+      );
+      return itemData.ownerName;
+    }
+
+    // 아이템 데이터가 없으면 기존 로직 사용
     // 현재 사용자가 아이템 소유자인 경우 (내가 소유자)
     if (currentUser.id === parseInt(ownerId as string)) {
+      console.log('✅ [CHAT] 현재 사용자가 아이템 소유자');
       return currentUser.name || '나';
     }
 
     // 상대방이 아이템 소유자인 경우
-    // 1. ownerName 파라미터 우선 사용
-    if (ownerName && ownerName !== '사용자') {
+    // 1. ownerName 파라미터 우선 사용 (하지만 "미로드" 같은 잘못된 값 제외)
+    if (ownerName && ownerName !== '사용자' && ownerName !== '미로드') {
+      console.log('✅ [CHAT] ownerName 파라미터 사용:', ownerName);
       return ownerName;
     }
 
     // 2. 채팅방에서 소유자 찾기 (otherUser가 소유자인 경우)
     if (chatRoom?.otherUser.name) {
+      console.log('✅ [CHAT] otherUser 이름 사용:', chatRoom.otherUser.name);
       return chatRoom.otherUser.name;
     }
 
     // 3. fallback
+    console.log('⚠️ [CHAT] fallback 사용');
     return '소유자';
   };
   const { accessToken } = useAuth();
@@ -396,6 +433,7 @@ export default function ChatRoomScreen() {
   const [rentalId, setRentalId] = useState<string | null>(
     (urlRentalId as string) || null
   );
+  const [itemData, setItemData] = useState<any>(null);
 
   // 아이템 이미지 URL 발급
   const { imageUrl: itemImageUrl, loading: itemImageLoading } = useImageUrl(
@@ -528,6 +566,20 @@ export default function ChatRoomScreen() {
           itemImage: currentChatRoom.itemImageUrl,
           isRenting: false,
         });
+
+        // 아이템 정보 조회해서 소유자 정보 가져오기
+        console.log('🔍 [CHAT] 아이템 소유자 정보 조회 필요');
+        try {
+          const fetchedItemData = await getItem(currentChatRoom.itemId);
+          console.log('✅ [CHAT] 아이템 정보 조회 성공:', fetchedItemData);
+          console.log(
+            '🔄 [CHAT] ownerName 업데이트:',
+            fetchedItemData.ownerName
+          );
+          setItemData(fetchedItemData);
+        } catch (error) {
+          console.warn('⚠️ [CHAT] 아이템 정보 조회 실패:', error);
+        }
 
         // 서버에서 받은 렌탈 상태 설정 (URL 파라미터보다 우선)
         if (currentChatRoom.rentalStatus) {
@@ -1275,15 +1327,33 @@ export default function ChatRoomScreen() {
         {/* 입력창 - 모든 사용자가 메시지를 보낼 수 있음 */}
         <View style={styles.inputContainer}>
           {/* 렌탈 상태에 따라 다른 QR 버튼 표시 */}
+          {(() => {
+            console.log('🔍 [CHAT] QR 버튼 표시 로직:', {
+              rentalStatus,
+              currentUserId: currentUser.id,
+              ownerId: ownerId,
+              parsedOwnerId: parseInt(ownerId as string),
+              isOwner: currentUser.id === parseInt(ownerId as string),
+              itemDataOwnerId: itemData?.ownerId,
+              isOwnerByItemData: itemData
+                ? currentUser.id === itemData.ownerId
+                : false,
+            });
+            return null;
+          })()}
           {rentalStatus === 'none' ? (
             // 렌탈 전 - 대여 계약용 QR
-            currentUser.id === parseInt(ownerId as string) ? (
+            (
+              itemData
+                ? currentUser.id === itemData.ownerId
+                : currentUser.id === parseInt(ownerId as string)
+            ) ? (
               // 아이템 소유자(빌려주는 사람) - 대여용 QR 생성 버튼
               <TouchableOpacity
                 style={styles.qrButton}
                 onPress={handleQRPayment}
               >
-                <QrCode size={20} color={ComponentColors.button.primary} />
+                <QrCode size={20} color="#FFFFFF" />
               </TouchableOpacity>
             ) : (
               // 빌리는 사람 - 대여용 QR 스캔 버튼
@@ -1291,26 +1361,30 @@ export default function ChatRoomScreen() {
                 style={styles.qrScanButton}
                 onPress={handleQRScan}
               >
-                <QrCode size={20} color={ComponentColors.button.secondary} />
+                <Scan size={20} color="#FFFFFF" />
               </TouchableOpacity>
             )
           ) : rentalStatus === 'active' ? (
             // 렌탈 중 - 반납용 QR
-            currentUser.id === parseInt(ownerId as string) ? (
+            (
+              itemData
+                ? currentUser.id === itemData.ownerId
+                : currentUser.id === parseInt(ownerId as string)
+            ) ? (
               // 아이템 소유자(빌려주는 사람) - 반납용 QR 생성 버튼
               <TouchableOpacity
-                style={styles.qrButton}
+                style={styles.qrReturnButton}
                 onPress={handleQRReturn}
               >
-                <QrCode size={20} color="#EF4444" />
+                <QrCode size={20} color="#FFFFFF" />
               </TouchableOpacity>
             ) : (
               // 빌리는 사람 - 반납용 QR 스캔 버튼
               <TouchableOpacity
-                style={styles.qrScanButton}
+                style={styles.qrReturnScanButton}
                 onPress={handleQRReturnScan}
               >
-                <QrCode size={20} color="#EF4444" />
+                <Scan size={20} color="#FFFFFF" />
               </TouchableOpacity>
             )
           ) : // 반납 완료 - 버튼 숨김
@@ -1361,6 +1435,7 @@ export default function ChatRoomScreen() {
             ? '빌려주는 사람이 생성한 반납 QR 코드를 스캔해주세요'
             : '빌려주는 사람이 생성한 QR 코드를 스캔해주세요'
         }
+        isReturn={rentalStatus === 'active'}
       />
     </SafeAreaView>
   );
@@ -1622,10 +1697,18 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F8F9FA',
+    backgroundColor: '#2563EB', // 진한 파란색
     marginRight: 8,
     borderWidth: 1,
-    borderColor: '#E9ECEF',
+    borderColor: '#1D4ED8',
+    shadowColor: '#2563EB',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
   qrScanButton: {
     width: 36,
@@ -1633,10 +1716,56 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#F0F9FF',
+    backgroundColor: '#2563EB', // 진한 파란색
     marginRight: 12,
     borderWidth: 1,
-    borderColor: '#BAE6FD',
+    borderColor: '#1D4ED8',
+    shadowColor: '#2563EB',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  qrReturnButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#EF4444', // 빨간색
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: '#DC2626',
+    shadowColor: '#EF4444',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  qrReturnScanButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#EF4444', // 빨간색
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: '#DC2626',
+    shadowColor: '#EF4444',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
   },
   textInput: {
     flex: 1,
