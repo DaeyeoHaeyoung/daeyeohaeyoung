@@ -25,6 +25,7 @@ import Header from '@/components/Header';
 import Button from '@/components/Button';
 import Stepper from '@/components/Stepper';
 import AppText from '@/components/AppText';
+import KeyGenerationStatus from '@/components/serverDriven/KeyGenerationStatus';
 import {
   generateKeyPair,
   storePrivateKey,
@@ -79,6 +80,14 @@ export default function QRRentalScreen() {
   const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
   const [hasKeyPair, setHasKeyPair] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [hasContractCompleted, setHasContractCompleted] = useState(false);
+  const hasContractCompletedRef = useRef(false);
+
+  // hasContractCompleted 상태가 변경될 때 ref도 업데이트
+  useEffect(() => {
+    hasContractCompletedRef.current = hasContractCompleted;
+  }, [hasContractCompleted]);
+
   const [rentalId, setRentalId] = useState<string>('');
   const [contractData, setContractData] = useState<any>(null);
   const [signUploadUrl, setSignUploadUrl] = useState<string>('');
@@ -357,7 +366,7 @@ export default function QRRentalScreen() {
       router.push({
         pathname: '/chat-room/[id]',
         params: {
-          id: chatRoomId,
+          id: Array.isArray(chatRoomId) ? chatRoomId[0] : chatRoomId,
           rentalStatus: 'active', // 렌탈 상태를 active로 전달
           rentalId: rentalId,
         },
@@ -370,74 +379,94 @@ export default function QRRentalScreen() {
 
   // 계약서 보기 단계
   const renderContractStep = () => (
-    <ScrollView
-      style={styles.scrollContainer}
-      contentContainerStyle={styles.stepContainer}
-    >
+    <ScrollView style={styles.scrollContainer}>
       <View style={styles.contractSummary}>
         <Text style={styles.contractTitle}>📋 대여 계약서</Text>
 
-        <View style={styles.contractDetails}>
-          <Text style={styles.contractItem}>
-            • 대여 물품: {rentalData.itemTitle}
-          </Text>
-          <Text style={styles.contractItem}>
-            • 빌려주는 사람: {rentalData.lenderName}
-          </Text>
-          <Text style={styles.contractItem}>
-            • 빌리는 사람: {rentalData.borrowerName}
-          </Text>
-          <Text style={styles.contractItem}>
-            • 반납 예정일: {formatDate(rentalData.returnDate)}
-          </Text>
-          <Text style={styles.contractItem}>
-            • 일일 대여료: {rentalData.rentalFee}
-          </Text>
-          <Text style={styles.contractItem}>
-            • 연체료: {rentalData.lateFee}
-          </Text>
-          {serverContractData?.payload?.damageCompAmount && (
-            <Text style={styles.contractItem}>
-              • 파손 보상금:{' '}
-              {serverContractData.payload.damageCompAmount.toLocaleString()}원
+        {/* 보안키 상태 표시 */}
+        <View style={styles.keyStatusContainer}>
+          <KeyGenerationStatus
+            autoGenerate={true}
+            showProgress={true}
+            onStatusUpdate={(hasKeys) => setHasKeyPair(hasKeys)}
+          />
+        </View>
+
+        {/* 보안키가 준비되지 않으면 로딩 표시 */}
+        {!hasKeyPair ? (
+          <View style={styles.loadingContainer}>
+            <Text style={styles.loadingText}>
+              보안키 준비 중... 잠시만 기다려주세요.
             </Text>
-          )}
-        </View>
+          </View>
+        ) : (
+          <>
+            <View style={styles.contractDetails}>
+              <Text style={styles.contractItem}>
+                • 대여 물품: {rentalData.itemTitle}
+              </Text>
+              <Text style={styles.contractItem}>
+                • 빌려주는 사람: {rentalData.lenderName}
+              </Text>
+              <Text style={styles.contractItem}>
+                • 빌리는 사람: {rentalData.borrowerName}
+              </Text>
+              <Text style={styles.contractItem}>
+                • 반납 예정일: {formatDate(rentalData.returnDate)}
+              </Text>
+              <Text style={styles.contractItem}>
+                • 일일 대여료: {rentalData.rentalFee}
+              </Text>
+              <Text style={styles.contractItem}>
+                • 연체료: {rentalData.lateFee}
+              </Text>
+              {serverContractData?.payload?.damageCompAmount && (
+                <Text style={styles.contractItem}>
+                  • 파손 보상금:{' '}
+                  {serverContractData.payload.damageCompAmount.toLocaleString()}
+                  원
+                </Text>
+              )}
+            </View>
 
-        <View style={styles.agreementBox}>
-          <Text style={styles.agreementTitle}>📌 대여 약관 및 조건</Text>
-          <Text style={styles.agreementText}>
-            1. 대여료 및 결제{'\n'}• 대여료는 안전거래 시스템을 통해 홀딩됩니다
-            {'\n'}• 반납 완료 확인 후 대여자에게 자동 정산됩니다
-            {'\n'}• 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
-            2. 반납 및 연체{'\n'}• 약속된 반납일까지 반드시 반납해야 합니다
-            {'\n'}• 반납 지연 시 일일 연체료가 자동 부과됩니다{'\n'}• 3일 이상
-            연체 시 분실로 간주될 수 있습니다{'\n\n'}
-            3. 손상 및 분실{'\n'}• 정상적인 사용으로 인한 마모는 인정됩니다
-            {'\n'}• 고의적 손상이나 분실 시 시세 기준으로 보상합니다{'\n'}• 수리
-            가능한 손상은 수리비만 청구됩니다{'\n\n'}
-            4. 기타 사항{'\n'}• 본 계약은 전자서명으로 법적 효력을 갖습니다
-            {'\n'}• 분쟁 발생 시 플랫폼 중재를 통해 해결합니다{'\n'}• 약관 위반
-            시 향후 서비스 이용이 제한될 수 있습니다
-          </Text>
-        </View>
-      </View>
+            <View style={styles.agreementBox}>
+              <Text style={styles.agreementTitle}>📌 대여 약관 및 조건</Text>
+              <Text style={styles.agreementText}>
+                1. 대여료 및 결제{'\n'}• 대여료는 안전거래 시스템을 통해
+                홀딩됩니다
+                {'\n'}• 반납 완료 확인 후 대여자에게 자동 정산됩니다
+                {'\n'}• 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
+                2. 반납 및 연체{'\n'}• 약속된 반납일까지 반드시 반납해야 합니다
+                {'\n'}• 반납 지연 시 일일 연체료가 자동 부과됩니다{'\n'}• 3일
+                이상 연체 시 분실로 간주될 수 있습니다{'\n\n'}
+                3. 손상 및 분실{'\n'}• 정상적인 사용으로 인한 마모는 인정됩니다
+                {'\n'}• 고의적 손상이나 분실 시 시세 기준으로 보상합니다{'\n'}•
+                수리 가능한 손상은 수리비만 청구됩니다{'\n\n'}
+                4. 기타 사항{'\n'}• 본 계약은 전자서명으로 법적 효력을 갖습니다
+                {'\n'}• 분쟁 발생 시 플랫폼 중재를 통해 해결합니다{'\n'}• 약관
+                위반 시 향후 서비스 이용이 제한될 수 있습니다
+              </Text>
+            </View>
 
-      <View style={styles.signatureSection}>
-        <Text style={styles.signatureSectionTitle}>전자서명</Text>
-        <Text style={styles.signatureSectionSubtitle}>
-          위 약관에 동의하며 아래에 서명해주세요
-        </Text>
+            {/* 전자서명 섹션 - 스크롤 맨 아래로 이동 */}
+            <View style={styles.signatureSection}>
+              <Text style={styles.signatureSectionTitle}>전자서명</Text>
+              <Text style={styles.signatureSectionSubtitle}>
+                위 약관에 동의하며 아래에 서명해주세요
+              </Text>
 
-        <Button
-          title="서명하기"
-          onPress={() => setStep('signature')}
-          variant="secondary"
-          size="medium"
-          icon={FileText}
-          iconSize={20}
-          fullWidth
-        />
+              <Button
+                title="서명하기"
+                onPress={() => setStep('signature')}
+                variant="secondary"
+                size="medium"
+                icon={FileText}
+                iconSize={20}
+                fullWidth
+              />
+            </View>
+          </>
+        )}
       </View>
     </ScrollView>
   );
@@ -539,7 +568,11 @@ export default function QRRentalScreen() {
       {signatureSvg && (
         <Button
           title="계약 완료"
-          onPress={() => setStep('complete')}
+          onPress={() => {
+            setHasContractCompleted(true);
+            hasContractCompletedRef.current = true;
+            setStep('complete');
+          }}
           variant="primary"
           size="large"
           fullWidth
@@ -676,7 +709,7 @@ export default function QRRentalScreen() {
   const stepNames = ['계약서 확인', '전자서명', '완료'];
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <Header title="QR 대여 계약" showBack />
 
       <Stepper steps={stepNames} currentStep={getStepIndex()} />
@@ -724,13 +757,17 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   contractDetails: {
-    gap: 12,
     marginBottom: 20,
   },
   contractItem: {
     fontSize: 14,
     color: '#374151',
     lineHeight: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 8,
+    marginBottom: 6,
   },
   agreementBox: {
     backgroundColor: Colors.primaryLight,
@@ -753,8 +790,10 @@ const styles = StyleSheet.create({
   signatureSection: {
     backgroundColor: '#FFFFFF',
     padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    marginTop: 20,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
   signatureSectionTitle: {
     fontSize: 16,
@@ -780,6 +819,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#15803D',
     fontWeight: '500',
+  },
+  keyStatusContainer: {
+    marginBottom: 16,
+  },
+  loadingContainer: {
+    marginTop: 20,
+    padding: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+  },
+  loadingText: {
+    marginTop: 10,
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
   },
   signatureModal: {
     flex: 1,

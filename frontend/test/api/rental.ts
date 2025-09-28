@@ -35,11 +35,11 @@ export const scanPickupQR = async (data: {
 
 // 반납 관련 API
 export const issueReturnQR = async (data: { itemId: number }) => {
-  return postRequest('/api/qr/return', data);
+  return postRequest('/qr/return', data);
 };
 
 export const scanReturnQR = async (data: { token: string }) => {
-  return postRequest('/api/return/return/scan', data);
+  return postRequest('/return/return/scan', data);
 };
 
 // 렌탈 상태 조회 API들
