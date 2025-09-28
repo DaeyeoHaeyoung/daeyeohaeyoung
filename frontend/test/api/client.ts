@@ -196,6 +196,10 @@ api.interceptors.response.use(
 
         // 토큰 갱신 API 호출 (직접 fetch 사용하여 순환 참조 방지)
         console.log('🔄 [TOKEN REFRESH] 토큰 갱신 시작');
+        console.log(
+          '🔄 [TOKEN REFRESH] 리프레시 토큰:',
+          refreshToken ? '있음' : '없음'
+        );
 
         const response = await fetch(`${config.apiUrl}/v1/auth/refresh`, {
           method: 'POST',
@@ -211,9 +215,13 @@ api.interceptors.response.use(
 
         const responseData = await response.json();
         console.log('✅ [TOKEN REFRESH] 토큰 갱신 성공');
+        console.log('📦 [TOKEN REFRESH] 응답 데이터:', responseData);
 
         const { accessToken: newAccessToken } = responseData.data;
         useAuthStore.getState().refreshAccessToken(newAccessToken);
+
+        // refreshToken은 HttpOnly 쿠키로 전송되므로 별도 처리 불필요
+        console.log('✅ [TOKEN REFRESH] accessToken 갱신 완료');
 
         // 원래 요청에 새 토큰 적용
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;

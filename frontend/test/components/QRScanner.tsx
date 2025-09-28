@@ -21,6 +21,7 @@ interface QRScannerProps {
   onScan: (data: string) => void;
   title?: string;
   subtitle?: string;
+  isReturn?: boolean; // 반납용 QR 스캔인지 구분
 }
 
 const Text = AppText;
@@ -31,6 +32,7 @@ export default function QRScanner({
   onScan,
   title = 'QR 코드 스캔',
   subtitle = 'QR 코드를 카메라에 맞춰주세요',
+  isReturn = false,
 }: QRScannerProps) {
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [scanned, setScanned] = useState(false);
@@ -196,10 +198,34 @@ export default function QRScanner({
               <View style={styles.scanArea}>
                 {/* 스캔 프레임 */}
                 <View style={styles.scanFrame}>
-                  <View style={[styles.corner, styles.topLeft]} />
-                  <View style={[styles.corner, styles.topRight]} />
-                  <View style={[styles.corner, styles.bottomLeft]} />
-                  <View style={[styles.corner, styles.bottomRight]} />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.topLeft,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.topRight,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.bottomLeft,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.bottomRight,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
                 </View>
               </View>
               <View style={styles.overlaySide} />
@@ -350,6 +376,9 @@ const styles = StyleSheet.create({
     right: 0,
     borderLeftWidth: 0,
     borderTopWidth: 0,
+  },
+  cornerReturn: {
+    borderColor: '#EF4444', // 빨간색
   },
   overlayBottom: {
     flex: 1,

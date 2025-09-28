@@ -27,6 +27,7 @@ interface RentalItemsGridProps {
   onItemPress?: (item: RentalPostCardData) => void;
   onRefresh?: () => void;
   onLoadMore?: (lastItemId: number) => void;
+  onSetRefreshTrigger?: (trigger: () => void) => void;
   userLocation?: Location.LocationObject; // 사용자 현재 위치
 }
 
@@ -73,6 +74,7 @@ export default function RentalItemsGrid({
   onItemPress,
   onRefresh,
   onLoadMore,
+  onSetRefreshTrigger,
   userLocation,
 }: RentalItemsGridProps) {
   const [items, setItems] = useState<RentalPostCardData[]>([]);
@@ -173,7 +175,8 @@ export default function RentalItemsGrid({
               formatted: distanceText,
             });
           } else {
-            console.warn(`⚠️ [HOME] 거리 계산 불가 (아이템 ${item.id}):`, {
+            // 거리 계산 불가 - 조용히 처리 (디버그 로그만)
+            console.log(`📍 [HOME] 거리 계산 불가 (아이템 ${item.id}):`, {
               hasUserLocation: !!userLocation,
               hasItemLocation: !!(item.location?.lat && item.location?.lng),
             });
@@ -243,7 +246,15 @@ export default function RentalItemsGrid({
 
   useEffect(() => {
     loadItems(true);
-  }, []);
+
+    // 새로고침 트리거 등록
+    if (onSetRefreshTrigger) {
+      onSetRefreshTrigger(() => {
+        setLastCursorId(undefined);
+        loadItems(true, true);
+      });
+    }
+  }, [onSetRefreshTrigger]);
 
   const handleRefresh = () => {
     if (onRefresh) {

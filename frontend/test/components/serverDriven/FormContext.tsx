@@ -15,6 +15,7 @@ interface FormContextType {
   updateField: (key: string, value: any) => void;
   setFormData: (data: FormData) => void;
   resetForm: () => void;
+  clearForm: () => void;
 }
 
 const FormContext = createContext<FormContextType | undefined>(undefined);
@@ -41,6 +42,10 @@ export function FormProvider({
     setFormData(initialData);
   };
 
+  const clearForm = () => {
+    setFormData({});
+  };
+
   return (
     <FormContext.Provider
       value={{
@@ -48,6 +53,7 @@ export function FormProvider({
         updateField,
         setFormData,
         resetForm,
+        clearForm,
       }}
     >
       {children}

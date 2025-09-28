@@ -18,7 +18,7 @@ export default function SubmitButton({
   action,
 }: SubmitButtonProps) {
   const [loading, setLoading] = useState(false);
-  const { formData } = useFormContext();
+  const { formData, clearForm } = useFormContext();
   const router = useRouter();
 
   const validateForm = () => {
@@ -108,7 +108,12 @@ export default function SubmitButton({
             Alert.alert('완료', successMessage, [
               {
                 text: '확인',
-                onPress: () => router.back(),
+                onPress: () => {
+                  // 폼 데이터 초기화
+                  clearForm();
+                  // 홈으로 이동
+                  router.push('/(tabs)');
+                },
               },
             ]);
           } catch (error) {
