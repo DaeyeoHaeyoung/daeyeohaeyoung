@@ -20,7 +20,11 @@ import AppText from '@/components/AppText';
 import Header from '@/components/Header';
 import Button from '@/components/Button';
 import { getTransactions, TransactionItem } from '@/api/bankVerification';
-import { getAccountInfo } from '@/utils/accountMapping';
+import {
+  getAccountInfo,
+  getAccountInfoByUserKey,
+} from '@/utils/accountMapping';
+import { useUser } from '@/stores/userStore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const Text = AppText;
@@ -37,6 +41,7 @@ let accountData = {
 
 export default function AccountInquiryScreen() {
   const router = useRouter();
+  const { currentUser } = useUser();
   const [balanceVisible, setBalanceVisible] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [transactions, setTransactions] = useState<TransactionItem[]>([]);
@@ -52,22 +57,40 @@ export default function AccountInquiryScreen() {
   });
 
   // 실제 API로 거래내역 불러오기
-  const loadTransactions = async () => {
+  const loadTransactions = async (accountNumber?: string) => {
     try {
       setLoading(true);
       setError(null);
 
-      const response = await getTransactions(accountData.accountNumber);
+      const targetAccountNumber = accountNumber || accountData.accountNumber;
+
+      if (!targetAccountNumber) {
+        console.warn(
+          '⚠️ [ACCOUNT INQUIRY] 계좌번호가 없어서 거래내역을 로드할 수 없습니다.'
+        );
+        return;
+      }
+
+      console.log(
+        '🔍 [ACCOUNT INQUIRY] 거래내역 API 호출:',
+        targetAccountNumber
+      );
+      const response = await getTransactions(targetAccountNumber);
       setTransactions(response.list);
 
       // 최신 잔액 업데이트
       if (response.list.length > 0) {
-        accountData.balance = parseInt(
+        const latestBalance = parseInt(
           response.list[0].transactionAfterBalance
         );
+        setAccountData((prev) => ({
+          ...prev,
+          balance: latestBalance,
+        }));
+        console.log('💰 [ACCOUNT INQUIRY] 잔액 업데이트:', latestBalance);
       }
     } catch (error: any) {
-      console.error('거래내역 로드 실패:', error);
+      console.error('❌ [ACCOUNT INQUIRY] 거래내역 로드 실패:', error);
       setError('거래내역을 불러올 수 없습니다.');
     } finally {
       setLoading(false);
@@ -102,15 +125,26 @@ export default function AccountInquiryScreen() {
 
         // 사용 후 저장된 정보 삭제
         await AsyncStorage.removeItem('current_account_info');
-        return;
+        return accountInfo.accountNumber; // 계좌번호 반환
       }
     } catch (error) {
       console.error('❌ [ACCOUNT INQUIRY] 저장된 계좌 정보 로드 실패:', error);
     }
 
-    // 저장된 정보가 없으면 기본 계좌번호 사용 (user33 계정)
-    const defaultAccountNumber = '0016304022571077';
-    const accountInfo = getAccountInfo(defaultAccountNumber);
+    // 현재 로그인한 사용자에 따라 적절한 계좌 선택
+    let accountInfo = null;
+
+    // 사용자 이메일에 따라 계좌 매핑 (실제 DB 이메일 기준)
+    if (currentUser.email === 'user@ssafy.co.kr') {
+      // 길태은 (ID: 1) - user1 계정
+      accountInfo = getAccountInfo('0018494690545870');
+    } else if (currentUser.email === 'user22@ssafy.co.kr') {
+      // 미로드 (ID: 9) - user22 계정
+      accountInfo = getAccountInfo('0017432703013317');
+    } else {
+      // 기타 사용자들 - user33 계정 (기본값)
+      accountInfo = getAccountInfo('0016304022571077');
+    }
 
     if (accountInfo) {
       const maskedAccountNumber = accountInfo.accountNo.replace(
@@ -127,19 +161,32 @@ export default function AccountInquiryScreen() {
         lastUpdated: new Date().toLocaleString('ko-KR'),
       });
 
-      console.log('🔑 [ACCOUNT INQUIRY] 기본 계좌 정보 사용:', {
+      console.log('🔑 [ACCOUNT INQUIRY] 사용자별 계좌 정보 사용:', {
+        userId: currentUser.id,
+        userName: currentUser.name,
+        userEmail: currentUser.email,
         accountNumber: accountInfo.accountNo,
-        userName: accountInfo.userName,
+        accountUserName: accountInfo.userName,
         userKey: accountInfo.userKey,
         role: accountInfo.role,
       });
+
+      return accountInfo.accountNo; // 계좌번호 반환
     }
+    return null;
   };
 
   // 컴포넌트 마운트 시 데이터 로드
   useEffect(() => {
-    initializeAccountData();
-    loadTransactions();
+    const initializeData = async () => {
+      const accountNumber = await initializeAccountData();
+      // 계좌번호가 설정된 후 거래내역 로드
+      if (accountNumber) {
+        console.log('🔍 [ACCOUNT INQUIRY] 거래내역 로드 시작:', accountNumber);
+        await loadTransactions(accountNumber);
+      }
+    };
+    initializeData();
   }, []);
 
   // 새로고침 함수
@@ -238,9 +285,7 @@ export default function AccountInquiryScreen() {
         <View style={styles.accountCard}>
           <View style={styles.accountHeader}>
             <CreditCard size={24} color={Colors.primary} />
-            <Text style={styles.accountTitle}>
-              {accountData.accountHolderName}님의 계좌
-            </Text>
+            <Text style={styles.accountTitle}>{currentUser.name}님의 계좌</Text>
           </View>
 
           <View style={styles.accountInfo}>

@@ -1129,30 +1129,16 @@ export default function ChatRoomScreen() {
     try {
       console.log('✅ [CHAT] 반납용 QR 스캔 성공:', qrData);
 
-      // QR URL에서 토큰 추출
-      const url = new URL(qrData);
-      if (url.protocol === 'daeyo:' && url.pathname === '/qr') {
-        const token = url.searchParams.get('token');
+      // 스캔된 데이터가 토큰이므로 바로 API 호출
+      const response = await scanReturnQR({ token: qrData });
+      console.log('✅ [CHAT] 반납 처리 완료:', response);
 
-        if (token) {
-          console.log('📱 [CHAT] 반납용 QR 토큰 추출 성공:', token);
+      // 렌탈 상태를 반납 완료로 변경
+      setRentalStatus('returned');
 
-          // 반납 QR 스캔 API 호출
-          const response = await scanReturnQR({ token });
-          console.log('✅ [CHAT] 반납 처리 완료:', response);
-
-          // 렌탈 상태를 반납 완료로 변경
-          setRentalStatus('returned');
-
-          Alert.alert('반납 완료', '물건 반납이 완료되었습니다.', [
-            { text: '확인' },
-          ]);
-        } else {
-          throw new Error('토큰이 없습니다');
-        }
-      } else {
-        throw new Error('잘못된 QR 형식입니다');
-      }
+      Alert.alert('반납 완료', '물건 반납이 완료되었습니다.', [
+        { text: '확인' },
+      ]);
     } catch (error) {
       console.error('❌ [CHAT] 반납용 QR 스캔 실패:', error);
       Alert.alert(
