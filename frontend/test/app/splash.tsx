@@ -61,34 +61,27 @@ export default function SplashScreen() {
           setTimeout(resolve, 2000)
         );
 
-        // 토큰 갱신 로직
+        // 간단한 로그인 상태 확인
         let shouldNavigateToMain = isAuthenticated && accessToken;
 
-        // 액세스 토큰이 없지만 리프레시 토큰이 있는 경우 토큰 갱신 시도
-        if (!accessToken && storedRefreshToken) {
-          console.log(
-            '🔄 [SPLASH] 액세스 토큰 없음, 리프레시 토큰으로 갱신 시도'
-          );
+        if (!shouldNavigateToMain && storedRefreshToken) {
+          console.log('🔄 [SPLASH] 리프레시 토큰으로 갱신 시도');
           setStatusMessage('토큰을 갱신하고 있습니다...');
 
           try {
             const response = await refreshToken(storedRefreshToken);
-            console.log('✅ [SPLASH] 토큰 갱신 성공:', response);
-
             if (response.data?.accessToken) {
-              console.log('🔑 [SPLASH] 새로운 액세스 토큰 저장');
-              setStatusMessage('로그인 완료! 메인 화면으로 이동합니다...');
               refreshAccessToken(response.data.accessToken);
               shouldNavigateToMain = true;
+              setStatusMessage('로그인 완료! 메인 화면으로 이동합니다...');
             }
           } catch (refreshError) {
             console.error('❌ [SPLASH] 토큰 갱신 실패:', refreshError);
             setStatusMessage('토큰이 만료되었습니다. 다시 로그인해주세요...');
-            // 리프레시 토큰도 만료된 경우 로그인 화면으로
             shouldNavigateToMain = false;
           }
-        } else if (shouldNavigateToMain) {
-          setStatusMessage('로그인 확인 완료! 메인 화면으로 이동합니다...');
+        } else if (!shouldNavigateToMain) {
+          setStatusMessage('로그인이 필요합니다...');
         }
 
         // 스플래시 최소 시간 대기

@@ -55,6 +55,8 @@ export const AppText: React.FC<AppTextProps> = ({
         mutedStyle,
         style,
       ]}
+      // @ts-ignore - includeFontPadding is Android-specific
+      includeFontPadding={false}
     >
       {children}
     </RNText>

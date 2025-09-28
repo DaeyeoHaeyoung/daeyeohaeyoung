@@ -187,6 +187,7 @@ export default function PostDetailScreen() {
 
         if (addr.city) addressParts.push(addr.city);
         if (addr.district) addressParts.push(addr.district);
+        if (addr.subregion) addressParts.push(addr.subregion); // 동/읍/면 정보
         if (addr.street) addressParts.push(addr.street);
 
         const formattedAddress =

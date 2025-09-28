@@ -7,7 +7,10 @@ import {
   Alert,
   Modal,
   ScrollView,
+  ActivityIndicator,
 } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import QRCode from 'react-native-qrcode-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -34,7 +37,7 @@ import {
   canonicalizeJson,
   sha256Hash,
 } from '@/utils/crypto';
-import { getContractJSON, submitSignature } from '@/api/rental';
+import { getContractJSON, submitSignature, issueReturnQR } from '@/api/rental';
 import { registerPublicKey } from '@/api/signature';
 import { uploadImageToS3, svgToPngBlob } from '@/api/utils';
 
@@ -83,47 +86,95 @@ export default function QRReturnScreen() {
     renterName: '',
   });
 
+  // 날짜 선택 관련 상태
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(new Date());
+
   const signatureRef = useRef<any>(null);
 
+  // 날짜 포맷팅 함수
+  const formatDate = (date: Date) => {
+    return date.toLocaleDateString('ko-KR', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+  };
+
+  // 날짜 선택 핸들러
+  const handleDateChange = (event: any, selectedDate?: Date) => {
+    setShowDatePicker(false);
+    if (selectedDate) {
+      setSelectedDate(selectedDate);
+      setReturnData((prev) => ({
+        ...prev,
+        returnDate: selectedDate.toISOString().split('T')[0],
+      }));
+    }
+  };
+
   // 1단계: QR 생성 조건 입력 (구매자)
-  const handleGenerateQR = () => {
+  const handleGenerateQR = async () => {
     if (!returnData.returnDate) {
       Alert.alert('알림', '실제 반납일을 입력해주세요.');
       return;
     }
 
-    // JWT 토큰 생성 시뮬레이션 (실제로는 서버 API 호출)
-    const mockJWTPayload = {
-      act: 'RETURN',
-      itemId: returnData.itemId,
-      returnDate: returnData.returnDate,
-      lateFee: returnData.lateFee,
-      rentalFee: returnData.rentalFee,
-      exp: Math.floor(Date.now() / 1000) + 180, // 3분 후 만료
-      jti: `qr_return_${Date.now()}`, // 고유 ID
-    };
+    try {
+      setIsLoading(true);
+      console.log('🔄 [QR-RETURN] 반납용 QR 생성 시작');
 
-    const mockToken = btoa(JSON.stringify(mockJWTPayload));
-    setQrToken(mockToken);
-    setTokenExpiry(180); // 3분 = 180초
-
-    // 타이머 시작
-    const timer = setInterval(() => {
-      setTokenExpiry((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer);
-          Alert.alert(
-            'QR 만료',
-            'QR 코드가 만료되었습니다. 새로 생성해주세요.'
-          );
-          setStep('qr-generate');
-          return 0;
-        }
-        return prev - 1;
+      // 실제 반납용 QR 생성 API 호출
+      const response = await issueReturnQR({
+        itemId: parseInt(returnData.itemId),
       });
-    }, 1000);
 
-    setStep('qr-display');
+      console.log('✅ [QR-RETURN] 반납용 QR 생성 성공:', response);
+
+      const { qrUrl, expiresAt } = response.data;
+
+      // qrUrl에서 토큰 추출 (daeyo://qr?token=...)
+      const tokenMatch = qrUrl.match(/token=([^&]+)/);
+      const token = tokenMatch ? tokenMatch[1] : qrUrl;
+
+      setQrToken(token);
+
+      // 만료 시간 계산
+      const expiryTime = new Date(expiresAt).getTime();
+      const currentTime = Date.now();
+      const remainingSeconds = Math.max(
+        0,
+        Math.floor((expiryTime - currentTime) / 1000)
+      );
+      setTokenExpiry(remainingSeconds);
+
+      // 타이머 시작
+      const timer = setInterval(() => {
+        setTokenExpiry((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            Alert.alert(
+              'QR 만료',
+              'QR 코드가 만료되었습니다. 새로 생성해주세요.'
+            );
+            setStep('qr-generate');
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+
+      setStep('qr-display');
+    } catch (error) {
+      console.error('❌ [QR-RETURN] 반납용 QR 생성 실패:', error);
+      Alert.alert(
+        'QR 생성 실패',
+        '반납용 QR 코드 생성 중 오류가 발생했습니다. 다시 시도해주세요.',
+        [{ text: '확인' }]
+      );
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // 2단계: QR 스캔 (판매자)
@@ -228,7 +279,7 @@ export default function QRReturnScreen() {
           console.log('✅ [QR-RETURN] 서명 이미지 업로드 완료');
         } catch (uploadError) {
           console.warn('⚠️ [QR-RETURN] 이미지 업로드 실패:', uploadError);
-          uploadedImageKey = undefined; // 이미지 없이 진행
+          uploadedImageKey = ''; // 이미지 없이 진행
         }
       }
 
@@ -288,8 +339,19 @@ export default function QRReturnScreen() {
 
   // 완료
   const handleComplete = () => {
-    // 메인 페이지(홈 탭)로 이동
-    router.push('/(tabs)');
+    // 채팅방으로 돌아가기 (반납 완료 상태 업데이트를 위해)
+    if (chatRoomId) {
+      router.push({
+        pathname: '/chat-room/[id]',
+        params: {
+          id: Array.isArray(chatRoomId) ? chatRoomId[0] : chatRoomId,
+          rentalStatus: 'returned', // 반납 완료 상태로 전달
+        },
+      });
+    } else {
+      // 채팅방 ID가 없으면 메인 페이지로 이동
+      router.push('/(tabs)');
+    }
   };
 
   // QR 생성 조건 입력 단계 (구매자)
@@ -308,25 +370,47 @@ export default function QRReturnScreen() {
         <Text style={styles.ownerInfo}>대여자: {returnData.ownerName}</Text>
       </View>
 
-      <View style={styles.form}>
-        <View style={styles.inputGroup}>
-          <Input
-            label="실제 반납일"
-            placeholder="예: 2024-01-20"
-            value={returnData.returnDate}
-            onChangeText={(text) =>
-              setReturnData((prev) => ({ ...prev, returnDate: text }))
-            }
-            leftIcon={<Calendar size={16} color={Colors.primary} />}
-            required
-          />
+      <View style={styles.rentalConditionsSection}>
+        {/* 반납일 선택 */}
+        <View style={styles.conditionItem}>
+          <Text style={styles.conditionLabel}>실제 반납일</Text>
+          <TouchableOpacity
+            style={styles.dateSelectButton}
+            onPress={() => setShowDatePicker(true)}
+          >
+            <Text style={styles.dateSelectText}>
+              {returnData.returnDate ? formatDate(selectedDate) : '날짜 선택'}
+            </Text>
+            <Calendar size={16} color={Colors.primary} />
+          </TouchableOpacity>
         </View>
       </View>
 
-      <TouchableOpacity style={styles.primaryButton} onPress={handleGenerateQR}>
-        <QrCode size={20} color="white" />
-        <Text style={styles.primaryButtonText}>반납 QR 코드 생성</Text>
+      <TouchableOpacity
+        style={[styles.primaryButton, isLoading && styles.disabledButton]}
+        onPress={handleGenerateQR}
+        disabled={isLoading}
+      >
+        {isLoading ? (
+          <ActivityIndicator size="small" color="white" />
+        ) : (
+          <QrCode size={20} color="white" />
+        )}
+        <Text style={styles.primaryButtonText}>
+          {isLoading ? 'QR 생성 중...' : '반납 QR 코드 생성'}
+        </Text>
       </TouchableOpacity>
+
+      {/* 날짜 선택 모달 */}
+      {showDatePicker && (
+        <DateTimePicker
+          value={selectedDate}
+          mode="date"
+          display="default"
+          onChange={handleDateChange}
+          minimumDate={new Date()}
+        />
+      )}
     </ScrollView>
   );
 
@@ -343,8 +427,16 @@ export default function QRReturnScreen() {
 
       <View style={styles.qrContainer}>
         <View style={styles.qrCodeBox}>
-          <QrCode size={120} color="#EF4444" />
-          <Text style={styles.qrToken}>Return Token: {qrToken.slice(-8)}</Text>
+          {qrToken ? (
+            <QRCode
+              value={qrToken}
+              size={120}
+              color="#EF4444"
+              backgroundColor="white"
+            />
+          ) : (
+            <ActivityIndicator size="large" color="#EF4444" />
+          )}
         </View>
 
         <View style={styles.timerContainer}>
@@ -363,17 +455,12 @@ export default function QRReturnScreen() {
         </View>
       </View>
 
-      <View style={styles.buttonGroup}>
-        <TouchableOpacity
-          style={styles.secondaryButton}
-          onPress={() => setStep('qr-generate')}
-        >
-          <Text style={styles.secondaryButtonText}>정보 수정</Text>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.primaryButton} onPress={handleQRScan}>
-          <Text style={styles.primaryButtonText}>QR 스캔 시뮬레이션</Text>
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity
+        style={styles.primaryButton}
+        onPress={() => setStep('complete')}
+      >
+        <Text style={styles.primaryButtonText}>완료</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 
@@ -507,17 +594,19 @@ export default function QRReturnScreen() {
             />
           </View>
 
-          <TouchableOpacity
-            style={styles.confirmSignatureButton}
-            onPress={() => {
-              setShowSignature(false);
-              setTimeout(() => {
-                setStep('complete');
-              }, 100);
-            }}
-          >
-            <Text style={styles.confirmSignatureButtonText}>서명 완료</Text>
-          </TouchableOpacity>
+          <View style={styles.signatureButtonContainer}>
+            <TouchableOpacity
+              style={styles.confirmSignatureButton}
+              onPress={() => {
+                setShowSignature(false);
+                setTimeout(() => {
+                  setStep('complete');
+                }, 100);
+              }}
+            >
+              <Text style={styles.confirmSignatureButtonText}>서명 완료</Text>
+            </TouchableOpacity>
+          </View>
         </SafeAreaView>
       </Modal>
     </View>
@@ -585,14 +674,14 @@ export default function QRReturnScreen() {
   };
 
   const getStepIndex = () => {
-    const steps = ['qr-generate', 'qr-display', 'signature', 'complete'];
+    const steps = ['qr-generate', 'qr-display', 'complete'];
     return steps.indexOf(step);
   };
 
-  const stepNames = ['반납정보', 'QR생성', '전자서명', '완료'];
+  const stepNames = ['반납정보', 'QR생성', '완료'];
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <Header title="QR 반납 처리" showBack />
 
       <Stepper
@@ -956,6 +1045,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  disabledButton: {
+    backgroundColor: '#9CA3AF',
+    opacity: 0.6,
+  },
   primaryButtonText: {
     color: 'white',
     fontSize: 16,
@@ -975,5 +1068,51 @@ const styles = StyleSheet.create({
     color: '#0369A1',
     textAlign: 'center',
     fontWeight: '500',
+  },
+  // 대여 조건 섹션 스타일
+  rentalConditionsSection: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 24,
+  },
+  conditionItem: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    marginBottom: 8,
+  },
+  conditionLabel: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+  },
+  dateSelectButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  dateSelectText: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#374151',
+    marginRight: 6,
+  },
+  signatureButtonContainer: {
+    padding: 20,
+    backgroundColor: '#FFFFFF',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
   },
 });

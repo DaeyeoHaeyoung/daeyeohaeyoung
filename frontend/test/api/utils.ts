@@ -8,11 +8,21 @@ export const svgToBlob = (svgString: string): Blob => {
   return new Blob([svgString], { type: 'image/svg+xml' });
 };
 
-// SVG를 PNG Blob으로 변환 (Canvas 사용)
+// SVG를 PNG Blob으로 변환 (React Native 호환)
 export const svgToPngBlob = async (svgString: string): Promise<Blob> => {
   return new Promise((resolve, reject) => {
     try {
-      // Canvas 생성
+      // React Native 환경 체크
+      if (typeof document === 'undefined') {
+        // React Native에서는 SVG를 그대로 Blob으로 변환
+        // 실제 앱에서는 react-native-svg나 다른 라이브러리 사용 권장
+        console.log('🔄 [RN] SVG를 직접 Blob으로 변환 (개발용)');
+        const svgBlob = new Blob([svgString], { type: 'image/svg+xml' });
+        resolve(svgBlob);
+        return;
+      }
+
+      // Web 환경에서는 Canvas 사용
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
       if (!ctx) {

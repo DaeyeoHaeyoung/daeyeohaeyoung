@@ -6,6 +6,17 @@ import { User } from '@/stores/userStore';
 
 const Text = AppText;
 
+// 온도에 따른 색상 결정 함수
+const getTemperatureColor = (temperature: number): string => {
+  if (temperature < 36.7) {
+    return '#EF4444'; // 빨간색 - 낮은 신뢰도
+  } else if (temperature < 36.9) {
+    return '#F59E0B'; // 주황색 - 보통 신뢰도
+  } else {
+    return '#10B981'; // 초록색 - 높은 신뢰도
+  }
+};
+
 interface ProfileSectionProps {
   user: User;
   variant?: 'default' | 'compact';
@@ -16,51 +27,25 @@ export default function ProfileSection({
   variant = 'default',
 }: ProfileSectionProps) {
   const isCompact = variant === 'compact';
-  return (
-    <View
-      style={[styles.profileSection, isCompact && styles.profileSectionCompact]}
-    >
-      <View
-        style={[styles.profileHeader, isCompact && styles.profileHeaderCompact]}
-      >
-        <Image
-          source={{
-            uri:
-              user.profileImage ||
-              'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
-          }}
-          style={[styles.avatar, isCompact && styles.avatarCompact]}
-        />
-        <View style={styles.profileInfo}>
-          <Text
-            variant="title"
-            weight="bold"
-            style={[styles.userName, isCompact && styles.userNameCompact]}
-          >
-            {user.name || '사용자'}
-          </Text>
-          {!isCompact && (
-            <>
-              <View style={styles.locationContainer}>
-                <MapPin size={14} color="#6B7280" />
-                <Text variant="body" color="secondary" style={styles.location}>
-                  {user.location || '위치 미설정'}
-                </Text>
-              </View>
-              <View style={styles.joinDateContainer}>
-                <Clock size={14} color="#6B7280" />
-                <Text
-                  variant="caption"
-                  color="secondary"
-                  style={styles.joinDate}
-                >
-                  {user.joinDate || '가입일 미설정'} 가입
-                </Text>
-              </View>
-            </>
-          )}
-        </View>
-        {isCompact && (
+
+  if (isCompact) {
+    // compact 버전은 기존 스타일 유지
+    return (
+      <View style={[styles.profileSection, styles.profileSectionCompact]}>
+        <View style={[styles.profileHeader, styles.profileHeaderCompact]}>
+          <Image
+            source={{
+              uri:
+                user.profileImage ||
+                'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+            }}
+            style={styles.avatarCompact}
+          />
+          <View style={styles.profileInfo}>
+            <Text variant="title" weight="bold" style={styles.userNameCompact}>
+              {user.name || '사용자'}
+            </Text>
+          </View>
           <View style={styles.ratingSectionCompact}>
             <View style={styles.ratingContainer}>
               <Star size={16} color="#FFD700" fill="#FFD700" />
@@ -76,31 +61,138 @@ export default function ProfileSection({
               </Text>
             </View>
           </View>
-        )}
+        </View>
       </View>
+    );
+  }
 
-      {!isCompact && (
-        <View style={styles.ratingSection}>
-          <View style={styles.ratingContainer}>
-            <Star size={16} color="#FFD700" fill="#FFD700" />
-            <Text variant="body" weight="semibold" style={styles.rating}>
-              {user.rating || '0.0'}
-            </Text>
-            <Text
-              variant="caption"
-              color="secondary"
-              style={styles.reviewCount}
-            >
-              ({user.reviewCount || 0}개 후기)
+  // default 버전은 상세페이지 스타일 적용
+  return (
+    <View style={styles.ownerSection}>
+      <Text style={styles.sectionTitle}>내 정보</Text>
+      <View style={styles.ownerInfo}>
+        <Image
+          source={{
+            uri:
+              user.profileImage ||
+              'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=200',
+          }}
+          style={styles.ownerProfileImage}
+        />
+        <View style={styles.ownerDetails}>
+          <Text style={styles.ownerName}>{user.name || '사용자'}</Text>
+          <Text style={styles.ownerJoinDate}>
+            {user.joinDate ||
+              new Date()
+                .toLocaleDateString('ko-KR', {
+                  year: 'numeric',
+                  month: '2-digit',
+                })
+                .replace(/\//g, '.')}{' '}
+            가입
+          </Text>
+          <View style={styles.temperatureContainer}>
+            <Text style={styles.temperatureLabel}>신뢰도</Text>
+            <View style={styles.temperatureBar}>
+              <View
+                style={[
+                  styles.temperatureFill,
+                  {
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        user.reliabilityTemp
+                          ? Number(user.reliabilityTemp)
+                          : 36.5
+                      )
+                    )}%`,
+                    backgroundColor: getTemperatureColor(
+                      user.reliabilityTemp || 36.5
+                    ),
+                  },
+                ]}
+              />
+            </View>
+            <Text style={styles.temperatureValue}>
+              {user.reliabilityTemp
+                ? Number(user.reliabilityTemp).toFixed(1)
+                : '36.5'}
+              °C
             </Text>
           </View>
         </View>
-      )}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // 상세페이지 스타일 (default 버전용)
+  ownerSection: {
+    padding: 16,
+    backgroundColor: '#FFFFFF',
+    marginBottom: 8,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 0,
+  },
+  ownerInfo: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginTop: 12,
+  },
+  ownerProfileImage: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    marginRight: 12,
+  },
+  ownerDetails: {
+    flex: 1,
+  },
+  ownerName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#111827',
+    marginBottom: 4,
+  },
+  ownerJoinDate: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginBottom: 12,
+  },
+  temperatureContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  temperatureLabel: {
+    fontSize: 14,
+    color: '#6B7280',
+    marginRight: 8,
+  },
+  temperatureBar: {
+    flex: 1,
+    height: 8,
+    backgroundColor: '#E5E7EB',
+    borderRadius: 4,
+    marginRight: 8,
+    overflow: 'hidden',
+  },
+  temperatureFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
+  temperatureValue: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#111827',
+  },
+
+  // 기존 스타일 (compact 버전용)
   profileSection: {
     padding: 16,
     backgroundColor: '#FFFFFF',

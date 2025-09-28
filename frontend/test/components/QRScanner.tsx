@@ -21,6 +21,7 @@ interface QRScannerProps {
   onScan: (data: string) => void;
   title?: string;
   subtitle?: string;
+  isReturn?: boolean; // 반납용 QR 스캔인지 구분
 }
 
 const Text = AppText;
@@ -31,6 +32,7 @@ export default function QRScanner({
   onScan,
   title = 'QR 코드 스캔',
   subtitle = 'QR 코드를 카메라에 맞춰주세요',
+  isReturn = false,
 }: QRScannerProps) {
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [scanned, setScanned] = useState(false);
@@ -55,27 +57,63 @@ export default function QRScanner({
     type: string;
     data: string;
   }) => {
-    if (scanned) return; // 이미 스캔된 경우 무시
+    console.log('=== 📷 [QR SCANNER] 바코드 스캔 이벤트 발생 ===');
+    console.log(
+      '🔍 [QR SCANNER] 스캔 상태 확인:',
+      scanned ? '이미 스캔됨' : '스캔 가능'
+    );
 
+    if (scanned) {
+      console.log('⏸️ [QR SCANNER] 이미 스캔된 상태 - 무시');
+      return; // 이미 스캔된 경우 무시
+    }
+
+    console.log('🎯 [QR SCANNER] 새로운 스캔 처리 시작');
     setScanned(true);
-    console.log('📱 [QR-SCANNER] QR 코드 스캔됨:', { type, data });
+
+    console.log('📊 [QR SCANNER] 스캔 결과 상세 정보:');
+    console.log('  - 바코드 타입:', type);
+    console.log('  - 데이터 원본:', data);
+    console.log('  - 데이터 길이:', data?.length || 0);
+    console.log('  - 데이터 타입:', typeof data);
+    console.log('  - 빈 문자열 여부:', !data);
+    console.log('  - 공백 제거 후:', data?.trim());
+    console.log('  - 유효성 검사:', !!(data && data.trim()) ? '통과' : '실패');
 
     // QR 데이터 검증
     if (data && data.trim()) {
+      console.log('✅ [QR SCANNER] 유효한 QR 데이터 확인됨');
+      console.log('🚀 [QR SCANNER] 상위 컴포넌트로 데이터 전달 중...');
+      console.log('📤 [QR SCANNER] 전달 데이터:', data);
+
       onScan(data);
+
+      console.log('🔒 [QR SCANNER] 스캐너 닫기 중...');
       onClose();
+      console.log('✅ [QR SCANNER] QR 스캔 프로세스 완료');
     } else {
+      console.error('❌ [QR SCANNER] 무효한 QR 데이터!');
+      console.error('🚨 [QR SCANNER] 실패 원인 분석:');
+      console.error('  - data 존재:', !!data);
+      console.error('  - data 값:', data);
+      console.error('  - trim() 결과:', data?.trim());
+      console.error('  - 최종 검증:', !!(data && data.trim()));
+
       Alert.alert(
         '스캔 실패',
         '유효하지 않은 QR 코드입니다. 다시 스캔해주세요.',
         [
           {
             text: '확인',
-            onPress: () => setScanned(false),
+            onPress: () => {
+              console.log('🔄 [QR SCANNER] 사용자가 확인 - 스캔 상태 초기화');
+              setScanned(false);
+            },
           },
         ]
       );
     }
+    console.log('=== 📷 [QR SCANNER] 바코드 스캔 이벤트 종료 ===');
   };
 
   const toggleFlash = () => {
@@ -160,10 +198,34 @@ export default function QRScanner({
               <View style={styles.scanArea}>
                 {/* 스캔 프레임 */}
                 <View style={styles.scanFrame}>
-                  <View style={[styles.corner, styles.topLeft]} />
-                  <View style={[styles.corner, styles.topRight]} />
-                  <View style={[styles.corner, styles.bottomLeft]} />
-                  <View style={[styles.corner, styles.bottomRight]} />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.topLeft,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.topRight,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.bottomLeft,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.corner,
+                      styles.bottomRight,
+                      isReturn && styles.cornerReturn,
+                    ]}
+                  />
                 </View>
               </View>
               <View style={styles.overlaySide} />
@@ -201,7 +263,7 @@ export default function QRScanner({
 }
 
 const scanAreaSize = 250;
-const overlayColor = 'rgba(0, 0, 0, 0.7)';
+const overlayColor = 'transparent';
 
 const styles = StyleSheet.create({
   container: {
@@ -314,6 +376,9 @@ const styles = StyleSheet.create({
     right: 0,
     borderLeftWidth: 0,
     borderTopWidth: 0,
+  },
+  cornerReturn: {
+    borderColor: '#EF4444', // 빨간색
   },
   overlayBottom: {
     flex: 1,

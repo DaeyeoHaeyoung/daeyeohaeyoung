@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -42,6 +42,7 @@ import {
   getKeyId,
   getPrivateKey,
   signWithPrivateKey,
+  signWithPrivateKeyFromData,
   canonicalizeJson,
   sha256Hash,
 } from '@/utils/crypto';
@@ -53,8 +54,10 @@ import {
 } from '@/utils/contractTemplate';
 import Input from '@/components/Input';
 import AppText from '@/components/AppText';
+import KeyGenerationStatus from '@/components/serverDriven/KeyGenerationStatus';
 import { useUser } from '@/stores/userStore';
 import { getItem, ItemResponse } from '@/api/itemApi';
+import { useImageUrl } from '@/hooks/useImageUrl';
 
 const Text = AppText;
 
@@ -66,7 +69,7 @@ interface RentalQRData {
   rentalFee: string;
   returnDate: string;
   lateFee: string;
-  renterName: string;
+  borrowerName: string; // 빌리는 사람
 }
 
 export default function QRPaymentScreen() {
@@ -75,8 +78,8 @@ export default function QRPaymentScreen() {
   const router = useRouter();
   const { currentUser } = useUser();
 
-  // 판매자인지 구매자인지 구분 (실제로는 사용자 정보로 판단)
-  const [userRole, setUserRole] = useState<'seller' | 'buyer'>('seller');
+  // 빌려주는 사람인지 빌리는 사람인지 구분 (실제로는 사용자 정보로 판단)
+  const [userRole, setUserRole] = useState<'lender' | 'borrower'>('lender');
   const [step, setStep] = useState<
     | 'signature'
     | 'qr-generate'
@@ -95,20 +98,51 @@ export default function QRPaymentScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isGeneratingKeys, setIsGeneratingKeys] = useState(false);
   const [hasKeyPair, setHasKeyPair] = useState(false);
+  const [hasContractCompleted, setHasContractCompleted] = useState(false);
+  const hasContractCompletedRef = useRef(false);
+  const [qrGenerationFailed, setQrGenerationFailed] = useState(false);
+
+  // hasContractCompleted 상태가 변경될 때 ref도 업데이트
+  useEffect(() => {
+    hasContractCompletedRef.current = hasContractCompleted;
+  }, [hasContractCompleted]);
+
+  // step이 변경될 때 타이머 정리
+  useEffect(() => {
+    if (step !== 'qr-display' && tokenExpiry > 0) {
+      // qr-display 단계가 아니면 타이머를 정리하고 만료 시간을 0으로 설정
+      setTokenExpiry(0);
+    }
+  }, [step]);
   const [rentalId, setRentalId] = useState<string>('');
   const [rentalData, setRentalData] = useState<RentalQRData>({
     itemId: (postId as string) || '1',
     itemTitle: (itemTitle as string) || '물품명을 불러오는 중...',
     itemImage: (itemImage as string) || '',
-    ownerName: (ownerName as string) || currentUser.name || '판매자',
+    ownerName: (ownerName as string) || currentUser.name || '빌려주는 사람',
     rentalFee: '', // 아이템 정보에서 자동 설정
     returnDate: '', // 사용자가 선택해야 함
     lateFee: '', // 아이템 정보에서 자동 설정
-    renterName: '', // 대여자는 QR 스캔 후 결정
+    borrowerName: '', // 빌리는 사람은 QR 스캔 후 결정
   });
 
   const [itemDetails, setItemDetails] = useState<ItemResponse | null>(null);
   const [loadingItemDetails, setLoadingItemDetails] = useState(false);
+
+  // 아이템 이미지 URL 가져오기
+  const { imageUrl: itemImageUrl, loading: imageLoading } = useImageUrl(
+    itemDetails?.imageKey || null
+  );
+
+  // 이미지 로딩 상태 디버깅
+  useEffect(() => {
+    console.log('🖼️ [QR-PAYMENT] 이미지 상태:', {
+      imageKey: itemDetails?.imageKey,
+      itemImageUrl,
+      imageLoading,
+      hasItemDetails: !!itemDetails,
+    });
+  }, [itemDetails?.imageKey, itemImageUrl, imageLoading, itemDetails]);
 
   const signatureRef = useRef<any>(null);
 
@@ -131,6 +165,10 @@ export default function QRPaymentScreen() {
 
   // 총 대여료 계산 함수
   const calculateTotalRentalFee = () => {
+    // 반납일이 선택되지 않았으면 null 반환
+    if (!rentalData.returnDate) {
+      return null;
+    }
     const dailyRate =
       itemDetails?.dailyRentAmount || parseInt(rentalData.rentalFee) || 0;
     const days = calculateRentalDays();
@@ -164,14 +202,25 @@ export default function QRPaymentScreen() {
         );
 
         const itemData = await getItem(parseInt(postId as string));
-        console.log('✅ [QR-PAYMENT] 아이템 상세 정보 조회 완료:', itemData);
+        console.log('✅ [QR-PAYMENT] 아이템 상세 정보 조회 완료:', {
+          ...itemData,
+          imageKey: itemData.imageKey,
+          imageUrl: itemData.imageUrl,
+        });
+        console.log('🔍 [QR-PAYMENT] ownerName 비교:', {
+          'API에서 가져온 ownerName': itemData.ownerName,
+          'URL 파라미터 ownerName': ownerName,
+          'rentalData.ownerName': rentalData.ownerName,
+          'currentUser.name': currentUser.name,
+        });
 
         setItemDetails(itemData);
 
         // 아이템 정보로 대여 데이터 업데이트
         setRentalData((prev) => ({
           ...prev,
-          itemTitle: itemData.title || itemData.name,
+          itemTitle: itemData.name || itemData.title, // 물건 이름(name)을 우선 사용
+          ownerName: itemData.ownerName || prev.ownerName, // API에서 가져온 ownerName 사용
           rentalFee: itemData.dailyRentAmount.toString(),
           lateFee: itemData.lateFeeAmt.toString(),
           // damageCompAmount는 별도로 저장 (계약서에서 사용)
@@ -205,12 +254,25 @@ export default function QRPaymentScreen() {
     fetchItemDetails();
   }, [postId]);
 
+  // step이 qr-display가 아닐 때 타이머 정리
+  useEffect(() => {
+    if (step !== 'qr-display' && tokenExpiry > 0) {
+      // qr-display 단계가 아니면 타이머를 정리하고 만료 시간을 0으로 설정
+      setTokenExpiry(0);
+    }
+  }, [step]);
+
   // QR 자동 생성 useEffect (컴포넌트 최상위 레벨에 배치)
   React.useEffect(() => {
-    if (step === 'qr-generate' && !qrToken && !isLoading) {
+    if (
+      step === 'qr-generate' &&
+      !qrToken &&
+      !isLoading &&
+      !qrGenerationFailed
+    ) {
       generateQR();
     }
-  }, [step, qrToken, isLoading]);
+  }, [step, qrToken, isLoading, qrGenerationFailed]);
 
   // 날짜 선택기 핸들러
   const handleDateChange = (event: any, selectedDate?: Date) => {
@@ -274,13 +336,14 @@ export default function QRPaymentScreen() {
   const generateQR = async () => {
     try {
       setIsLoading(true);
+      setQrGenerationFailed(false); // 재시도 시 실패 상태 초기화
       console.log('🔐 [QR-PAYMENT] QR 생성 시작');
 
       // 1. 서명 이미지 업로드 (있는 경우)
       let signatureImageKey = '';
       if (signatureSvg) {
         try {
-          console.log('📤 [QR-PAYMENT] 판매자 서명 이미지 업로드 시작');
+          console.log('📤 [QR-PAYMENT] 빌려주는 사람 서명 이미지 업로드 시작');
 
           // Presigned URL 발급
           const filename = `signature_${Date.now()}.png`;
@@ -316,7 +379,7 @@ export default function QRPaymentScreen() {
         dailyRentAmount: parseInt(rentalData.rentalFee) || 10000,
         lateFeeAmt: parseInt(rentalData.lateFee) || 2000,
         damageCompAmount: itemDetails?.damageCompAmount || 300000, // 기본값
-        sellerId: currentUser.id,
+        sellerId: currentUser.id, // 백엔드 API 호환성을 위해 유지
         imageKey: signatureImageKey,
       };
 
@@ -332,14 +395,11 @@ export default function QRPaymentScreen() {
       const standardContract = createStandardContract(contractData);
       console.log('📄 [QR-PAYMENT] 표준 계약서 생성:', standardContract);
 
-      // 4. 계약서를 정규화된 JSON으로 변환 후 해시 생성
+      // 4. 계약서를 정규화된 JSON으로 변환
       const canonicalJson = contractToCanonicalJson(standardContract);
-      const payloadHash = await sha256Hash(canonicalJson);
-
       console.log('🔐 [QR-PAYMENT] 정규화된 JSON:', canonicalJson);
-      console.log('🔐 [QR-PAYMENT] 페이로드 해시:', payloadHash);
 
-      // 4. 실제 서명 시점에 키 재확인
+      // 5. 실제 서명 시점에 키 재확인
       const privateKey = await getPrivateKey();
       const keyId = await getKeyId();
 
@@ -356,7 +416,15 @@ export default function QRPaymentScreen() {
         return;
       }
 
-      const userSignature = await signWithPrivateKey(privateKey, payloadHash);
+      // 6. forge에서 직접 정규화된 JSON을 해시+서명
+      const userSignature = await signWithPrivateKeyFromData(
+        privateKey,
+        canonicalJson
+      );
+
+      // 7. 백엔드 호환을 위해 해시도 생성 (서버에서 검증용)
+      const payloadHash = await sha256Hash(canonicalJson);
+      console.log('🔐 [QR-PAYMENT] 페이로드 해시:', payloadHash);
       console.log('✅ [QR-PAYMENT] 전자서명 생성 완료');
 
       // 5. 계약 초안 제출 (전자서명 포함)
@@ -372,67 +440,141 @@ export default function QRPaymentScreen() {
         imageKey: signatureImageKey,
       };
 
-      console.log('📝 [QR-PAYMENT] 계약 초안 제출:', draftData);
+      console.log('📝 [QR-PAYMENT] 계약 초안 + QR 발급 요청:', draftData);
+
+      // 디버깅: 각 필드 상세 로그
+      console.log('=== 🔍 [DEBUG] QR 생성 요청 데이터 상세 ===');
+      console.log(
+        '📦 itemId:',
+        rentalData.itemId,
+        '(타입:',
+        typeof rentalData.itemId,
+        ')'
+      );
+      console.log('📅 dueAt:', new Date(rentalData.returnDate).toISOString());
+      console.log(
+        '💰 dailyRentAmount:',
+        parseInt(rentalData.rentalFee) || 10000
+      );
+      console.log('⏰ lateFeeAmt:', parseInt(rentalData.lateFee) || 2000);
+      console.log(
+        '🛡️ damageCompAmount:',
+        itemDetails?.damageCompAmount || 300000
+      );
+      console.log('🔑 kid:', keyId, '(길이:', keyId?.length, ')');
+      console.log(
+        '🔐 payloadHash:',
+        payloadHash,
+        '(길이:',
+        payloadHash?.length,
+        ')'
+      );
+      console.log(
+        '✍️ userSigB64u:',
+        userSignature,
+        '(길이:',
+        userSignature?.length,
+        ')'
+      );
+      console.log('🖼️ imageKey:', signatureImageKey || 'empty');
+      console.log('📊 JSON 크기:', JSON.stringify(draftData).length, '바이트');
+      console.log('===============================================');
+
       const draftResponse = await draftContract(draftData);
+
+      console.log('✅ [QR-PAYMENT] 계약 초안 + QR 발급 완료:', draftResponse);
+
+      // 백엔드 스펙에 따라 draftContract에서 바로 QR 정보 반환
       const newRentalId = draftResponse.data.rentalId;
+      const qrUrl = draftResponse.data.qrUrl;
+      const expiresAt = draftResponse.data.expiresAt;
+
       setRentalId(newRentalId);
-      console.log('✅ [QR-PAYMENT] 계약 초안 생성 완료:', newRentalId);
+      setQrUrl(qrUrl);
+      setQrToken(qrUrl); // QR 표시용
 
-      // 2. QR 발급
-      const qrData = {
-        itemId: parseInt(rentalData.itemId),
-        proposedDueAt: new Date(rentalData.returnDate).toISOString(),
-        ttlSeconds: 180, // 3분
-      };
+      // 만료 시간 계산 (초 단위)
+      const expireTime = new Date(expiresAt).getTime();
+      const currentTime = new Date().getTime();
+      const remainingSeconds = Math.max(
+        0,
+        Math.floor((expireTime - currentTime) / 1000)
+      );
+      setTokenExpiry(remainingSeconds);
 
-      console.log('📱 [QR-PAYMENT] QR 발급 요청:', qrData);
-      const qrResponse = await issuePickupQR(qrData);
-      console.log('✅ [QR-PAYMENT] QR 발급 완료:', qrResponse);
-
-      setQrUrl(qrResponse.data.qrUrl);
-      setQrToken(qrResponse.data.qrUrl); // QR 표시용
-      setTokenExpiry(180);
+      console.log('🎯 [QR-PAYMENT] QR URL:', qrUrl);
+      console.log('⏰ [QR-PAYMENT] 남은 시간:', remainingSeconds, '초');
 
       // 타이머 시작
       const timer = setInterval(() => {
         setTokenExpiry((prev) => {
           if (prev <= 1) {
             clearInterval(timer);
-            Alert.alert(
-              'QR 만료',
-              'QR 코드가 만료되었습니다. 새로 생성해주세요.'
-            );
-            setStep('qr-generate');
+            // 계약 완료 후에는 QR 만료 알람을 표시하지 않음
+            if (!hasContractCompletedRef.current) {
+              Alert.alert(
+                'QR 만료',
+                'QR 코드가 만료되었습니다. 새로 생성해주세요.'
+              );
+              setStep('qr-generate');
+            }
             return 0;
           }
           return prev - 1;
         });
       }, 1000);
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ [QR-PAYMENT] QR 생성 실패:', error);
+      setQrGenerationFailed(true); // 실패 상태 설정
+
+      // 상세 에러 분석
+      let errorMessage = '알 수 없는 오류가 발생했습니다.';
+      let debugInfo = '';
+
+      if (error?.response?.status === 500) {
+        errorMessage = '서버 내부 오류 (500)';
+        debugInfo = `응답: ${
+          error?.response?.data ||
+          error?.response?._response ||
+          'No response data'
+        }`;
+
+        // "not found" 관련 에러 체크
+        if (error?.response?._response?.includes('not found')) {
+          errorMessage =
+            '데이터를 찾을 수 없음 - itemId나 사용자 정보를 확인해주세요';
+          debugInfo += `\n아이템 ID: ${rentalData.itemId}`;
+        }
+      } else if (error?.response?.status === 400) {
+        errorMessage = '잘못된 요청 데이터';
+        debugInfo = JSON.stringify(error?.response?.data, null, 2);
+      } else if (error?.response?.status === 401) {
+        errorMessage = '인증 오류 - 로그인을 다시 해주세요';
+      } else if (error?.response?.status === 404) {
+        errorMessage = 'API 엔드포인트를 찾을 수 없음';
+      } else if (error?.message?.includes('Network Error')) {
+        errorMessage = '네트워크 연결 오류';
+      }
+
+      console.error('🔍 [DEBUG] 에러 상세 정보:', {
+        status: error?.response?.status,
+        statusText: error?.response?.statusText,
+        data: error?.response?.data,
+        message: error?.message,
+        itemId: rentalData.itemId,
+      });
+
       Alert.alert(
         'QR 생성 실패',
-        'QR 코드 생성 중 오류가 발생했습니다. 다시 시도해주세요.',
-        [{ text: '확인' }]
+        `${errorMessage}\n\n${debugInfo}\n\n다시 시도하시거나 이전 단계로 돌아가세요.`,
+        [
+          { text: '이전 단계', onPress: () => setStep('signature') },
+          { text: '다시 시도', onPress: () => generateQR() },
+        ]
       );
     } finally {
       setIsLoading(false);
     }
-  };
-
-  // 2단계: QR 스캔 (구매자)
-  const handleQRScan = () => {
-    // QR 스캔 시뮬레이션 - 구매자용 페이지로 이동
-    router.push({
-      pathname: '/qr-rental',
-      params: {
-        postId: rentalData.itemId,
-        itemTitle: rentalData.itemTitle,
-        itemImage: rentalData.itemImage,
-        ownerName: rentalData.ownerName,
-        chatRoomId: chatRoomId,
-      },
-    });
   };
 
   // 1단계: 전자서명 완료
@@ -465,7 +607,9 @@ export default function QRPaymentScreen() {
         return;
       }
 
-      console.log('✅ [QR-PAYMENT] 판매자 서명 완료 - QR 생성 단계로 이동');
+      console.log(
+        '✅ [QR-PAYMENT] 빌려주는 사람 서명 완료 - QR 생성 단계로 이동'
+      );
 
       // QR 생성 단계로 이동 (generateQR에서 계약 초안 작성 + QR 발급 수행)
       setTimeout(() => {
@@ -496,25 +640,39 @@ export default function QRPaymentScreen() {
       >
         <Text style={styles.stepTitle}>QR 코드 생성 완료</Text>
         <Text style={styles.stepSubtitle}>
-          대여자가 이 QR 코드를 스캔하면 대여가 시작됩니다
+          빌리는 사람이 이 QR 코드를 스캔하면 대여가 시작됩니다
         </Text>
 
         <View style={styles.qrContainer}>
           <View style={styles.qrCodeBox}>
-            {qrToken ? (
-              <QRCode
-                value={qrToken}
-                size={200}
-                color={Colors.primary}
-                backgroundColor="white"
-                logoSize={30}
-                logoMargin={2}
-                logoBackgroundColor="transparent"
-              />
+            {qrGenerationFailed ? (
+              <>
+                <View style={styles.errorIcon}>
+                  <Text style={styles.errorIconText}>❌</Text>
+                </View>
+                <Text style={styles.errorText}>QR 생성 실패</Text>
+                <Text style={styles.errorSubText}>
+                  다시 시도 버튼을 눌러주세요
+                </Text>
+              </>
+            ) : qrToken ? (
+              <>
+                <QRCode
+                  value={qrUrl}
+                  size={200}
+                  color={Colors.primary}
+                  backgroundColor="white"
+                  logoSize={30}
+                  logoMargin={2}
+                  logoBackgroundColor="transparent"
+                />
+              </>
             ) : (
-              <QrCode size={120} color={Colors.primary} />
+              <>
+                <QrCode size={120} color={Colors.primary} />
+                <Text style={styles.loadingText}>QR 생성 중...</Text>
+              </>
             )}
-            <Text style={styles.qrToken}>Token: {qrToken.slice(-8)}</Text>
           </View>
 
           <View style={styles.timerContainer}>
@@ -525,34 +683,50 @@ export default function QRPaymentScreen() {
           </View>
         </View>
 
-        <Button
-          title="계약 완료"
-          onPress={() => setStep('contract-complete')}
-          variant="primary"
-          size="large"
-          icon={Check}
-          iconSize={20}
-          fullWidth
-          style={styles.completeButton}
-        />
-
-        <View style={styles.buttonGroup}>
-          <Button
-            title="QR 스캔 시뮬레이션"
-            onPress={handleQRScan}
-            variant="secondary"
-            size="medium"
-            fullWidth
-          />
-        </View>
+        {qrGenerationFailed ? (
+          <View style={styles.failureActions}>
+            <Button
+              title="다시 시도"
+              onPress={() => generateQR()}
+              variant="primary"
+              size="large"
+              fullWidth
+              style={{ marginBottom: 12 }}
+            />
+            <Button
+              title="이전 단계로"
+              onPress={() => setStep('signature')}
+              variant="secondary"
+              size="large"
+              fullWidth
+            />
+          </View>
+        ) : null}
 
         <View style={styles.qrInstructions}>
           <Text style={styles.instructionsTitle}>📱 QR 코드 사용법</Text>
           <Text style={styles.instructionsText}>
-            • 대여자가 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
-            코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
+            • 빌리는 사람이 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}•
+            QR 코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
           </Text>
         </View>
+
+        {!qrGenerationFailed && (
+          <Button
+            title="계약 완료"
+            onPress={() => {
+              setHasContractCompleted(true);
+              hasContractCompletedRef.current = true;
+              setStep('contract-complete');
+            }}
+            variant="primary"
+            size="large"
+            icon={Check}
+            iconSize={20}
+            fullWidth
+            style={styles.completeButton}
+          />
+        )}
       </ScrollView>
     );
   };
@@ -565,7 +739,7 @@ export default function QRPaymentScreen() {
     >
       <Text style={styles.stepTitle}>QR 코드 생성 완료</Text>
       <Text style={styles.stepSubtitle}>
-        대여자가 이 QR 코드를 스캔하면 대여가 시작됩니다
+        빌리는 사람이 이 QR 코드를 스캔하면 대여가 시작됩니다
       </Text>
 
       <View style={styles.qrContainer}>
@@ -609,19 +783,12 @@ export default function QRPaymentScreen() {
           size="medium"
           style={styles.halfButton}
         />
-        <Button
-          title="QR 스캔 시뮬레이션"
-          onPress={handleQRScan}
-          variant="primary"
-          size="medium"
-          style={styles.halfButton}
-        />
       </View>
 
       <View style={styles.qrInstructions}>
         <Text style={styles.instructionsTitle}>📱 QR 코드 사용법</Text>
         <Text style={styles.instructionsText}>
-          • 대여자가 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
+          • 빌리는 사람이 이 QR 코드를 스캔하면 대여 계약이 시작됩니다{'\n'}• QR
           코드는 3분간 유효합니다{'\n'}• 시간이 지나면 새로 생성해주세요
         </Text>
       </View>
@@ -641,186 +808,239 @@ export default function QRPaymentScreen() {
 
   // 전자서명 단계 (양쪽 모두)
   const renderSignatureStep = () => (
-    <View style={styles.signatureStepContainer}>
-      <ScrollView style={styles.contractScrollView}>
-        <View style={styles.contractSummary}>
-          <Text style={styles.contractTitle}>📋 대여 계약서</Text>
+    <ScrollView style={styles.scrollContainer}>
+      <View style={styles.contractSummary}>
+        <Text style={styles.contractTitle}>📋 대여 계약서</Text>
 
-          {/* 아이템 정보 섹션 */}
-          <View style={styles.itemInfoSection}>
-            {loadingItemDetails ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator size="small" color={Colors.primary} />
-                <Text style={styles.loadingText}>
-                  아이템 정보를 불러오는 중...
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.itemCard}>
-                {itemDetails?.images?.[0] || rentalData.itemImage ? (
-                  <Image
-                    source={{
-                      uri: itemDetails?.images?.[0] || rentalData.itemImage,
-                    }}
-                    style={styles.itemImageLarge}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <View
-                    style={[styles.itemImageLarge, styles.itemImagePlaceholder]}
-                  >
-                    <Text style={styles.itemImagePlaceholderText}>📦</Text>
-                  </View>
-                )}
-                <View style={styles.itemDetailsCard}>
-                  <Text style={styles.itemTitleCard}>
-                    {itemDetails?.title ||
-                      itemDetails?.name ||
-                      rentalData.itemTitle}
-                  </Text>
-                  <Text style={styles.itemOwner}>
-                    판매자: {itemDetails?.ownerName || rentalData.ownerName}
-                  </Text>
-                  {itemDetails && (
-                    <>
-                      <Text style={styles.itemPrice}>
-                        일일 대여료:{' '}
-                        {itemDetails.dailyRentAmount.toLocaleString()}원
-                      </Text>
-                      <Text style={styles.itemDescription}>
-                        {itemDetails.description}
-                      </Text>
-                    </>
-                  )}
-                </View>
-              </View>
-            )}
+        {/* 보안키 상태 표시 */}
+        <View style={styles.keyStatusContainer}>
+          <KeyGenerationStatus
+            autoGenerate={true}
+            showProgress={true}
+            onStatusUpdate={(hasKeys) => setHasKeyPair(hasKeys)}
+          />
+        </View>
+
+        {/* 보안키가 준비되지 않으면 로딩 표시 */}
+        {!hasKeyPair ? (
+          <View style={styles.loadingContainer}>
+            <Text style={styles.loadingText}>
+              보안키 준비 중... 잠시만 기다려주세요.
+            </Text>
           </View>
-
-          {/* 대여 조건 및 반납일 섹션 */}
-          <View style={styles.rentalConditionsSection}>
-            {loadingItemDetails ? (
-              <View style={styles.loadingContainer}>
-                <ActivityIndicator color={Colors.primary} />
-                <Text style={styles.loadingText}>
-                  아이템 정보 불러오는 중...
-                </Text>
-              </View>
-            ) : (
-              <>
-                {/* 반납 예정일 */}
-                <View style={styles.conditionItem}>
-                  <Text style={styles.conditionLabel}>반납 예정일</Text>
-                  <TouchableOpacity
-                    style={styles.dateSelectButton}
-                    onPress={() => setShowDatePicker(true)}
-                  >
-                    <Text style={styles.dateSelectText}>
-                      {rentalData.returnDate
-                        ? formatDate(selectedDate)
-                        : '날짜 선택'}
-                    </Text>
-                    <Calendar size={16} color={Colors.primary} />
-                  </TouchableOpacity>
-                </View>
-
-                {/* 대여료 */}
-                <View style={styles.conditionItem}>
-                  <Text style={styles.conditionLabel}>
-                    {rentalData.returnDate ? '총 대여료' : '일일 대여료'}
+        ) : (
+          <>
+            {/* 아이템 정보 섹션 */}
+            <View style={styles.itemInfoSection}>
+              {loadingItemDetails ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <Text style={styles.loadingText}>
+                    아이템 정보를 불러오는 중...
                   </Text>
-                  <View style={styles.priceContainer}>
-                    {rentalData.returnDate ? (
+                </View>
+              ) : (
+                <View style={styles.itemCard}>
+                  {imageLoading ? (
+                    <View
+                      style={[
+                        styles.itemImageLarge,
+                        styles.itemImagePlaceholder,
+                      ]}
+                    >
+                      <ActivityIndicator color={Colors.primary} />
+                    </View>
+                  ) : itemImageUrl || rentalData.itemImage ? (
+                    <Image
+                      source={{
+                        uri: itemImageUrl || rentalData.itemImage,
+                      }}
+                      style={styles.itemImageLarge}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <View
+                      style={[
+                        styles.itemImageLarge,
+                        styles.itemImagePlaceholder,
+                      ]}
+                    >
+                      <Text style={styles.itemImagePlaceholderText}>📦</Text>
+                    </View>
+                  )}
+                  <View style={styles.itemDetailsCard}>
+                    <Text style={styles.itemTitleCard}>
+                      {itemDetails?.name ||
+                        itemDetails?.title ||
+                        rentalData.itemTitle}
+                    </Text>
+                    <Text style={styles.itemOwner}>
+                      빌려주는 사람:{' '}
+                      {itemDetails?.ownerName ||
+                        rentalData.ownerName ||
+                        '로딩 중...'}
+                    </Text>
+                    {itemDetails && (
                       <>
-                        <Text style={styles.conditionValue}>
-                          {calculateTotalRentalFee().toLocaleString()}원
+                        <Text style={styles.itemPrice}>
+                          일일 대여료:{' '}
+                          {itemDetails.dailyRentAmount.toLocaleString()}원
                         </Text>
-                        <Text style={styles.dailyPriceSmall}>
-                          {itemDetails?.dailyRentAmount?.toLocaleString() ||
-                            rentalData.rentalFee ||
-                            '0'}
-                          원/일 × {calculateRentalDays()}일
+                        <Text style={styles.itemDescription}>
+                          {itemDetails.description}
                         </Text>
                       </>
-                    ) : (
-                      <Text style={styles.conditionValue}>
-                        {itemDetails?.dailyRentAmount?.toLocaleString() ||
-                          rentalData.rentalFee ||
-                          '0'}
-                        원/일
-                      </Text>
                     )}
                   </View>
                 </View>
+              )}
+            </View>
 
-                {/* 연체료 */}
-                <View style={styles.conditionItem}>
-                  <Text style={styles.conditionLabel}>연체료</Text>
-                  <Text style={styles.conditionValue}>
-                    {itemDetails?.lateFeeAmt?.toLocaleString() ||
-                      rentalData.lateFee ||
-                      '0'}
-                    원/일
+            {/* 대여 조건 및 반납일 섹션 */}
+            <View style={styles.rentalConditionsSection}>
+              {loadingItemDetails ? (
+                <View style={styles.loadingContainer}>
+                  <ActivityIndicator color={Colors.primary} />
+                  <Text style={styles.loadingText}>
+                    아이템 정보 불러오는 중...
                   </Text>
                 </View>
+              ) : (
+                <>
+                  {/* 반납 예정일 */}
+                  <View style={styles.conditionItem}>
+                    <Text style={styles.conditionLabel}>반납 예정일</Text>
+                    <TouchableOpacity
+                      style={styles.dateSelectButton}
+                      onPress={() => setShowDatePicker(true)}
+                    >
+                      <Text style={styles.dateSelectText}>
+                        {rentalData.returnDate
+                          ? formatDate(selectedDate)
+                          : '날짜 선택'}
+                      </Text>
+                      <Calendar size={16} color={Colors.primary} />
+                    </TouchableOpacity>
+                  </View>
 
-                {/* 파손 보상금 */}
-                <View style={styles.conditionItem}>
-                  <Text style={styles.conditionLabel}>파손 보상금</Text>
-                  <Text style={styles.conditionValue}>
-                    {itemDetails?.damageCompAmount?.toLocaleString() ||
-                      '300,000'}
-                    원
-                  </Text>
+                  {/* 대여료 */}
+                  <View style={styles.conditionItem}>
+                    <Text style={styles.conditionLabel}>
+                      {rentalData.returnDate ? '총 대여료' : '일일 대여료'}
+                    </Text>
+                    <View style={styles.priceContainer}>
+                      {rentalData.returnDate ? (
+                        <>
+                          <Text style={styles.conditionValue}>
+                            {calculateTotalRentalFee()?.toLocaleString()}원
+                          </Text>
+                          <Text style={styles.dailyPriceSmall}>
+                            {itemDetails?.dailyRentAmount?.toLocaleString() ||
+                              rentalData.rentalFee ||
+                              '0'}
+                            원/일 × {calculateRentalDays()}일
+                          </Text>
+                        </>
+                      ) : (
+                        <Text style={styles.conditionValue}>
+                          {itemDetails?.dailyRentAmount?.toLocaleString() ||
+                            rentalData.rentalFee ||
+                            '0'}
+                          원/일
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+
+                  {/* 총 대여료 (별도 표시) */}
+                  {!rentalData.returnDate && (
+                    <View style={styles.conditionItem}>
+                      <Text style={styles.conditionLabel}>총 대여료</Text>
+                      <View style={styles.priceContainer}>
+                        <Text
+                          style={[
+                            styles.conditionValue,
+                            styles.placeholderText,
+                          ]}
+                        >
+                          날짜 입력해주세요
+                        </Text>
+                      </View>
+                    </View>
+                  )}
+
+                  {/* 연체료 */}
+                  <View style={styles.conditionItem}>
+                    <Text style={styles.conditionLabel}>연체료</Text>
+                    <Text style={styles.conditionValue}>
+                      {itemDetails?.lateFeeAmt?.toLocaleString() ||
+                        rentalData.lateFee ||
+                        '0'}
+                      원/일
+                    </Text>
+                  </View>
+
+                  {/* 파손 보상금 */}
+                  <View style={styles.conditionItem}>
+                    <Text style={styles.conditionLabel}>파손 보상금</Text>
+                    <Text style={styles.conditionValue}>
+                      {itemDetails?.damageCompAmount?.toLocaleString() ||
+                        '300,000'}
+                      원
+                    </Text>
+                  </View>
+                </>
+              )}
+            </View>
+
+            <View style={styles.agreementBox}>
+              <Text style={styles.agreementTitle}>📌 대여 약관 및 조건</Text>
+              <Text style={styles.agreementText}>
+                1. 대여료 및 결제{'\n'}• 대여료는 안전거래 시스템을 통해
+                홀딩됩니다
+                {'\n'}• 반납 완료 확인 후 빌려주는 사람에게 자동 정산됩니다
+                {'\n'}• 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
+                2. 반납 및 연체{'\n'}• 약속된 반납일까지 반드시 반납해야 합니다
+                {'\n'}• 반납 지연 시 일일{' '}
+                {itemDetails?.lateFeeAmt?.toLocaleString() || '2,000'}원
+                연체료가 자동 부과됩니다{'\n'}• 3일 이상 연체 시 분실로 간주될
+                수 있습니다
+                {'\n\n'}
+                3. 손상 및 분실{'\n'}• 정상적인 사용으로 인한 마모는 인정됩니다
+                {'\n'}• 고의적 손상이나 분실 시 최대{' '}
+                {itemDetails?.damageCompAmount?.toLocaleString() || '300,000'}원
+                보상합니다{'\n'}• 수리 가능한 손상은 수리비만 청구됩니다{'\n\n'}
+                4. 기타 사항{'\n'}• 본 계약은 전자서명으로 법적 효력을 갖습니다
+                {'\n'}• 분쟁 발생 시 플랫폼 중재를 통해 해결합니다{'\n'}• 약관
+                위반 시 향후 서비스 이용이 제한될 수 있습니다
+              </Text>
+            </View>
+
+            {/* 전자서명 섹션 - 스크롤 맨 아래로 이동 */}
+            <View style={styles.signatureSection}>
+              <Text style={styles.signatureSectionTitle}>전자서명</Text>
+              <Text style={styles.signatureSectionSubtitle}>
+                위 약관에 동의하며 아래에 서명해주세요
+              </Text>
+
+              <Button
+                title="서명하기"
+                onPress={() => setShowSignature(true)}
+                variant="secondary"
+                size="medium"
+                icon={FileText}
+                iconSize={20}
+                fullWidth
+              />
+
+              {signatureSvg ? (
+                <View style={styles.signaturePreview}>
+                  <Text style={styles.signaturePreviewText}>✓ 서명 완료</Text>
                 </View>
-              </>
-            )}
-          </View>
-
-          <View style={styles.agreementBox}>
-            <Text style={styles.agreementTitle}>📌 대여 약관 및 조건</Text>
-            <Text style={styles.agreementText}>
-              1. 대여료 및 결제{'\n'}• 대여료는 안전거래 시스템을 통해
-              홀딩됩니다{'\n'}• 반납 완료 확인 후 대여자에게 자동 정산됩니다
-              {'\n'}• 추가 비용 발생 시 별도 정산이 진행됩니다{'\n\n'}
-              2. 반납 및 연체{'\n'}• 약속된 반납일까지 반드시 반납해야 합니다
-              {'\n'}• 반납 지연 시 일일{' '}
-              {itemDetails?.lateFeeAmt?.toLocaleString() || '2,000'}원 연체료가
-              자동 부과됩니다{'\n'}• 3일 이상 연체 시 분실로 간주될 수 있습니다
-              {'\n\n'}
-              3. 손상 및 분실{'\n'}• 정상적인 사용으로 인한 마모는 인정됩니다
-              {'\n'}• 고의적 손상이나 분실 시 최대{' '}
-              {itemDetails?.damageCompAmount?.toLocaleString() || '300,000'}원
-              보상합니다{'\n'}• 수리 가능한 손상은 수리비만 청구됩니다{'\n\n'}
-              4. 기타 사항{'\n'}• 본 계약은 전자서명으로 법적 효력을 갖습니다
-              {'\n'}• 분쟁 발생 시 플랫폼 중재를 통해 해결합니다{'\n'}• 약관
-              위반 시 향후 서비스 이용이 제한될 수 있습니다
-            </Text>
-          </View>
-        </View>
-      </ScrollView>
-
-      <View style={styles.signatureSection}>
-        <Text style={styles.signatureSectionTitle}>전자서명</Text>
-        <Text style={styles.signatureSectionSubtitle}>
-          위 약관에 동의하며 아래에 서명해주세요
-        </Text>
-
-        <Button
-          title="서명하기"
-          onPress={() => setShowSignature(true)}
-          variant="secondary"
-          size="medium"
-          icon={FileText}
-          iconSize={20}
-          fullWidth
-        />
-
-        {signatureSvg ? (
-          <View style={styles.signaturePreview}>
-            <Text style={styles.signaturePreviewText}>✓ 서명 완료</Text>
-          </View>
-        ) : null}
+              ) : null}
+            </View>
+          </>
+        )}
       </View>
 
       <Modal visible={showSignature} animationType="slide">
@@ -893,11 +1113,11 @@ export default function QRPaymentScreen() {
           mode="date"
           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
           onChange={handleDateChange}
-          minimumDate={new Date()} // 오늘 이후만 선택 가능
+          minimumDate={new Date(Date.now() + 24 * 60 * 60 * 1000)} // 다음날부터 선택 가능
           maximumDate={new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)} // 30일 후까지
         />
       )}
-    </View>
+    </ScrollView>
   );
 
   // 계약완료 단계
@@ -910,42 +1130,50 @@ export default function QRPaymentScreen() {
         <View style={styles.successIcon}>
           <Check size={40} color="white" />
         </View>
-        <Text style={styles.successTitle}>계약 체결 완료!</Text>
-        <Text style={styles.successSubtitle}>
-          QR 코드가 생성되어 대여 계약이 성공적으로 체결되었습니다
-        </Text>
+        <Text style={styles.successTitle}>대여 계약 체결 완료!</Text>
       </View>
 
       <View style={styles.completeSummary}>
-        <Text style={styles.summaryTitle}>✅ 계약 정보</Text>
+        <Text style={styles.summaryTitle}>✅ 체결된 계약 정보</Text>
         <View style={styles.summaryDetails}>
           <Text style={styles.summaryItem}>물건: {rentalData.itemTitle}</Text>
           <Text style={styles.summaryItem}>
-            반납일:{' '}
-            {rentalData.returnDate ? formatDate(selectedDate) : '미선택'}
+            빌려주는 사람:{' '}
+            {itemDetails?.ownerName || rentalData.ownerName || '로딩 중...'}
           </Text>
-          <Text style={styles.summaryItem}>총 대여료: 15,000원/일</Text>
+          <Text style={styles.summaryItem}>
+            반납 예정일:{' '}
+            {rentalData.returnDate
+              ? formatDate(new Date(rentalData.returnDate))
+              : '미선택'}
+          </Text>
+          <Text style={styles.summaryItem}>
+            일일 대여료: {rentalData.rentalFee || '미설정'}
+          </Text>
+          <Text style={styles.summaryItem}>
+            연체료: {rentalData.lateFee || '미설정'}
+          </Text>
+          {itemDetails?.damageCompAmount && (
+            <Text style={styles.summaryItem}>
+              파손 보상금: {itemDetails.damageCompAmount.toLocaleString()}원
+            </Text>
+          )}
         </View>
 
         <View style={styles.paymentInfo}>
           <Text style={styles.paymentTitle}>💳 안전거래 홀딩</Text>
           <Text style={styles.paymentText}>
-            • 대여료가 안전거래로 홀딩되었습니다
-          </Text>
-          <Text style={styles.paymentText}>• 반납 완료 시 자동 정산됩니다</Text>
-          <Text style={styles.paymentText}>
-            • 연체료는 반납 시 추가 정산됩니다
+            • 대여료가 안전거래로 홀딩되었습니다{'\n'}• 반납 완료 시 자동
+            정산됩니다{'\n'}• 연체료는 반납 시 추가 정산됩니다
           </Text>
         </View>
       </View>
 
       <Button
-        title="완료"
+        title="닫기"
         onPress={handleComplete}
         variant="primary"
         size="large"
-        icon={Check}
-        iconSize={20}
         fullWidth
       />
     </ScrollView>
@@ -1025,7 +1253,7 @@ export default function QRPaymentScreen() {
   const stepNames = ['전자서명', 'QR표시', '계약완료'];
 
   return (
-    <SafeAreaView style={styles.container} edges={['top']}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <Header title="QR 대여 계약" showBack />
 
       <Stepper steps={stepNames} currentStep={getStepIndex()} />
@@ -1200,14 +1428,6 @@ const styles = StyleSheet.create({
   completeButton: {
     marginTop: 16,
   },
-  signatureStepContainer: {
-    flex: 1,
-    padding: 16,
-  },
-  contractScrollView: {
-    flex: 1,
-    marginBottom: 16,
-  },
   contractSummary: {
     backgroundColor: '#F9FAFB',
     padding: 20,
@@ -1256,8 +1476,10 @@ const styles = StyleSheet.create({
   signatureSection: {
     backgroundColor: '#FFFFFF',
     padding: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
+    marginTop: 20,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
   },
   signatureSectionTitle: {
     fontSize: 16,
@@ -1283,6 +1505,9 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#15803D',
     fontWeight: '500',
+  },
+  keyStatusContainer: {
+    marginBottom: 16,
   },
   signatureModal: {
     flex: 1,
@@ -1408,7 +1633,7 @@ const styles = StyleSheet.create({
   },
   // 새로 추가된 스타일들
   itemInfoSection: {
-    marginBottom: 20,
+    marginBottom: 16,
   },
   sectionTitle: {
     fontSize: 16,
@@ -1419,7 +1644,7 @@ const styles = StyleSheet.create({
   itemCard: {
     flexDirection: 'row',
     backgroundColor: '#F9FAFB',
-    padding: 20,
+    padding: 16,
     borderRadius: 12,
     alignItems: 'flex-start',
   },
@@ -1433,7 +1658,7 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 12,
-    marginRight: 16,
+    marginRight: 12,
     backgroundColor: '#F3F4F6',
   },
   itemImagePlaceholder: {
@@ -1473,17 +1698,6 @@ const styles = StyleSheet.create({
   rentalConditionsSection: {
     marginBottom: 20,
   },
-  loadingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  loadingText: {
-    marginLeft: 10,
-    fontSize: 14,
-    color: '#6B7280',
-  },
   conditionItem: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1492,7 +1706,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     backgroundColor: '#F9FAFB',
     borderRadius: 8,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   conditionLabel: {
     fontSize: 14,
@@ -1537,5 +1751,56 @@ const styles = StyleSheet.create({
   },
   contractSummarySection: {
     marginBottom: 20,
+  },
+  failureActions: {
+    marginTop: 24,
+  },
+  errorIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#FEE2E2',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  errorIconText: {
+    fontSize: 32,
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#DC2626',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  errorSubText: {
+    fontSize: 14,
+    color: '#6B7280',
+    textAlign: 'center',
+  },
+  placeholderText: {
+    color: '#9CA3AF',
+    fontStyle: 'italic',
+  },
+  qrInfo: {
+    backgroundColor: '#F0F9FF',
+    padding: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    marginTop: 16,
+  },
+  qrInfoTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0369A1',
+    marginBottom: 8,
+  },
+  qrInfoText: {
+    fontSize: 12,
+    color: '#0284C7',
+    lineHeight: 18,
+    marginBottom: 4,
   },
 });

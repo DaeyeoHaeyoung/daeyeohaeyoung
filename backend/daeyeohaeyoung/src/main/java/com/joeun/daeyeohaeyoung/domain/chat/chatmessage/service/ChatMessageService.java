@@ -9,9 +9,12 @@ import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.repository.ChatMessageRe
 import com.joeun.daeyeohaeyoung.domain.chat.chatmessage.repository.CustomChatMessageRepository;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.entity.ChatRoom;
 import com.joeun.daeyeohaeyoung.domain.chat.chatroom.repository.ChatRoomRepository;
+import com.joeun.daeyeohaeyoung.domain.noti.dto.NotificationRequest;
+import com.joeun.daeyeohaeyoung.domain.noti.entity.NotiType;
 import com.joeun.daeyeohaeyoung.domain.user.entity.User;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +30,7 @@ public class ChatMessageService {
     private final UserRepository userRepository;
     private final CustomChatMessageRepository customChatMessageRepository;
     private final ChatLastReadRepository chatLastReadRepository;
+    private final ApplicationEventPublisher publisher;
 
     @Transactional(readOnly = true)
     public ChatMessageSliceResponse getChatMessages(Long chatRoomId, Long cursorId, int size) {
@@ -64,6 +68,15 @@ public class ChatMessageService {
                 .messageType(message.messageType())
                 .build();
         ChatMessage saved = chatMessageRepository.save(chatMessage);
+
+        Long notiUserId = chatRoom.getUser1().equals(user.getId()) ? chatRoom.getUser2().getId() : chatRoom.getUser1().getId();
+
+        publisher.publishEvent(
+                NotificationRequest.builder()
+                    .notiType(NotiType.CHAT_MESSAGE)
+                    .userId(notiUserId)
+                        .build()
+        );
 
         return ChatMessageDto.fromEntity(saved);
     }
