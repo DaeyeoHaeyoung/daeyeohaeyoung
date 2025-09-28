@@ -5,6 +5,7 @@ import com.joeun.daeyeohaeyoung.domain.user.entity.UserReliability;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserReliabilityRepository;
 import com.joeun.daeyeohaeyoung.domain.user.repository.UserRepository;
 import java.math.BigDecimal;
+import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,4 +61,12 @@ public class UserReliabilityService {
         .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
     return reliabilityRepository.save(UserReliability.createFor(user));
   }
+
+  public BigDecimal getReliabilityTemp(Long userId) {
+    if (userId == null) throw new IllegalArgumentException("userId must not be null");
+
+    return reliabilityRepository.findReliabilityTempByUserId(userId)
+        .orElseThrow(() -> new NoSuchElementException("user reliability not found for userId=" + userId));
+  }
+
 }
