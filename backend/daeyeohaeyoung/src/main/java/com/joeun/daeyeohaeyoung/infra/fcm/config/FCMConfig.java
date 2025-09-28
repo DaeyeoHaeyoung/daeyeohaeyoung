@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,7 +21,12 @@ public class FCMConfig {
 
     @Bean
     public FirebaseApp firebaseApp() throws IOException {
-        try (InputStream serviceAccount = new FileInputStream(firebaseKeyPath)) {
+        System.out.println("FIREBASE_KEY_PATH = " + firebaseKeyPath);
+        File file = new File(firebaseKeyPath);
+        System.out.println("AbsolutePath = " + file.getAbsolutePath());
+        System.out.println("Exists = " + file.exists());
+
+        try (InputStream serviceAccount = new FileInputStream(file)) {
             FirebaseOptions options = FirebaseOptions.builder()
                     .setCredentials(GoogleCredentials.fromStream(serviceAccount))
                     .build();
