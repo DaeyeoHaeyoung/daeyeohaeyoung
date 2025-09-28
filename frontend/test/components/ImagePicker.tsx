@@ -180,27 +180,16 @@ export default function ImagePicker({
                 </View>
               )}
 
-              {/* 업로드 완료 표시 */}
+              {/* 삭제 버튼 (업로드 완료 후에만 표시) - 왼쪽 위에 위치 */}
               {image.key && uploadingIndex !== index && (
-                <View style={styles.uploadedBadge}>
-                  <Text
-                    variant="caption"
-                    color="inverse"
-                    style={styles.uploadedText}
-                  >
-                    ✓
-                  </Text>
-                </View>
+                <TouchableOpacity
+                  style={styles.removeImageButton}
+                  onPress={() => removeImage(index)}
+                  disabled={uploadingIndex === index}
+                >
+                  <X size={16} color="white" />
+                </TouchableOpacity>
               )}
-
-              {/* 삭제 버튼 */}
-              <TouchableOpacity
-                style={styles.removeImageButton}
-                onPress={() => removeImage(index)}
-                disabled={uploadingIndex === index}
-              >
-                <X size={16} color="white" />
-              </TouchableOpacity>
             </View>
           ))}
         </View>
@@ -258,29 +247,14 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 10,
   },
-  uploadedBadge: {
+  removeImageButton: {
     position: 'absolute',
     top: 4,
     left: 4,
-    backgroundColor: '#10B981',
+    backgroundColor: '#EF4444',
     borderRadius: 10,
     width: 20,
     height: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  uploadedText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  removeImageButton: {
-    position: 'absolute',
-    top: -8,
-    right: -8,
-    backgroundColor: '#EF4444',
-    borderRadius: 12,
-    width: 24,
-    height: 24,
     justifyContent: 'center',
     alignItems: 'center',
   },

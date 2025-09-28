@@ -181,17 +181,29 @@ function SwipeableChatItem({
                   >
                     {chat.otherUserName}
                   </Text>
-                  {chat.rentalStatus === 'active' && (
-                    <View style={styles.statusTag}>
-                      <Text
-                        variant="caption"
-                        color="inverse"
-                        style={styles.statusText}
-                      >
-                        대여중
-                      </Text>
-                    </View>
-                  )}
+                  {(() => {
+                    console.log(
+                      `🏷️ [CHAT] 태그 표시 확인 (채팅방 ${chat.chatRoomId}):`,
+                      {
+                        rentalStatus: chat.rentalStatus,
+                        willShowTag: chat.rentalStatus === 'active',
+                        itemStatus: chat.itemStatus,
+                      }
+                    );
+                    return (
+                      chat.rentalStatus === 'active' && (
+                        <View style={styles.statusTag}>
+                          <Text
+                            variant="caption"
+                            color="inverse"
+                            style={styles.statusText}
+                          >
+                            대여중
+                          </Text>
+                        </View>
+                      )
+                    );
+                  })()}
                 </View>
                 <Text
                   variant="caption"
@@ -284,13 +296,46 @@ export default function ChatRoomList({
               let rentalId: number | null = null;
 
               try {
+                console.log(
+                  `🔍 [CHAT] 렌탈 상태 조회 (채팅방 ${chat.chatRoomId}):`,
+                  {
+                    currentUserId: currentUser.id,
+                    currentUserIdType: typeof currentUser.id,
+                    itemOwnerId: itemData.ownerId,
+                    itemOwnerIdType: typeof itemData.ownerId,
+                    isOwner: currentUser.id === itemData.ownerId,
+                    itemId: chat.itemId,
+                    itemStatus: itemData.status,
+                  }
+                );
+
                 if (currentUser.id === itemData.ownerId) {
+                  console.log(`👤 [CHAT] 판매자로 판단 - 판매 이력 조회`);
                   // 판매자인 경우 - 판매 이력에서 ACTIVE 상태 찾기
                   const sellerData = await getSellerInventory();
-                  const activeRental = sellerData.data?.find(
-                    (rental: any) =>
-                      rental.itemId === chat.itemId &&
-                      rental.status === 'ACTIVE'
+                  console.log(`📊 [CHAT] 판매자 데이터:`, sellerData);
+                  console.log(
+                    `📊 [CHAT] active 배열:`,
+                    sellerData.data?.active
+                  );
+                  console.log(
+                    `📊 [CHAT] active 배열 길이:`,
+                    sellerData.data?.active?.length
+                  );
+
+                  const activeRental = sellerData.data?.active?.find(
+                    (rental: any) => {
+                      console.log(`🔍 [CHAT] 렌탈 비교:`, {
+                        rentalItemId: rental.itemId,
+                        rentalItemIdType: typeof rental.itemId,
+                        chatItemId: chat.itemId,
+                        chatItemIdType: typeof chat.itemId,
+                        isItemMatch: rental.itemId === chat.itemId,
+                        isFullMatch: rental.itemId === chat.itemId,
+                      });
+                      // active 배열에 있는 렌탈들은 이미 ACTIVE 상태로 간주
+                      return rental.itemId === chat.itemId;
+                    }
                   );
 
                   if (activeRental) {
@@ -300,14 +345,39 @@ export default function ChatRoomList({
                       `✅ [CHAT] 판매자 ACTIVE 렌탈 발견 (채팅방 ${chat.chatRoomId}):`,
                       activeRental
                     );
+                  } else {
+                    console.log(
+                      `❌ [CHAT] 판매자 ACTIVE 렌탈 없음 (채팅방 ${chat.chatRoomId})`
+                    );
                   }
                 } else {
+                  console.log(`👤 [CHAT] 대여자로 판단 - 대여 이력 조회`);
                   // 대여자인 경우 - 대여 이력에서 ACTIVE 상태 찾기
                   const renterData = await getRenterRentals();
-                  const activeRental = renterData.data?.find(
-                    (rental: any) =>
-                      rental.itemId === chat.itemId &&
-                      rental.status === 'ACTIVE'
+                  console.log(`📊 [CHAT] 대여자 데이터:`, renterData);
+
+                  console.log(
+                    `📊 [CHAT] 대여자 ongoing 배열:`,
+                    renterData.data?.ongoing
+                  );
+                  console.log(
+                    `📊 [CHAT] 대여자 ongoing 배열 길이:`,
+                    renterData.data?.ongoing?.length
+                  );
+
+                  const activeRental = renterData.data?.ongoing?.find(
+                    (rental: any) => {
+                      console.log(`🔍 [CHAT] 대여자 렌탈 비교:`, {
+                        rentalItemId: rental.itemId,
+                        rentalItemIdType: typeof rental.itemId,
+                        chatItemId: chat.itemId,
+                        chatItemIdType: typeof chat.itemId,
+                        isItemMatch: rental.itemId === chat.itemId,
+                        isFullMatch: rental.itemId === chat.itemId,
+                      });
+                      // active 배열에 있는 렌탈들은 이미 ACTIVE 상태로 간주
+                      return rental.itemId === chat.itemId;
+                    }
                   );
 
                   if (activeRental) {
@@ -316,6 +386,10 @@ export default function ChatRoomList({
                     console.log(
                       `✅ [CHAT] 대여자 ACTIVE 렌탈 발견 (채팅방 ${chat.chatRoomId}):`,
                       activeRental
+                    );
+                  } else {
+                    console.log(
+                      `❌ [CHAT] 대여자 ACTIVE 렌탈 없음 (채팅방 ${chat.chatRoomId})`
                     );
                   }
                 }
@@ -326,7 +400,7 @@ export default function ChatRoomList({
                 );
               }
 
-              return {
+              const result = {
                 ...chat,
                 itemStatus: itemData.status as
                   | 'AVAILABLE'
@@ -336,6 +410,18 @@ export default function ChatRoomList({
                 rentalStatus,
                 rentalId,
               };
+
+              console.log(
+                `📋 [CHAT] 최종 렌탈 상태 설정 (채팅방 ${chat.chatRoomId}):`,
+                {
+                  itemStatus: result.itemStatus,
+                  rentalStatus: result.rentalStatus,
+                  rentalId: result.rentalId,
+                  willShowTag: result.rentalStatus === 'active',
+                }
+              );
+
+              return result;
             } catch (itemError) {
               console.warn(
                 `⚠️ [CHAT] 아이템 정보 조회 실패 (채팅방 ${chat.chatRoomId}):`,
@@ -785,7 +871,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   statusTag: {
-    backgroundColor: '#EF4444',
+    backgroundColor: '#EF4444', // 빨간색으로 변경
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 10,

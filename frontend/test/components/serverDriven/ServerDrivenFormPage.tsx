@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { View, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
+import {
+  View,
+  StyleSheet,
+  ScrollView,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Header from '@/components/Header';
@@ -45,33 +52,49 @@ export default function ServerDrivenFormPage({
     : null;
 
   // 초기 폼 데이터 설정
-  const initialFormData = {
-    title: initialItemData?.title || '',
-    name: initialItemData?.name || '',
-    description: initialItemData?.description || '',
-    dailyRentAmount: initialItemData?.dailyRentAmount
-      ? formatNumberWithCommas(initialItemData.dailyRentAmount.toString())
-      : '',
-    damageCompAmount: initialItemData?.damageCompAmount
-      ? formatNumberWithCommas(initialItemData.damageCompAmount.toString())
-      : '',
-    lateFeeAmt: initialItemData?.lateFeeAmt
-      ? formatNumberWithCommas(initialItemData.lateFeeAmt.toString())
-      : '',
-    maxRentalDays: initialItemData?.maxRentalDays?.toString() || '',
-    images: initialItemData?.imageUrl
-      ? [
-          {
-            uri: initialItemData.imageUrl,
-            key: initialItemData.imageKey || 'existing',
-          },
-        ]
-      : [],
-    location: {
-      lat: initialItemData?.location?.lat || 37.5665,
-      lng: initialItemData?.location?.lng || 126.978,
-    },
-  };
+  const initialFormData = isEditMode
+    ? {
+        title: initialItemData?.title || '',
+        name: initialItemData?.name || '',
+        description: initialItemData?.description || '',
+        dailyRentAmount: initialItemData?.dailyRentAmount
+          ? formatNumberWithCommas(initialItemData.dailyRentAmount.toString())
+          : '',
+        damageCompAmount: initialItemData?.damageCompAmount
+          ? formatNumberWithCommas(initialItemData.damageCompAmount.toString())
+          : '',
+        lateFeeAmt: initialItemData?.lateFeeAmt
+          ? formatNumberWithCommas(initialItemData.lateFeeAmt.toString())
+          : '',
+        maxRentalDays: initialItemData?.maxRentalDays?.toString() || '',
+        images: initialItemData?.imageUrl
+          ? [
+              {
+                uri: initialItemData.imageUrl,
+                key: initialItemData.imageKey || 'existing',
+              },
+            ]
+          : [],
+        location: {
+          lat: initialItemData?.location?.lat || 37.5665,
+          lng: initialItemData?.location?.lng || 126.978,
+        },
+      }
+    : {
+        // 새로 글쓰기일 때는 완전히 빈 상태로 초기화
+        title: '',
+        name: '',
+        description: '',
+        dailyRentAmount: '',
+        damageCompAmount: '',
+        lateFeeAmt: '',
+        maxRentalDays: '',
+        images: [],
+        location: {
+          lat: 37.5665,
+          lng: 126.978,
+        },
+      };
 
   // 사용자 정보 자동 로딩 (기존 로직 유지)
   useEffect(() => {
@@ -84,7 +107,8 @@ export default function ServerDrivenFormPage({
         return;
       }
 
-      const hasInvalidStructure = user.code || user.message || user.data;
+      const hasInvalidStructure =
+        (user as any).code || (user as any).message || (user as any).data;
       const isDefaultUser =
         user.name === '김철수' && user.email === 'kim@example.com';
       const isEmptyUser =
@@ -204,20 +228,32 @@ export default function ServerDrivenFormPage({
       <SafeAreaView style={styles.container} edges={['top']}>
         <Header title={pageTitle} right={renderHeaderButton()} />
 
-        <ScrollView style={styles.content}>
-          {/* 로딩 상태 표시 */}
-          {isLoadingUser && (
-            <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color={Colors.primary} />
-              <Text style={styles.loadingText}>
-                사용자 정보를 불러오는 중...
-              </Text>
-            </View>
-          )}
+        <KeyboardAvoidingView
+          style={styles.keyboardAvoidingView}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+        >
+          <ScrollView
+            style={styles.content}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* 로딩 상태 표시 */}
+            {isLoadingUser && (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={Colors.primary} />
+                <Text style={styles.loadingText}>
+                  사용자 정보를 불러오는 중...
+                </Text>
+              </View>
+            )}
 
-          {/* 서버 드리븐 컴포넌트 렌더링 */}
-          <ServerDrivenRenderer components={config.components} />
-        </ScrollView>
+            {/* 서버 드리븐 컴포넌트 렌더링 */}
+            <ServerDrivenRenderer components={config.components} />
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </FormProvider>
   );
@@ -228,8 +264,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#FFFFFF',
   },
+  keyboardAvoidingView: {
+    flex: 1,
+  },
   content: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: 20,
   },
   loadingContainer: {
     padding: 20,

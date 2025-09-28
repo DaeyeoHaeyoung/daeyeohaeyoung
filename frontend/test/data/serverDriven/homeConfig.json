@@ -13,14 +13,6 @@
       }
     },
     {
-      "id": "key_generation_status",
-      "type": "KeyGenerationStatus",
-      "props": {
-        "autoGenerate": true,
-        "showProgress": true
-      }
-    },
-    {
       "id": "rental_items_grid",
       "type": "RentalItemsGrid",
       "props": {

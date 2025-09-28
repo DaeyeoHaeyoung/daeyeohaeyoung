@@ -30,7 +30,18 @@ import {
 
 interface ServerDrivenRendererProps {
   components: ComponentConfig[];
-  actionHandlers?: Record<string, Function>;
+  actionHandlers?: {
+    onRoomPress?: (roomData: any) => void;
+    onDeletePress?: (roomId: string) => void;
+    onLocationUpdate?: (locationText: string, locationObj?: any) => void;
+    onStatusUpdate?: (hasKeys: boolean) => void;
+    onItemPress?: (item: any) => void;
+    onRefresh?: () => void;
+    onLoadMore?: (lastItemId: number) => void;
+    setRefreshTrigger?: (trigger: () => void) => void;
+    onPress?: () => void;
+    getUserLocation?: () => any;
+  };
 }
 
 export default function ServerDrivenRenderer({
@@ -148,6 +159,7 @@ export default function ServerDrivenRenderer({
             onItemPress={actionHandlers.onItemPress}
             onRefresh={actionHandlers.onRefresh}
             onLoadMore={actionHandlers.onLoadMore}
+            onSetRefreshTrigger={actionHandlers.setRefreshTrigger}
             userLocation={
               actionHandlers.getUserLocation
                 ? actionHandlers.getUserLocation()

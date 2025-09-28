@@ -995,8 +995,8 @@ export default function LoginScreen() {
             </View>
           </View>
 
-          {/* 자동로그인 해제 버튼 */}
-          <View style={styles.autoLoginSection}>
+          {/* 자동로그인 해제 버튼 - 주석처리 */}
+          {/* <View style={styles.autoLoginSection}>
             <TouchableOpacity
               onPress={handleClearAutoLogin}
               style={styles.clearAutoLoginButton}
@@ -1011,7 +1011,7 @@ export default function LoginScreen() {
                 🔄 자동로그인 해제
               </Text>
             </TouchableOpacity>
-          </View>
+          </View> */}
 
           {/* 하단 텍스트 */}
           <View style={styles.footer}>
@@ -1497,6 +1497,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     paddingHorizontal: 32,
     paddingBottom: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   content: {
     flex: 1,
@@ -1515,6 +1517,8 @@ const styles = StyleSheet.create({
   appSubtitle: {},
   loginSection: {
     alignItems: 'center',
+    width: '100%',
+    maxWidth: 400,
   },
   welcomeText: {
     marginBottom: 12,
@@ -1527,7 +1531,7 @@ const styles = StyleSheet.create({
     width: '100%',
     marginBottom: 20,
     gap: 12,
-    flex: 1,
+    alignItems: 'center',
   },
   kakaoButton: {
     width: '100%',
