@@ -38,4 +38,7 @@ public interface UserReliabilityRepository extends JpaRepository<UserReliability
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(value = "UPDATE user_reliability SET late_count = late_count + 1 WHERE user_id = :userId", nativeQuery = true)
   int incLateCount(@Param("userId") Long userId);
+
+  @Query("select ur.reliabilityTemp from UserReliability ur where ur.user.id = :userId")
+  Optional<BigDecimal> findReliabilityTempByUserId(@Param("userId") Long userId);
 }
