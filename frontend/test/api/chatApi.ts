@@ -30,6 +30,8 @@ export interface ChatRoomResponse {
   opponentProfileImageUrl: string;
   lastMessageTime: string;
   unreadCount: number;
+  rentalStatus?: 'none' | 'active' | 'returned';
+  rentalId?: number;
 }
 
 // 채팅방 생성 요청 인터페이스

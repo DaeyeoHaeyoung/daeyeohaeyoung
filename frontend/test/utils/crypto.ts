@@ -284,14 +284,15 @@ export function canonicalizeJson(obj: any): string {
   return `{${properties.join(',')}}`;
 }
 
-// SHA-256 해시 생성
+// SHA-256 해시 생성 (HEX 형식으로 반환)
 export async function sha256Hash(data: string): Promise<string> {
   try {
+    // expo-crypto 기본값은 HEX 반환
     const digest = await Crypto.digestStringAsync(
       Crypto.CryptoDigestAlgorithm.SHA256,
-      data,
-      Crypto.CryptoEncoding.BASE64
+      data
     );
+    console.log('🔐 [CRYPTO] SHA-256 해시 생성 완료 (HEX):', digest);
     return digest;
   } catch (error) {
     console.error('❌ SHA-256 해시 생성 실패:', error);
@@ -303,7 +304,7 @@ export async function sha256Hash(data: string): Promise<string> {
   }
 }
 
-// 개인키로 서명 (RSA-PSS SHA-256)
+// 개인키로 서명 (RSA-PSS SHA-256) - 원본 데이터 직접 처리
 export async function signWithPrivateKey(
   privateKeyPem: string,
   payloadHash: string
@@ -312,17 +313,24 @@ export async function signWithPrivateKey(
     // node-forge를 사용하여 RSA-PSS 서명
     const privateKey = forge.pki.privateKeyFromPem(privateKeyPem);
 
-    // Base64로 인코딩된 해시를 바이트로 변환
-    const hashBytes = forge.util.decode64(payloadHash);
+    // expo-crypto에서 받은 HEX 해시를 바이트로 변환
+    const hashBytes = forge.util.hexToBytes(payloadHash);
+    console.log('🔐 [CRYPTO] 해시 HEX:', payloadHash);
+    console.log('🔐 [CRYPTO] 해시 바이트 길이:', hashBytes.length);
 
-    // RSA-PSS 서명 (SHA-256)
+    // 메시지 다이제스트 객체 생성 및 해시 설정
+    const md = forge.md.sha256.create();
+    md.digest = () => hashBytes; // 이미 계산된 해시를 반환하는 함수 설정
+
+    // RSA-PSS 서명 생성
     const pss = forge.pss.create({
-      md: forge.md.sha256.create(),
+      md: forge.md.sha256.create(), // MGF용 새로운 MD 객체
       mgf: forge.mgf.mgf1.create(forge.md.sha256.create()),
-      saltLength: 32, // SHA-256 output length
+      saltLength: 32, // SHA-256 해시 길이
     });
 
-    const signature = privateKey.sign(hashBytes, pss);
+    // 메시지 다이제스트 객체를 사용하여 서명
+    const signature = privateKey.sign(md, pss);
 
     // 서명을 Base64URL로 인코딩
     const signatureBase64 = forge.util.encode64(signature);
@@ -334,6 +342,53 @@ export async function signWithPrivateKey(
     return signatureBase64Url;
   } catch (error) {
     console.error('❌ 개인키로 서명 실패:', error);
+    throw new Error(
+      `개인키로 서명 실패: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+  }
+}
+
+// 개인키로 서명 (RSA-PSS SHA-256) - 원본 데이터에서 직접 해시
+export async function signWithPrivateKeyFromData(
+  privateKeyPem: string,
+  data: string
+): Promise<string> {
+  try {
+    console.log('🔐 [CRYPTO] 원본 데이터에서 직접 서명 시작');
+
+    // node-forge를 사용하여 RSA-PSS 서명
+    const privateKey = forge.pki.privateKeyFromPem(privateKeyPem);
+
+    // forge에서 직접 SHA-256 해시 생성
+    const md = forge.md.sha256.create();
+    md.update(data, 'utf8');
+
+    console.log('🔐 [CRYPTO] forge MD 해시 완료');
+
+    // RSA-PSS 서명 생성
+    const pss = forge.pss.create({
+      md: forge.md.sha256.create(),
+      mgf: forge.mgf.mgf1.create(forge.md.sha256.create()),
+      saltLength: 32, // SHA-256 해시 길이
+    });
+
+    // 메시지 다이제스트를 사용하여 서명
+    const signature = privateKey.sign(md, pss);
+
+    console.log('🔐 [CRYPTO] RSA-PSS 서명 완료');
+
+    // 서명을 Base64URL로 인코딩
+    const signatureBase64 = forge.util.encode64(signature);
+    const signatureBase64Url = signatureBase64
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=/g, '');
+
+    return signatureBase64Url;
+  } catch (error) {
+    console.error('❌ 개인키로 서명 실패 (원본 데이터):', error);
     throw new Error(
       `개인키로 서명 실패: ${
         error instanceof Error ? error.message : String(error)
@@ -362,7 +417,7 @@ export async function verifyWithPublicKey(
     // 공개키와 서명을 바이트로 변환
     const publicKey = forge.pki.publicKeyFromPem(publicKeyPem);
     const signature = forge.util.decode64(signatureBase64Padded);
-    const hashBytes = forge.util.decode64(payloadHash);
+    const hashBytes = forge.util.hexToBytes(payloadHash); // HEX에서 바이트로 변환
 
     // RSA-PSS 검증 (SHA-256)
     const pss = forge.pss.create({

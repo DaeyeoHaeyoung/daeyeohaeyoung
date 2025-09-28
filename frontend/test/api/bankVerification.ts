@@ -5,6 +5,7 @@
 
 import { api } from './client';
 import config from '@/config/environment';
+import { getUserKeyByAccountNumber } from '@/utils/accountMapping';
 
 // 1원 송금 요청 타입
 export interface MicroDepositRequest {
@@ -118,18 +119,21 @@ export const requestMicroDeposit = async (
  */
 export const getTransactions = async (
   accountNo: string,
-  userKey: string = config.bankUserKey, // 환경변수에서 가져온 userKey
+  userKey?: string, // userKey는 선택적으로, 없으면 계좌번호로 매핑
   asDateTime: boolean = false
 ): Promise<TransactionResponse> => {
+  // userKey가 없으면 계좌번호로 매핑해서 찾기
+  const resolvedUserKey = userKey || getUserKeyByAccountNumber(accountNo);
   console.log('📊 [API] 거래내역 조회 요청:', {
     accountNo,
-    userKey,
+    originalUserKey: userKey,
+    resolvedUserKey,
     asDateTime,
   });
 
   try {
     const params = new URLSearchParams({
-      userKey,
+      userKey: resolvedUserKey,
       asDateTime: asDateTime.toString(),
     });
 

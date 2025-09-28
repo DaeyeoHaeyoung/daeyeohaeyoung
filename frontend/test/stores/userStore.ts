@@ -17,6 +17,7 @@ export interface User {
   rating?: number;
   reviewCount?: number;
   accountNumber?: string;
+  reliabilityTemp?: number; // 신뢰도 온도 수치
 }
 
 interface UserState {
