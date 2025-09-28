@@ -11,6 +11,7 @@ interface LocationHeaderProps {
   defaultLocation?: string;
   showLocationIcon?: boolean;
   refreshLocation?: boolean;
+  isExternalLoading?: boolean; // 외부에서 전달받는 로딩 상태
   onLocationUpdate?: (
     locationText: string,
     locationObj?: Location.LocationObject
@@ -21,6 +22,7 @@ export default function LocationHeader({
   defaultLocation = '위치를 가져오는 중...',
   showLocationIcon = true,
   refreshLocation = true,
+  isExternalLoading = false,
   onLocationUpdate,
 }: LocationHeaderProps) {
   const [currentLocation, setCurrentLocation] =
@@ -98,29 +100,35 @@ export default function LocationHeader({
   }, []);
 
   const handleLocationPress = () => {
-    if (refreshLocation && !isLoading) {
+    if (refreshLocation && !isLoading && !isExternalLoading) {
       getCurrentLocation();
     }
   };
+
+  // 내부 로딩 또는 외부 로딩 상태 확인
+  const isAnyLoading = isLoading || isExternalLoading;
 
   return (
     <TouchableOpacity
       style={styles.locationContainer}
       onPress={handleLocationPress}
-      disabled={!refreshLocation || isLoading}
+      disabled={!refreshLocation || isAnyLoading}
       activeOpacity={0.7}
     >
       {showLocationIcon && (
         <MapPin
           size={16}
-          color={isLoading ? Colors.textSecondary : Colors.primary}
+          color={isAnyLoading ? Colors.textSecondary : Colors.primary}
         />
       )}
       <Text
-        style={[styles.locationText, isLoading && styles.locationTextLoading]}
+        style={[
+          styles.locationText,
+          isAnyLoading && styles.locationTextLoading,
+        ]}
         numberOfLines={1}
       >
-        {isLoading ? '위치 업데이트 중...' : currentLocation}
+        {isAnyLoading ? '위치 업데이트 중...' : currentLocation}
       </Text>
     </TouchableOpacity>
   );

@@ -9,9 +9,11 @@ export default function HomeScreen() {
   const refreshTriggerRef = useRef<(() => void) | null>(null);
   const [userLocation, setUserLocation] =
     useState<Location.LocationObject | null>(null);
+  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
 
   // 사용자 위치 가져오기
   const getUserLocation = async () => {
+    setIsLoadingLocation(true);
     try {
       console.log('📍 [HOME] 사용자 위치 가져오기 시작');
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -34,6 +36,8 @@ export default function HomeScreen() {
     } catch (error) {
       console.error('❌ [HOME] 위치 가져오기 실패:', error);
       return null;
+    } finally {
+      setIsLoadingLocation(false);
     }
   };
 
@@ -53,18 +57,28 @@ export default function HomeScreen() {
     },
     // 사용자 위치 가져오기 핸들러
     getUserLocation: () => userLocation,
+    // 위치 로딩 상태 핸들러
+    getLocationLoadingState: () => isLoadingLocation,
   };
 
-  // 홈 화면이 포커스될 때마다 새로고침 실행 및 위치 정보 가져오기
+  // 홈 화면이 포커스될 때마다 위치 정보 가져오기 후 새로고침 실행
   useFocusEffect(
     React.useCallback(() => {
-      // 위치 정보 가져오기
-      getUserLocation();
+      const initializeHomeScreen = async () => {
+        // 1. 먼저 위치 정보 가져오기
+        console.log('📍 [HOME] 위치 정보 가져오기 시작');
+        const location = await getUserLocation();
 
-      // 새로고침 실행
-      if (refreshTriggerRef.current) {
-        refreshTriggerRef.current();
-      }
+        // 2. 위치 정보를 가져온 후에만 새로고침 실행
+        if (location && refreshTriggerRef.current) {
+          console.log('📍 [HOME] 위치 정보 확인됨 - 목록 새로고침 실행');
+          refreshTriggerRef.current();
+        } else {
+          console.log('📍 [HOME] 위치 정보 없음 - 목록 로딩 건너뜀');
+        }
+      };
+
+      initializeHomeScreen();
     }, [])
   );
 

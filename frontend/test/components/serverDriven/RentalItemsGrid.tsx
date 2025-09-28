@@ -85,6 +85,14 @@ export default function RentalItemsGrid({
 
   const loadItems = async (reset = false, showRefreshing = false) => {
     try {
+      // GPS 위치가 설정되지 않은 경우 API 호출 방지
+      if (!userLocation) {
+        console.log(
+          '📍 [HOME] GPS 위치가 설정되지 않아 목록 로딩을 건너뜁니다.'
+        );
+        return;
+      }
+
       if (showRefreshing) {
         setRefreshing(true);
       } else {
@@ -92,6 +100,11 @@ export default function RentalItemsGrid({
       }
 
       const cursorId = reset ? undefined : lastCursorId;
+
+      console.log('📍 [HOME] GPS 위치 확인됨 - 목록 로딩 시작:', {
+        latitude: userLocation.coords.latitude,
+        longitude: userLocation.coords.longitude,
+      });
 
       const response = await getItems(cursorId, pageSize);
       const itemsData = response || [];
@@ -282,6 +295,15 @@ export default function RentalItemsGrid({
   };
 
   if (items.length === 0 && !isLoading) {
+    // 위치 정보가 없을 때와 일반적인 빈 상태를 구분
+    const isLocationMissing = !userLocation;
+    const displayMessage = isLocationMissing
+      ? '위치 정보를 가져오는 중입니다'
+      : emptyMessage;
+    const displaySubMessage = isLocationMissing
+      ? '위치 권한을 허용하고 잠시만 기다려주세요'
+      : emptySubMessage;
+
     return (
       <ScrollView
         style={styles.container}
@@ -294,8 +316,8 @@ export default function RentalItemsGrid({
       >
         <View style={styles.emptyStateContainer}>
           <Package size={64} color={Colors.textSecondary} />
-          <Text style={styles.emptyMessage}>{emptyMessage}</Text>
-          <Text style={styles.emptySubMessage}>{emptySubMessage}</Text>
+          <Text style={styles.emptyMessage}>{displayMessage}</Text>
+          <Text style={styles.emptySubMessage}>{displaySubMessage}</Text>
         </View>
       </ScrollView>
     );

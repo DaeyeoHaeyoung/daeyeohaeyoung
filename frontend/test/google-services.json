@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "NEED_PROJECT_NUMBER",
+    "project_id": "daeyeo-haeyoung",
+    "storage_bucket": "daeyeo-haeyoung.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "NEED_MOBILE_SDK_APP_ID",
+        "android_client_info": {
+          "package_name": "com.gooddaeyeo.daeyeohaeyoung"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "NEED_API_KEY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

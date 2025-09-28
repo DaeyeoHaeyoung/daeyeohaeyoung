@@ -43,6 +43,15 @@
             }
           },
           {
+            "id": "notification_settings",
+            "title": "알림 설정",
+            "icon": "bell",
+            "action": {
+              "type": "component",
+              "component": "NotificationSettings"
+            }
+          },
+          {
             "id": "settings",
             "title": "설정",
             "icon": "settings",

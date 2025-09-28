@@ -2,8 +2,12 @@ import 'react-native-get-random-values';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useNotification } from '../hooks/useNotification';
 
 export default function RootLayout() {
+  // 알림 초기화
+  useNotification();
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <Stack

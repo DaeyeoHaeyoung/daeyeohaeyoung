@@ -1,5 +1,5 @@
-import React from 'react';
-import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { View, StyleSheet, TouchableOpacity, Alert, Modal } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   User,
@@ -12,10 +12,12 @@ import {
   Calendar,
   Search,
   Trash2,
+  Bell,
 } from 'lucide-react-native';
 import AppText from '@/components/AppText';
 import { useAuth } from '@/stores/authStore';
 import { deleteCurrentUser } from '@/api/user';
+import { NotificationSettings } from '@/components/NotificationSettings';
 import { MenuListProps, ServerDrivenAction } from './types';
 
 const Text = AppText;
@@ -35,6 +37,7 @@ const iconMap = {
   'help-circle': HelpCircle,
   'log-out': LogOut,
   'trash-2': Trash2,
+  bell: Bell,
 };
 
 export default function MenuList({
@@ -44,6 +47,7 @@ export default function MenuList({
 }: MenuListProps) {
   const router = useRouter();
   const { logout } = useAuth();
+  const [modalComponent, setModalComponent] = useState<string | null>(null);
 
   const handleAction = async (action: ServerDrivenAction) => {
     switch (action.type) {
@@ -134,43 +138,81 @@ export default function MenuList({
           },
         ]);
         break;
+
+      case 'component':
+        console.log(`Component action: ${action.component}`);
+        setModalComponent(action.component || null);
+        break;
     }
   };
 
   const isDanger = variant === 'danger';
 
-  return (
-    <View style={[styles.container, isDanger && styles.dangerContainer]}>
-      {title && <Text style={styles.title}>{title}</Text>}
-      {items.map((item, index) => {
-        const IconComponent = iconMap[item.icon as keyof typeof iconMap];
-        const isLast = index === items.length - 1;
+  const renderModalComponent = () => {
+    switch (modalComponent) {
+      case 'NotificationSettings':
+        return <NotificationSettings />;
+      default:
+        return null;
+    }
+  };
 
-        return (
-          <TouchableOpacity
-            key={item.id}
-            style={[
-              styles.menuItem,
-              !isLast && styles.menuItemBorder,
-              isDanger && styles.dangerMenuItem,
-            ]}
-            onPress={() => handleAction(item.action)}
-          >
-            <View style={styles.menuLeft}>
-              {IconComponent && <IconComponent size={20} color={item.color} />}
-              <Text
-                variant="body"
-                weight="medium"
-                style={[styles.menuTitle, isDanger && styles.dangerMenuTitle]}
-              >
-                {item.title}
-              </Text>
-            </View>
-            {!isDanger && <ChevronRight size={16} color="#9CA3AF" />}
-          </TouchableOpacity>
-        );
-      })}
-    </View>
+  return (
+    <>
+      <View style={[styles.container, isDanger && styles.dangerContainer]}>
+        {title && <Text style={styles.title}>{title}</Text>}
+        {items.map((item, index) => {
+          const IconComponent = iconMap[item.icon as keyof typeof iconMap];
+          const isLast = index === items.length - 1;
+
+          return (
+            <TouchableOpacity
+              key={item.id}
+              style={[
+                styles.menuItem,
+                !isLast && styles.menuItemBorder,
+                isDanger && styles.dangerMenuItem,
+              ]}
+              onPress={() => handleAction(item.action)}
+            >
+              <View style={styles.menuLeft}>
+                {IconComponent && (
+                  <IconComponent size={20} color={item.color} />
+                )}
+                <Text
+                  variant="body"
+                  weight="medium"
+                  style={[styles.menuTitle, isDanger && styles.dangerMenuTitle]}
+                >
+                  {item.title}
+                </Text>
+              </View>
+              {!isDanger && <ChevronRight size={16} color="#9CA3AF" />}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+
+      {/* 모달로 컴포넌트 표시 */}
+      <Modal
+        visible={modalComponent !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setModalComponent(null)}
+      >
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => setModalComponent(null)}
+            >
+              <Text style={styles.closeButtonText}>닫기</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.modalContent}>{renderModalComponent()}</View>
+        </View>
+      </Modal>
+    </>
   );
 }
 
@@ -214,5 +256,30 @@ const styles = StyleSheet.create({
   },
   dangerMenuTitle: {
     color: '#DC2626',
+  },
+  modalContainer: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  closeButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  closeButtonText: {
+    fontSize: 16,
+    color: '#3B82F6',
+    fontWeight: '600',
+  },
+  modalContent: {
+    flex: 1,
   },
 });

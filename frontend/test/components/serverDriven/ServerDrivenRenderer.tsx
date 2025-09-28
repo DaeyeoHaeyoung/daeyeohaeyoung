@@ -14,6 +14,7 @@ import KeyGenerationStatus from './KeyGenerationStatus';
 import RentalItemsGrid from './RentalItemsGrid';
 import FloatingActionButton from './FloatingActionButton';
 import Header from '@/components/Header';
+import { NotificationSettings } from '@/components/NotificationSettings';
 import { useUser } from '@/stores/userStore';
 import { useFormContext } from './FormContext';
 import { useRouter } from 'expo-router';
@@ -138,6 +139,11 @@ export default function ServerDrivenRenderer({
           <LocationHeader
             key={id}
             {...props}
+            isExternalLoading={
+              actionHandlers.getLocationLoadingState
+                ? actionHandlers.getLocationLoadingState()
+                : false
+            }
             onLocationUpdate={actionHandlers.onLocationUpdate}
           />
         );
@@ -176,6 +182,9 @@ export default function ServerDrivenRenderer({
             onPress={actionHandlers.onPress}
           />
         );
+
+      case 'NotificationSettings':
+        return <NotificationSettings key={id} {...props} />;
 
       default:
         console.warn(`Unknown component type: ${type}`);

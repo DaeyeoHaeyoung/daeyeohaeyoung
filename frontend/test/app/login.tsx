@@ -184,6 +184,8 @@ export default function LoginScreen() {
     };
   }, [login, router]);
 
+  // 개발자 로그인 - 운영 환경에서는 주석 처리
+  /*
   const handleDevLogin = async () => {
     console.log('🚀 [DEV LOGIN] 시작 - 입력된 userId:', userId);
 
@@ -322,6 +324,7 @@ export default function LoginScreen() {
       setIsLoading(false);
     }
   };
+  */
 
   // 카카오 인증 코드 처리 함수
   const handleKakaoAuthCode = async (code: string) => {
@@ -945,7 +948,8 @@ export default function LoginScreen() {
                 />
               </TouchableOpacity>
 
-              {/* 개발자 로그인 섹션 */}
+              {/* 개발자 로그인 섹션 - 운영 환경에서는 주석 처리 */}
+              {/*
               <View style={styles.devLoginSection}>
                 <Text
                   variant="body"
@@ -983,15 +987,16 @@ export default function LoginScreen() {
                   disabled={isLoading}
                   style={styles.devButton}
                 />
-
-                {isLoading && (
-                  <ActivityIndicator
-                    size="small"
-                    color={Colors.primary}
-                    style={styles.loadingIndicator}
-                  />
-                )}
               </View>
+              */}
+
+              {isLoading && (
+                <ActivityIndicator
+                  size="small"
+                  color={Colors.primary}
+                  style={styles.loadingIndicator}
+                />
+              )}
             </View>
           </View>
 

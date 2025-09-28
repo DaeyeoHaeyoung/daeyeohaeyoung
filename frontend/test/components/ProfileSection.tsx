@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, StyleSheet, Image } from 'react-native';
 import { MapPin, Clock, Star } from 'lucide-react-native';
 import AppText from './AppText';
 import { User } from '@/stores/userStore';
+import { getUserReliability, ReliabilityResponse } from '@/api/user';
 
 const Text = AppText;
 
@@ -27,6 +28,34 @@ export default function ProfileSection({
   variant = 'default',
 }: ProfileSectionProps) {
   const isCompact = variant === 'compact';
+  const [currentReliability, setCurrentReliability] = useState<number>(
+    user.reliabilityTemp || 36.5
+  );
+  const [isLoadingReliability, setIsLoadingReliability] = useState(false);
+
+  // 실시간 신뢰도 조회
+  useEffect(() => {
+    const fetchReliability = async () => {
+      if (!user.id) return;
+
+      setIsLoadingReliability(true);
+      try {
+        console.log('🌡️ [PROFILE] 신뢰도 조회 시작 - userId:', user.id);
+        const reliabilityData = await getUserReliability(user.id);
+
+        console.log('✅ [PROFILE] 신뢰도 조회 성공:', reliabilityData);
+        setCurrentReliability(reliabilityData.reliabilityTemp);
+      } catch (error) {
+        console.error('❌ [PROFILE] 신뢰도 조회 실패:', error);
+        // 실패 시 기존 값 유지
+        setCurrentReliability(user.reliabilityTemp || 36.5);
+      } finally {
+        setIsLoadingReliability(false);
+      }
+    };
+
+    fetchReliability();
+  }, [user.id, user.reliabilityTemp]);
 
   if (isCompact) {
     // compact 버전은 기존 스타일 유지
@@ -98,27 +127,16 @@ export default function ProfileSection({
                 style={[
                   styles.temperatureFill,
                   {
-                    width: `${Math.min(
-                      100,
-                      Math.max(
-                        0,
-                        user.reliabilityTemp
-                          ? Number(user.reliabilityTemp)
-                          : 36.5
-                      )
-                    )}%`,
-                    backgroundColor: getTemperatureColor(
-                      user.reliabilityTemp || 36.5
-                    ),
+                    width: `${Math.min(100, Math.max(0, currentReliability))}%`,
+                    backgroundColor: getTemperatureColor(currentReliability),
                   },
                 ]}
               />
             </View>
             <Text style={styles.temperatureValue}>
-              {user.reliabilityTemp
-                ? Number(user.reliabilityTemp).toFixed(1)
-                : '36.5'}
-              °C
+              {isLoadingReliability
+                ? '로딩 중...'
+                : `${currentReliability.toFixed(1)}°C`}
             </Text>
           </View>
         </View>

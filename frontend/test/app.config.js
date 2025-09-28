@@ -31,6 +31,7 @@ export default ({ config }) => ({
       backgroundColor: '#ffffff',
     },
     permissions: ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION'],
+    googleServicesFile: './google-services.json',
   },
   web: {
     bundler: 'metro',
@@ -40,12 +41,21 @@ export default ({ config }) => ({
   plugins: [
     'expo-router',
     'expo-secure-store',
+    'expo-dev-client',
+    '@react-native-firebase/app',
     [
       'expo-camera',
       {
         cameraPermission: 'Allow $(PRODUCT_NAME) to access your camera',
         microphonePermission: 'Allow $(PRODUCT_NAME) to access your microphone',
         recordAudioAndroid: true,
+      },
+    ],
+    [
+      'expo-notifications',
+      {
+        icon: './assets/images/icon.png',
+        mode: 'production',
       },
     ],
   ],
