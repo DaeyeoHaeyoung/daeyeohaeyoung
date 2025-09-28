@@ -102,6 +102,7 @@ public class Item {
         if (newStatus != null) this.status = newStatus;
         return this;
     }
+
     /** 부분 수정 (null 값은 유지) — in-place 업데이트 */
     public Item applyUpdate(String title, String name, String description,
                             Long dailyRentAmount, Long damageCompAmount, Long lateFeeAmt,
