@@ -48,7 +48,7 @@ public record ItemResponse(
                 imageUrl,
                 e.getStatus(),
                 e.getMaxRentalDays(),
-                new Location(e.getLatitude(), e.getLongitude()),
+                new Location(e.getLocation().getY(), e.getLocation().getX()),
                 e.getCreatedAt() == null ? null : e.getCreatedAt().toString(),
                 e.getUpdatedAt() == null ? null : e.getUpdatedAt().toString(),
                 ownerName,

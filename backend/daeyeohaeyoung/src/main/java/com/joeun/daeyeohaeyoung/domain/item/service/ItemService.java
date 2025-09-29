@@ -5,6 +5,7 @@ import com.joeun.daeyeohaeyoung.domain.file.exception.FileException;
 import com.joeun.daeyeohaeyoung.domain.file.web.FileErrCode;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemCreateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponse;
+import com.joeun.daeyeohaeyoung.domain.item.dto.ItemResponseByDistance;
 import com.joeun.daeyeohaeyoung.domain.item.dto.ItemUpdateRequest;
 import com.joeun.daeyeohaeyoung.domain.item.entity.Item;
 import com.joeun.daeyeohaeyoung.domain.item.entity.ItemStatus;
@@ -22,6 +23,10 @@ import com.joeun.daeyeohaeyoung.global.common.PresignResponse;
 import com.joeun.daeyeohaeyoung.global.common.event.UserActionEvent;
 import com.joeun.daeyeohaeyoung.global.storage.ImageStoragePort;
 import lombok.RequiredArgsConstructor;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.GeometryFactory;
+import org.locationtech.jts.geom.Point;
+import org.locationtech.jts.geom.PrecisionModel;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -35,6 +40,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ItemService {
 
+    private static final double DEFAULT_DISTANCE_METERS = 5000; // 5km
     private final ItemRepository itemRepository;
     private final ImageStoragePort imageStorage;
     private final ApplicationEventPublisher publisher;
@@ -42,6 +48,8 @@ public class ItemService {
     private final UserRepository userRepository;
     private final UserReliabilityRepository userReliabilityRepository;
     private final UserService userService;
+    private static final GeometryFactory geometryFactory = new GeometryFactory(new PrecisionModel(), 4326);
+
     @Transactional
     public ItemResponse create(Long ownerId, ItemCreateRequest req) {
         validateAmounts(req.dailyRentAmount(), req.damageCompAmount(), req.lateFeeAmt());
@@ -53,8 +61,7 @@ public class ItemService {
                 .dailyRentAmount(req.dailyRentAmount())
                 .damageCompAmount(req.damageCompAmount())
                 .lateFeeAmt(req.lateFeeAmt())
-                .latitude(req.location().lat())
-                .longitude(req.location().lng())
+                .location(createPoint(req.location().lat(), req.location().lng()))
                 .imageKey(req.imageKey())
                 .status(ItemStatus.AVAILABLE)
                 .maxRentalDays(req.maxRentalDays())
@@ -168,6 +175,71 @@ public class ItemService {
         return imageStorage.getUploadPresignedUrl(userId, filename);
     }
 
+    public List<ItemResponseByDistance> getItemListByCoordinate(Long id, Double lat, Double lng, Long cursorId, int size) {
+        List<ItemResponseByDistance> queryResult = customItemRepository.findNearbyWithDistance(lat, lng, DEFAULT_DISTANCE_METERS, cursorId, size);
+        List<ItemResponseByDistance> responses = new ArrayList<>();
+        for (ItemResponseByDistance item : queryResult) {
+            if (item.status() == ItemStatus.AVAILABLE || item.status() == ItemStatus.RENTED) {
+                publisher.publishEvent(
+                        UserActionEvent.builder()
+                                .itemId(item.id())
+                                .userId(id)
+                                .actionType(ActionType.VIEW)
+                                .build()
+                );
+                OwnerView owner = loadOwnerView(item.ownerId());
+                String itemImageUrl = null;
+                String ownerProfileImageUrl = null;
+
+                String itemKey = item.imageKey();
+                if (itemKey != null && !itemKey.isBlank()) {
+                    try {
+                        itemImageUrl = imageStorage.getDownloadPresignedUrl(itemKey);
+                    } catch (FileException e) {
+                        throw e;
+                    } catch (RuntimeException e) {
+                        throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
+                    }
+                }
+
+                if (owner.profileImage() != null && !owner.profileImage().isBlank()) {
+                    try {
+                        ownerProfileImageUrl = imageStorage.getDownloadPresignedUrl(owner.profileImage());
+                    } catch (FileException e) {
+                        throw e;
+                    } catch (RuntimeException e) {
+                        throw new FileException(FileErrCode.PRESIGN_GENERATION_FAILED, e.getMessage(), e);
+                    }
+                }
+
+                responses.add(ItemResponseByDistance.builder()
+                        .id(item.id())
+                        .ownerId(item.ownerId())
+                        .title(item.title())
+                        .name(item.name())
+                        .description(item.description())
+                        .dailyRentAmount(item.dailyRentAmount())
+                        .damageCompAmount(item.damageCompAmount())
+                        .lateFeeAmt(item.lateFeeAmt())
+                        .imageKey(item.imageKey())
+                        .imageUrl(itemImageUrl)
+                        .status(item.status())
+                        .maxRentalDays(item.maxRentalDays())
+                        .location(item.location())
+                        .distance(item.distance())
+                        .createdAt(item.createdAt())
+                        .updatedAt(item.updatedAt())
+                        .ownerName(owner.name())
+                        .ownerReliabilityTemp(owner.temp())
+                        .ownerProfileImageUrl(ownerProfileImageUrl)
+                        .build()
+                );
+            }
+        }
+
+        return responses;
+    }
+
     private record OwnerView(String name, BigDecimal temp, String profileImage) {}
 
     private OwnerView loadOwnerView(Long ownerId) {
@@ -215,5 +287,9 @@ public class ItemService {
                 owner.temp(),
                 ownerProfileImageUrl
         );
+    }
+
+    public Point createPoint(double lat, double lng) {
+        return geometryFactory.createPoint(new Coordinate(lng, lat)); // x=lng, y=lat
     }
 }
