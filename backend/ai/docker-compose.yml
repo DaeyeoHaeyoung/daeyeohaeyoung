@@ -1,0 +1,52 @@
+services:
+  ai-detection:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-anomaly-detection
+    ports:
+      - "0.0.0.0:8000:8000"
+    environment:
+      # GPU 설정
+      - CUDA_VISIBLE_DEVICES=0
+      - PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:128
+
+      # 애플리케이션 설정
+      - MODEL_PATH=/app/data/models/best_model.pt
+      - LOG_LEVEL=INFO
+      - PYTHONUNBUFFERED=1
+
+      # 성능 최적화
+      - OMP_NUM_THREADS=4
+      - TOKENIZERS_PARALLELISM=false
+
+    volumes:
+      # 데이터 및 결과 보존
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./evaluation_results:/app/evaluation_results
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    restart: unless-stopped
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+    # 네트워크 설정
+    networks:
+      - ai-network
+
+networks:
+  ai-network:
+    driver: bridge

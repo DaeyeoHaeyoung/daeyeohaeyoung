@@ -1,0 +1,28 @@
+version: '3.8'
+
+services:
+  daeyeo-mysql:
+    image: mysql:latest
+    container_name: daeyeo-mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PW}
+      - MYSQL_DATABASE=${MYSQL_DB}
+      - MYSQL_USER=${MYSQL_USER}
+      - MYSQL_PASSWORD=${MYSQL_PW}
+      - TZ=${MYSQL_TZ}
+    command: [
+      "--character-set-server=utf8mb4",
+      "--secure-file-priv=/docker-entrypoint-initdb.d/dummy"
+    ]
+    volumes:
+      - ./mysql-init.d:/docker-entrypoint-initdb.d
+      - ./mysql-data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    networks:
+      - daeyeo-network
+
+networks:
+  daeyeo-network:
+    driver: bridge
+

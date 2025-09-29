@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.17.2
+    container_name: mysqld-exporter
+    command:
+      - '--config.my-cnf=/etc/.my.cnf'
+      - '--mysqld.address=daeyeo-mysql:3306'
+    volumes:
+      - ./mysqld_exporter/.my.cnf:/etc/.my.cnf:ro
+    depends_on:
+      - daeyeo-mysql
+    networks:
+      - daeyeo-network
+    ports:
+      - "9104:9104"
+
+networks:
+  daeyeo-network:
+    driver: bridge
+

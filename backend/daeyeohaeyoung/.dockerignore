@@ -1,0 +1,27 @@
+# VCS
+.git
+.gitignore
+
+# IDE
+.idea
+.vscode
+*.iml
+
+# Build outputs
+build/
+target/
+out/
+
+# OS
+.DS_Store
+
+# Gradle
+.gradle/
+**/gradle-home/
+**/.gradle/
+
+# Maven
+.mvn/wrapper/maven-wrapper.jar
+
+# Node (혹시 프론트 포함)
+node_modules/

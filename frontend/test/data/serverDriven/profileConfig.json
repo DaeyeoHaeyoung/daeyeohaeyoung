@@ -1,0 +1,109 @@
+{
+  "version": "1.0.0",
+  "pageId": "profile",
+  "title": "프로필",
+  "components": [
+    {
+      "id": "profile_section",
+      "type": "ProfileHeader",
+      "props": {
+        "variant": "default"
+      }
+    },
+    {
+      "id": "menu_list",
+      "type": "MenuList",
+      "props": {
+        "items": [
+          {
+            "id": "my_listings",
+            "title": "내 등록물품",
+            "icon": "package",
+            "action": {
+              "type": "navigate",
+              "target": "/my-listings"
+            }
+          },
+          {
+            "id": "my_rentals",
+            "title": "내 대여내역",
+            "icon": "calendar",
+            "action": {
+              "type": "navigate",
+              "target": "/my-rentals"
+            }
+          },
+          {
+            "id": "account_inquiry",
+            "title": "계좌조회",
+            "icon": "credit-card",
+            "action": {
+              "type": "navigate",
+              "target": "/account-inquiry"
+            }
+          },
+          {
+            "id": "settings",
+            "title": "설정",
+            "icon": "settings",
+            "action": {
+              "type": "alert",
+              "title": "설정",
+              "message": "설정 화면으로 이동합니다."
+            }
+          },
+          {
+            "id": "help",
+            "title": "고객센터",
+            "icon": "help-circle",
+            "action": {
+              "type": "alert",
+              "title": "고객센터",
+              "message": "고객센터 화면으로 이동합니다."
+            }
+          },
+          {
+            "id": "logout",
+            "title": "로그아웃",
+            "icon": "log-out",
+            "action": {
+              "type": "confirm",
+              "title": "로그아웃",
+              "message": "정말 로그아웃하시겠습니까?",
+              "confirmText": "로그아웃",
+              "cancelText": "취소",
+              "onConfirm": {
+                "type": "logout"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "danger_menu_list",
+      "type": "MenuList",
+      "props": {
+        "variant": "danger",
+        "items": [
+          {
+            "id": "delete_account",
+            "title": "회원탈퇴",
+            "icon": "trash-2",
+            "color": "#DC2626",
+            "action": {
+              "type": "confirm",
+              "title": "회원탈퇴",
+              "message": "정말 회원탈퇴하시겠습니까?\n\n탈퇴 시 모든 데이터가 삭제되며 복구할 수 없습니다.",
+              "confirmText": "탈퇴",
+              "cancelText": "취소",
+              "onConfirm": {
+                "type": "deleteAccount"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
