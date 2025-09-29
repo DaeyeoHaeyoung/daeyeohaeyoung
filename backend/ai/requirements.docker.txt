@@ -1,0 +1,98 @@
+# AI 이상탐지 서비스 - Docker 전용 패키지 목록
+# PyTorch 2.7.1+cu128과 호환되는 버전들
+
+# Core API 패키지
+fastapi==0.116.1
+uvicorn==0.35.0
+starlette==0.47.3
+pydantic==2.11.7
+pydantic_core==2.33.2
+
+# HTTP 클라이언트
+httpx==0.28.1
+httpcore==1.0.9
+httptools==0.6.4
+h11==0.16.0
+
+# ML/AI 패키지 (현재 버전과 동일)
+transformers==4.56.1
+tokenizers==0.22.0
+huggingface-hub==0.34.4
+sentence-transformers==5.1.0
+
+# 데이터 처리 (현재 환경과 동일)
+pandas==2.3.2
+numpy==2.1.2
+scikit-learn==1.7.2
+
+# 유틸리티 패키지
+python-dotenv==1.1.1
+python-decouple==3.8
+python-multipart==0.0.20
+PyYAML==6.0.2
+requests==2.32.5
+
+# 인증 및 보안
+python-jose==3.5.0
+passlib==1.7.4
+bcrypt==4.3.0
+
+# 로깅 및 모니터링
+python-json-logger==3.3.0
+psutil==7.0.0
+
+# 파일 처리
+safetensors==0.6.2
+Pillow==11.0.0
+
+# 성능 최적화
+tqdm==4.67.1
+filelock==3.13.1
+fsspec==2024.6.1
+
+# 기본 유틸리티
+click==8.2.1
+colorama==0.4.6
+certifi==2025.8.3
+charset-normalizer==3.4.3
+idna==3.10
+urllib3==2.5.0
+regex==2025.9.1
+packaging==25.0
+typing_extensions==4.12.2
+annotated-types==0.7.0
+
+# JSON 처리
+jsonschema==4.25.1
+jsonschema-specifications==2025.9.1
+jsonpointer==3.0.0
+
+# 날짜/시간 처리
+python-dateutil==2.9.0.post0
+pytz==2025.2
+tzdata==2025.2
+
+# 웹 관련
+beautifulsoup4==4.13.5
+soupsieve==2.8
+
+# 비동기 처리
+anyio==4.10.0
+sniffio==1.3.1
+watchfiles==1.1.0
+websockets==15.0.1
+
+# 템플릿 엔진
+Jinja2==3.1.4
+MarkupSafe==2.1.5
+
+# 암호화
+cryptography==45.0.7
+cffi==2.0.0
+pycparser==2.23
+
+# 기타 필수 패키지
+six==1.17.0
+setuptools==70.2.0
+joblib==1.5.2
+threadpoolctl==3.6.0

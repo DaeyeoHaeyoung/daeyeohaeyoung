@@ -1,0 +1,51 @@
+# Optuna 하이퍼파라미터 최적화 설정
+study:
+  study_name: "anomaly-detection-optimization"
+  direction: "maximize"
+  n_trials: 20
+  timeout: 7200  # 2시간
+  
+sampler:
+  type: "TPESampler"
+  
+pruner:
+  type: "MedianPruner"
+  n_startup_trials: 3
+  n_warmup_steps: 5
+  
+hyperparameters:
+  learning_rate:
+    type: "float"
+    low: 1e-5
+    high: 5e-5
+    log: true
+    
+  batch_size:
+    type: "categorical"
+    choices: [4, 8]  # GPU 메모리 제약
+    
+  max_length:
+    type: "categorical"
+    choices: [128, 256]
+    
+  dropout_rate:
+    type: "float"
+    low: 0.1
+    high: 0.3
+    
+  weight_decay:
+    type: "float"
+    low: 0.01
+    high: 0.1
+    log: true
+    
+  warmup_ratio:
+    type: "float"
+    low: 0.1
+    high: 0.3
+
+# 고정 파라미터
+fixed_params:
+  num_epochs: 10  # 최적화 시간 단축
+  mixed_precision: true
+  gradient_checkpointing: true
