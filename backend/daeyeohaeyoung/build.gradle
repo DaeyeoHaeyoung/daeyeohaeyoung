@@ -26,6 +26,7 @@ repositories {
 
 ext {
 	set('springCloudVersion', "2023.0.3")
+	esVersion = '8.11.0'
 }
 
 
@@ -69,6 +70,9 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 	// mysql
 	runtimeOnly 'com.mysql:mysql-connector-j'
+	// elasticsearch
+	implementation "co.elastic.clients:elasticsearch-java:${esVersion}"
+	implementation "org.elasticsearch.client:elasticsearch-rest-client:${esVersion}"
 	// Swagger
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'
 	// AOP
@@ -84,6 +88,8 @@ dependencies {
 	// AWS SDK v2 +S3 + Presigner
 	implementation platform("software.amazon.awssdk:bom:2.25.60")
 	implementation "software.amazon.awssdk:s3"
+	// Kafka
+	implementation "org.springframework.kafka:spring-kafka"
 	// test
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
@@ -98,6 +104,7 @@ dependencies {
 	// Geo
 	implementation "org.hibernate.orm:hibernate-spatial:6.5.2.Final"
 	implementation "org.locationtech.jts:jts-core:1.19.0"
+	implementation "io.github.erdtman:java-json-canonicalization:1.1"\
 }
 
 tasks.named('test') {

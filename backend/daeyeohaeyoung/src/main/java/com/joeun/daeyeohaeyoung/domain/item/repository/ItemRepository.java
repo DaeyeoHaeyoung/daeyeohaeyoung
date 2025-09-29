@@ -22,4 +22,13 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
     Optional<Item> findByIdForUpdate(@Param("id") Long id);
 
     List<Item> findByOwnerIdAndStatus(Long ownerId, ItemStatus status);
+
+    @Query(value = """
+        SELECT *
+        FROM items
+        WHERE id IN (:ids)
+        ORDER BY FIND_IN_SET(id, :orderCsv)
+        """, nativeQuery = true)
+    List<Item> findAllInOrder(@Param("ids") List<Long> ids,
+                              @Param("orderCsv") String orderCsv);
 }

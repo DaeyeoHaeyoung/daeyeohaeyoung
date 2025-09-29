@@ -1,0 +1,30 @@
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_HOST:localhost}:${KAFKA_BOOTSTRAP_PORT:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: daeyeo-consumer-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      vector-update-group-user-id: vec-user
+      vector-update-group-item-id: vec-item
+      item-create-group-id: item-create
+      max-poll-records: 500
+      user-action-topic-by-user: user-action-by-user
+      user-action-topic-by-item: user-action-by-item
+      item-create-topic: item-create
+    admin:
+      auto-create: true
+      fail-fast: true
+    listener:
+      ack-mode: batch
+    topic:
+      user-action-topic-by-user: user-action-by-user
+      user-action-topic-by-item: user-action-by-item
+      item-create-topic: item-create
+
+  elasticsearch:
+    uris: http://localhost:19200
